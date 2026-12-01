@@ -2,6 +2,23 @@ import Foundation
 
 public enum TaskKind: String, CaseIterable, Codable, Sendable {
     case food, water, medication, bathroom, walk, play, litter, treat, grooming, custom
+
+    /// One-tap answers someone can attach when completing; the chosen one is stored on the
+    /// completion as `quickAnswer`.
+    public var quickOptions: [String] {
+        switch self {
+        case .food: ["Ate it all", "Ate some", "Didn't eat"]
+        case .water: ["Refilled", "Cleaned bowl"]
+        case .medication: ["Given", "Hidden in food", "Refused"]
+        case .bathroom: ["Pee", "Poop", "Both", "Nothing"]
+        case .walk: ["15 min", "30 min", "45 min", "1 hr"]
+        case .play: ["10 min", "20 min", "30 min"]
+        case .litter: ["Scooped", "Full change"]
+        case .treat: ["1 treat", "2 treats"]
+        case .grooming: ["Brushed", "Nails", "Bath"]
+        case .custom: []
+        }
+    }
 }
 
 /// How much to give or do, e.g. "1" + "cup kibble", "30" + "min", or just "Fill bowl".
