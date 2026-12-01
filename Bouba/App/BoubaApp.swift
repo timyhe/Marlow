@@ -38,6 +38,7 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.5, bounce: 0), value: store.hasOnboarded)
+        .task { await store.load() }
         .fullScreenCover(isPresented: Bindable(store).showingMeet) {
             NavigationStack {
                 MeetThePetView(onFinish: { store.showingMeet = false })

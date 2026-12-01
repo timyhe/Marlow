@@ -47,12 +47,21 @@ settings:
       SWIFT_COMPILATION_MODE: wholemodule
       VALIDATE_PRODUCT: YES
 
+packages:
+  BoubaDomain:
+    path: Packages/BoubaDomain
+  BoubaData:
+    path: Packages/BoubaData
+
 targets:
   Bouba:
     type: application
     platform: iOS
     sources:
       - path: Bouba
+    dependencies:
+      - package: BoubaDomain
+      - package: BoubaData
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prototype.bouba
@@ -76,12 +85,36 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
 
+  BoubaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: BoubaUITests
+    dependencies:
+      - target: Bouba
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.prototype.bouba.uitests
+        PRODUCT_NAME: $(TARGET_NAME)
+        SWIFT_VERSION: "5.0"
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
+        DEVELOPMENT_TEAM: J6595G8XC6
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: Bouba
+
 schemes:
   Bouba:
     build:
       targets:
         Bouba: all
+        BoubaUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - BoubaUITests
     archive:
       config: Release

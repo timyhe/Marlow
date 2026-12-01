@@ -6,9 +6,9 @@ import PhotosUI
 struct TaskDetailSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    let taskID: UUID
+    let taskID: TaskID
 
-    @State private var editing: CareTask?
+    @State private var editing: RoutineTask?
     @State private var detailsFor: CompletionToast?
     /// Full height of the scroll content plus its insets, so the sheet can hug it.
     @State private var fittedHeight: CGFloat?
@@ -60,7 +60,7 @@ struct TaskDetailSheet: View {
         return .height(fittedHeight)
     }
 
-    private func content(_ task: CareTask) -> some View {
+    private func content(_ task: RoutineTask) -> some View {
         let today = store.selectedDate
         let done = task.completion(on: today)
         let isFuture = today.startOfDay > Date().startOfDay
@@ -96,7 +96,7 @@ struct TaskDetailSheet: View {
                 if let done {
                     HStack(spacing: 10) {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.boubaGreen)
-                        Text("Done by \(done.by) at \(done.date.timeString)")
+                        Text("Done by \(store.memberName(done.by)) at \(done.date.timeString)")
                             .font(.bouba(.subhead, .semibold))
                             .foregroundStyle(Color.onGreenTint)
                         Spacer()
@@ -152,6 +152,8 @@ struct CompletionRow: View {
     let completion: Completion
     @Environment(AppStore.self) private var store
 
+    private var by: String { store.memberName(completion.by) }
+
     /// The option picked and any note, as the row's secondary line.
     private var detail: String? {
         let parts = [completion.option, completion.note.isEmpty ? nil : completion.note].compactMap { $0 }
@@ -161,11 +163,12 @@ struct CompletionRow: View {
     var body: some View {
         // Styled like a notification row, minus the action circle, with the text beside the avatar.
         HStack(alignment: .top, spacing: 12) {
-            InitialsAvatar(name: completion.by, color: completion.by == store.ownerName ? .boubaOrange : .purple, size: 36)
+            InitialsAvatar(name: by, color: store.member(completion.by)?.color ?? .purple, size: 36,
+                           photo: store.member(completion.by)?.photo)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(Text(completion.by).font(.bouba(.callout, .semibold))) \(Text(completion.date.shortAgo).font(.boubaSecondary(.callout)).foregroundStyle(Color.textTertiary))")
-                    .accessibilityLabel("\(completion.by), \(completion.date.relativeDay) at \(completion.date.timeString)")
+                Text("\(Text(by).font(.bouba(.callout, .semibold))) \(Text(completion.date.shortAgo).font(.boubaSecondary(.callout)).foregroundStyle(Color.textTertiary))")
+                    .accessibilityLabel("\(by), \(completion.date.relativeDay) at \(completion.date.timeString)")
                 // Always two lines, so rows without an option or note don't leave a gap beside the avatar.
                 Text(detail ?? "No details").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
             }
@@ -185,13 +188,13 @@ struct TaskEditorSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    @State private var task: CareTask
+    @State private var task: RoutineTask
     @State private var time: Date
     @State private var confirmDelete = false
     let isNew: Bool
     var onDelete: (() -> Void)? = nil
 
-    init(task: CareTask, isNew: Bool, onDelete: (() -> Void)? = nil) {
+    init(task: RoutineTask, isNew: Bool, onDelete: (() -> Void)? = nil) {
         _task = State(initialValue: task)
         _time = State(initialValue: Date().at(hour: task.hour, minute: task.minute))
         self.isNew = isNew
@@ -288,13 +291,15 @@ struct TaskEditorSheet: View {
 struct CompletionDetailsSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    let taskID: UUID
-    let completionID: UUID
+    let taskID: TaskID
+    let completionID: OccurrenceID
 
     @State private var option: String?
     @State private var note = ""
     @State private var pickerItem: PhotosPickerItem?
     @State private var image: UIImage?
+    /// The photo already on the completion, kept unless a new one is picked.
+    @State private var savedPhoto: PhotoRef?
     @State private var loaded = false
 
     var body: some View {
@@ -357,11 +362,8 @@ struct CompletionDetailsSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark") {
-                        store.modifyCompletion(taskID: taskID, completionID: completionID) { c in
-                            c.option = option
-                            c.note = note
-                            if let image { c.photo = Photo(image: image) }
-                        }
+                        store.updateCompletion(completionID, option: option, note: note,
+                                               image: image, keepPhoto: savedPhoto)
                         dismiss()
                     }
                 }
@@ -379,7 +381,8 @@ struct CompletionDetailsSheet: View {
                 guard !loaded, let c = task?.completions.first(where: { $0.id == completionID }) else { return }
                 option = c.option
                 note = c.note
-                image = c.photo?.image
+                savedPhoto = c.photo
+                image = c.photo.flatMap { PhotoLibrary.shared.image(for: $0) }
                 loaded = true
             }
         }

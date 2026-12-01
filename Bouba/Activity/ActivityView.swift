@@ -2,8 +2,8 @@ import SwiftUI
 
 struct CompletionToast: Identifiable, Equatable {
     let id = UUID()
-    let taskID: UUID
-    let completionID: UUID
+    let taskID: TaskID
+    let completionID: OccurrenceID
     let title: String
 }
 
@@ -18,14 +18,14 @@ struct ActivityView: View {
     /// The task being dragged to a new spot, so its card can dim in place.
     @State private var showPostUpdate = false
     @State private var showAddPet = false
-    @State private var detailTask: CareTask?
-    @State private var newTask: CareTask?
+    @State private var detailTask: RoutineTask?
+    @State private var newTask: RoutineTask?
     @State private var toast: CompletionToast?
     /// True while the new-pet toast is on screen.
     @State private var showWelcome = false
     @State private var detailsFor: CompletionToast?
     /// Task cards currently on screen, so the Next task pill knows when the next one is out of view.
-    @State private var visibleTasks: Set<UUID> = []
+    @State private var visibleTasks: Set<TaskID> = []
     /// How far the day has been dragged sideways; the content follows the finger.
     @State private var dayDrag: CGFloat = 0
     /// True once a drag passes the point where letting go changes the date.
@@ -237,7 +237,7 @@ struct ActivityView: View {
     // MARK: Tasks
 
     /// Tasks two to a row, in the owner's order.
-    private func taskGrid(_ tasks: [CareTask]) -> some View {
+    private func taskGrid(_ tasks: [RoutineTask]) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             ForEach(tasks) { task in
                 trackedCard(task)
@@ -249,7 +249,7 @@ struct ActivityView: View {
     }
 
     /// Tracks which cards are on screen for the Next task pill.
-    private func trackedCard(_ task: CareTask) -> some View {
+    private func trackedCard(_ task: RoutineTask) -> some View {
         taskCard(task)
             .id(task.id)
             .onScrollVisibilityChange(threshold: 0.5) { visible in
@@ -257,7 +257,7 @@ struct ActivityView: View {
             }
     }
 
-    private func taskCard(_ task: CareTask) -> some View {
+    private func taskCard(_ task: RoutineTask) -> some View {
         TaskCard(
             task: task,
             date: store.selectedDate,
@@ -267,7 +267,7 @@ struct ActivityView: View {
         )
     }
 
-    private func complete(_ task: CareTask) {
+    private func complete(_ task: RoutineTask) {
         withAnimation(.snappy) {
             if let completionID = store.complete(task.id) {
                 toast = CompletionToast(taskID: task.id, completionID: completionID, title: task.title)
@@ -318,14 +318,14 @@ struct ActivityView: View {
         .padding(.vertical, 30)
     }
 
-    private func blankTask() -> CareTask {
-        CareTask(kind: .food, title: TaskKind.food.defaultTitle, hour: 9, minute: 0)
+    private func blankTask() -> RoutineTask {
+        store.newTask(kind: .food, title: TaskKind.food.defaultTitle, hour: 9, minute: 0)
     }
 
     // MARK: Next task
 
     /// Today's earliest task that isn't done yet.
-    private var nextTask: CareTask? {
+    private var nextTask: RoutineTask? {
         guard Calendar.current.isDateInToday(store.selectedDate) else { return nil }
         return store.pet.tasks
             .filter { $0.completion(on: store.selectedDate) == nil }
@@ -536,7 +536,7 @@ private struct ConfettiBurst: View {
 
 /// One task: icon, title, a single status line, and a full-width action.
 struct TaskCard: View {
-    let task: CareTask
+    let task: RoutineTask
     let date: Date
     var onComplete: () -> Void
     var onUndo: () -> Void
@@ -761,15 +761,9 @@ struct DayCarer: Hashable {
 extension WeekStrip {
     /// The sitter on duty that day; otherwise the owner and co-owners.
     func carers(on day: Date) -> [DayCarer] {
-        let caretakers = store.pet.caretakers
-        if let sitter = caretakers.first(where: { $0.role == .temporary && $0.isActive(on: day) }) {
-            return [DayCarer(name: sitter.name, color: sitter.color, photo: sitter.photo)]
-        }
-        let owner = DayCarer(name: store.ownerName, color: .boubaOrange, photo: store.ownerPhoto)
-        let coOwners = caretakers
-            .filter { $0.role == .coOwner && $0.isActive(on: day) }
+        OnDuty.team(store.pet.team, on: LocalDate(device: day))
+            .prefix(3)
             .map { DayCarer(name: $0.name, color: $0.color, photo: $0.photo) }
-        return Array(([owner] + coOwners).prefix(3))
     }
 }
 

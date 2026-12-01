@@ -12,7 +12,7 @@ private struct RoutineSuggestion: Identifiable {
 
     var timeString: String { Date().at(hour: hour, minute: minute).timeString }
 
-    static func forSpecies(_ species: Species) -> [RoutineSuggestion] {
+    static func forSpecies(_ species: SpeciesChoice) -> [RoutineSuggestion] {
         switch species {
         case .dog:
             return [
@@ -57,7 +57,7 @@ struct CreatePetFlow: View {
     @State private var step = 0
     /// True while stepping back, so pages slide in from the left.
     @State private var goingBack = false
-    @State private var species: Species = .dog
+    @State private var species: SpeciesChoice = .dog
     @State private var name = ""
     @State private var breed = ""
     @State private var age = 3
@@ -70,9 +70,9 @@ struct CreatePetFlow: View {
     @State private var vetPhone = ""
     @State private var permission: VetPermission = .callFirst
     @State private var showAIComingSoon = false
-    @State private var invite = Caretaker(name: "", role: .temporary,
-                                          color: [Color.purple, .pink, .teal, .indigo, .mint, .blue].randomElement() ?? .purple,
-                                          notifyOnComplete: true, isPending: true)
+    /// The pet's id, decided up front so the invite can point at it.
+    @State private var petID = PetID()
+    @State private var invite = CareTeamMember.newInvite(petID: PetID())
     /// Set once the owner creates the invite link, so the caretaker is saved with the pet.
     @State private var inviteCreated = false
     @State private var linkCopied = false
@@ -237,23 +237,27 @@ struct CreatePetFlow: View {
 
     private func finish() {
         let suggestions = RoutineSuggestion.forSpecies(species).filter { routine.contains($0.id) }
-        var pet = Pet(
+        let timeZone = TimeZone.current
+        let profile = PetProfile(
+            id: petID,
             name: name.trimmingCharacters(in: .whitespaces),
-            species: species,
+            species: species.domainSpecies,
             breed: breed,
-            age: age,
+            birthMonth: BirthMonth(age: age, on: Date(), in: timeZone),
             size: size,
-            photo: photo,
-            color: Self.avatarColors[avatarColor],
-            tasks: suggestions.map {
-                CareTask(kind: $0.kind, title: $0.title, hour: $0.hour, minute: $0.minute, amount: $0.amount,
-                         isTimeSensitive: $0.kind == .medication)
-            },
-            contacts: [Contact(name: store.ownerName, relation: "Owner", phone: "(917) 555-0101")]
+            timeZoneID: timeZone.identifier,
+            avatarColor: AvatarColor.petPalette[avatarColor],
+            contacts: [EmergencyContact(name: store.currentUserName, relation: "Owner",
+                                        phone: store.currentUser?.phone ?? "")],
+            vet: VetInfo(clinic: vetName, phone: vetPhone, permission: permission)
         )
-        pet.vet = VetInfo(clinic: vetName, phone: vetPhone, permission: permission)
-        if inviteCreated { pet.caretakers.append(invite) }
-        store.addPet(pet)
+        let routine = suggestions.map {
+            CareTask(petID: petID, kind: $0.kind, title: $0.title, amount: TaskAmount(parsing: $0.amount),
+                     schedule: .daily(at: TimeOfDay(hour: $0.hour, minute: $0.minute)),
+                     isStrict: $0.kind == .medication)
+        }
+        store.addPet(profile, photo: photo, routine: routine, invite: inviteCreated ? invite : nil,
+                     placeholders: PetUIPlaceholders(isOtherSpecies: species == .other))
         if isSheet {
             dismiss()
         } else {
@@ -293,7 +297,7 @@ struct CreatePetFlow: View {
             title("Who are we\ncaring for?")
 
             HStack(spacing: 12) {
-                ForEach(Species.allCases) { s in
+                ForEach(SpeciesChoice.allCases) { s in
                     Button {
                         species = s
                     } label: {
@@ -394,14 +398,7 @@ struct CreatePetFlow: View {
     }
 
     /// Avatar colors to pick from; orange (index 0) is the default.
-    static let avatarColors: [Color] = [
-        .boubaOrange,  // the brand orange
-        Color(red: 1.0, green: 0.42, blue: 0.68),   // pink
-        Color(red: 0.56, green: 0.40, blue: 0.95),  // purple
-        Color(red: 0.20, green: 0.58, blue: 1.0),   // blue
-        Color(red: 0.10, green: 0.68, blue: 0.70),  // teal
-        Color(red: 0.20, green: 0.72, blue: 0.45),  // green
-    ]
+    static let avatarColors: [Color] = AvatarColor.petPalette.map(\.color)
 
     private var colorPicker: some View {
         HStack(spacing: 14) {
@@ -593,7 +590,7 @@ struct CreatePetFlow: View {
                 .fieldStyle()
 
             VStack(spacing: 10) {
-                ForEach([CaretakerRole.temporary, .coOwner]) { role in
+                ForEach([Role.petSitter, .coOwner]) { role in
                     Button {
                         invite.role = role
                     } label: {
@@ -620,7 +617,7 @@ struct CreatePetFlow: View {
                 .boubaFeedback(.boubaSelect, trigger: invite.role)
             }
 
-            if invite.role == .temporary {
+            if invite.role == .petSitter {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("How long are they caring for \(displayName)?").font(.bouba(.body, .semibold))
                     RangeCalendar(start: $invite.start, end: $invite.end)
@@ -651,11 +648,11 @@ struct CreatePetFlow: View {
 
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("bouba.app/join/\(invite.inviteCode)")
+                    Text("bouba.app/join/\(invite.inviteCode ?? "")")
                         .font(.bouba(.body, .semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    Text(invite.role == .temporary ? "\(invite.role.label) · \(invite.accessSummary)" : invite.role.label)
+                    Text(invite.role == .petSitter ? "\(invite.role.label) · \(invite.accessSummary)" : invite.role.label)
                         .font(.boubaSecondary(.subhead))
                         .foregroundStyle(Color.textSecondary)
                 }

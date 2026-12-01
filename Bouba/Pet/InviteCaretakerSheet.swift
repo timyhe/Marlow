@@ -6,18 +6,13 @@ struct InviteCaretakerSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    @State private var draft: Caretaker
+    @State private var draft: CareTeamMember
     @State private var created = false
     @State private var confirmRemove = false
     let isNew: Bool
 
-    private static let colors: [Color] = [.purple, .pink, .teal, .indigo, .mint, .blue]
-
-    init(existing: Caretaker? = nil) {
-        _draft = State(initialValue: existing ?? Caretaker(
-            name: "", role: .temporary,
-            color: InviteCaretakerSheet.colors.randomElement() ?? .purple,
-            notifyOnComplete: true, isPending: true))
+    init(petID: PetID, existing: CareTeamMember? = nil) {
+        _draft = State(initialValue: existing ?? .newInvite(petID: petID))
         isNew = existing == nil
     }
 
@@ -25,7 +20,7 @@ struct InviteCaretakerSheet: View {
         NavigationStack {
             Group {
                 if created {
-                    InviteReadyView(caretaker: draft, petName: store.pet.name, ownerName: store.ownerName) { dismiss() }
+                    InviteReadyView(caretaker: draft, petName: store.pet.name) { dismiss() }
                 } else {
                     form
                 }
@@ -61,7 +56,7 @@ struct InviteCaretakerSheet: View {
             }
 
             Section(styledHeader: "Role") {
-                ForEach(CaretakerRole.allCases) { role in
+                ForEach(Role.invitable) { role in
                     Button {
                         withAnimation(.snappy) {
                             draft.role = role
@@ -91,7 +86,7 @@ struct InviteCaretakerSheet: View {
                 }
             }
 
-            if draft.role == .temporary {
+            if draft.role == .petSitter {
                 Section {
                     DatePicker("Starts", selection: $draft.start, displayedComponents: .date)
                     DatePicker("Ends", selection: $draft.end, in: draft.start..., displayedComponents: .date)
@@ -151,9 +146,8 @@ struct InviteCaretakerSheet: View {
 }
 
 struct InviteReadyView: View {
-    let caretaker: Caretaker
+    let caretaker: CareTeamMember
     let petName: String
-    let ownerName: String
     var onDone: () -> Void
 
     @State private var copied = false
@@ -182,9 +176,9 @@ struct InviteReadyView: View {
 
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("bouba.app/join/\(caretaker.inviteCode)")
+                    Text("bouba.app/join/\(caretaker.inviteCode ?? "")")
                         .font(.bouba(.body, .semibold))
-                    Text(caretaker.role == .temporary ? "\(caretaker.role.label) · \(caretaker.accessSummary)" : caretaker.role.label)
+                    Text(caretaker.role == .petSitter ? "\(caretaker.role.label) · \(caretaker.accessSummary)" : caretaker.role.label)
                         .font(.boubaSecondary(.subhead))
                         .foregroundStyle(Color.textSecondary)
                 }

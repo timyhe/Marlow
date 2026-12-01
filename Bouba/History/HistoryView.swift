@@ -2,10 +2,10 @@ import SwiftUI
 import PhotosUI
 
 enum HistoryItem: Identifiable {
-    case completion(CareTask, Completion)
+    case completion(RoutineTask, Completion)
     case update(PetUpdate)
 
-    var id: UUID {
+    var id: AnyHashable {
         switch self {
         case .completion(_, let c): return c.id
         case .update(let u): return u.id
@@ -131,14 +131,15 @@ struct HistoryView: View {
 }
 
 private struct HistoryCompletionRow: View {
-    let task: CareTask
+    let task: RoutineTask
     let completion: Completion
+    @Environment(AppStore.self) private var store
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             IconTile(kind: task.kind, size: 40)
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(Text(completion.by).font(.bouba(.callout, .semibold))) completed \(Text(task.title).font(.bouba(.callout, .semibold)))")
+                Text("\(Text(store.memberName(completion.by)).font(.bouba(.callout, .semibold))) completed \(Text(task.title).font(.bouba(.callout, .semibold)))")
                     .font(.bouba(.callout))
                 HStack(spacing: 6) {
                     Text(completion.date.timeString)
@@ -168,6 +169,7 @@ private struct HistoryCompletionRow: View {
 
 private struct VisitRow: View {
     let update: PetUpdate
+    @Environment(AppStore.self) private var store
 
     var body: some View {
         HStack(spacing: 12) {
@@ -176,7 +178,7 @@ private struct VisitRow: View {
                 .foregroundStyle(.white)
                 .frame(width: 40, height: 40)
                 .background(Color.blue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text("\(Text(update.by).font(.bouba(.callout, .semibold))) \(update.kind == .arrived ? "arrived" : "left")")
+            Text("\(Text(store.memberName(update.by)).font(.bouba(.callout, .semibold))) \(update.kind == .arrived ? "arrived" : "left")")
                 .font(.bouba(.callout))
             Spacer()
             Text(update.date.timeString).font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
@@ -187,19 +189,20 @@ private struct VisitRow: View {
 
 struct UpdateCard: View {
     let update: PetUpdate
+    @Environment(AppStore.self) private var store
     private let grid = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                InitialsAvatar(name: update.by, color: .purple, size: 36)
+                InitialsAvatar(name: store.memberName(update.by), color: store.member(update.by)?.color ?? .purple, size: 36)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(update.by).font(.bouba(.callout, .semibold))
+                    Text(store.memberName(update.by)).font(.bouba(.callout, .semibold))
                     Text(update.date.timeString).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                 }
                 Spacer()
                 if let mood = update.mood {
-                    Tag(text: mood, color: .ink, symbol: PetUpdate.moodSymbol(mood))
+                    Tag(text: mood.label, color: .ink, symbol: mood.symbol)
                 }
             }
 
@@ -235,11 +238,13 @@ struct PostUpdateSheet: View {
     @State private var items: [PhotosPickerItem] = []
     @State private var images: [UIImage] = []
     @State private var text = ""
-    @State private var mood: String?
+    @State private var mood: Mood?
 
     private let grid = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
     var body: some View {
+        let petName = store.pet.name
+
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
@@ -248,7 +253,7 @@ struct PostUpdateSheet: View {
                             VStack(spacing: 10) {
                                 Image(systemName: "photo.on.rectangle.angled")
                                     .font(.system(size: 34))
-                                Text("Add photos of \(store.pet.name)")
+                                Text("Add photos of \(petName)")
                                     .font(.bouba(.callout, .semibold))
                             }
                             .foregroundStyle(Color.textSecondary)
@@ -273,8 +278,8 @@ struct PostUpdateSheet: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("How's \(store.pet.name) doing?").font(.bouba(.body, .semibold))
                         FlowLayout {
-                            ForEach(PetUpdate.moods, id: \.self) { m in
-                                Chip(label: m, symbol: PetUpdate.moodSymbol(m), isSelected: mood == m) { mood = mood == m ? nil : m }
+                            ForEach(Mood.allCases) { m in
+                                Chip(label: m.label, symbol: m.symbol, isSelected: mood == m) { mood = mood == m ? nil : m }
                             }
                         }
                     }
@@ -293,8 +298,7 @@ struct PostUpdateSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Post", systemImage: "paperplane.fill") {
-                        store.post(PetUpdate(date: Date(), by: store.currentUserName, text: text, mood: mood,
-                                             photos: images.map { Photo(image: $0) }))
+                        store.postUpdate(text: text, mood: mood, images: images)
                         dismiss()
                     }
                     .disabled(images.isEmpty && text.isEmpty && mood == nil)

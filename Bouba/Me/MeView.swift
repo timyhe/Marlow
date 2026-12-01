@@ -1,4 +1,5 @@
 import SwiftUI
+import BoubaData
 
 struct MeView: View {
     @Environment(AppStore.self) private var store
@@ -16,10 +17,10 @@ struct MeView: View {
               Group {
                 Section {
                     HStack(spacing: 14) {
-                        InitialsAvatar(name: store.currentUserName, color: store.isOwner ? .boubaOrange : .purple, size: 58)
+                        InitialsAvatar(name: store.currentUserName, color: store.currentUser?.avatarColor.color ?? .boubaOrange, size: 58)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(store.currentUserName).font(.bouba(.title2))
-                            Text(store.isOwner ? "Owner · \(store.pets.count) pets" : "Pet sitter for \(store.pets[0].name)")
+                            Text(summary)
                                 .font(.boubaSecondary(.body))
                                 .foregroundStyle(Color.textSecondary)
                         }
@@ -27,20 +28,21 @@ struct MeView: View {
                     .padding(.vertical, 4)
                 }
 
+                #if DEBUG
+                // Debug only: switches the signed-in person. What each sees comes from their role per pet.
                 Section {
-                    Picker("View as", selection: $store.role) {
-                        Text("Owner (Brian)").tag(Role.owner)
-                        Text("Caretaker (Andrew)").tag(Role.caretaker)
+                    Picker("View as", selection: Binding(get: { store.currentUserID },
+                                                         set: { store.switchUser(to: $0) })) {
+                        Text("Owner (Brian)").tag(SampleData.brian)
+                        Text("Caretaker (Andrew)").tag(SampleData.andrew)
                     }
                     .pickerStyle(.segmented)
-                    .onChange(of: store.role) { _, role in
-                        if role == .caretaker { store.selectedPetID = store.pets[0].id }
-                    }
                 } header: {
                     header("Prototype")
                 } footer: {
                     footer("Switch perspectives to see what owners and caretakers each get. Completing tasks as Andrew sends Brian notifications.")
                 }
+                #endif
 
                 Section {
                     Toggle("Task reminders", isOn: $remindTasks)
@@ -54,7 +56,7 @@ struct MeView: View {
                 }
 
                 Section {
-                    ForEach(store.isOwner ? store.pets : [store.pets[0]]) { pet in
+                    ForEach(store.pets) { pet in
                         Button {
                             store.selectedPetID = pet.id
                         } label: {
@@ -83,7 +85,7 @@ struct MeView: View {
                     header("Pets")
                 }
 
-                if store.isOwner {
+                if store.ownsAnyPet {
                     Section {
                         LabeledContent("Bouba Free", value: "1 free sitter left")
                         Button("Refer a friend, get a free sitter", systemImage: "gift.fill") {}
@@ -99,8 +101,7 @@ struct MeView: View {
                         store.hasOnboarded = false
                     }
                     Button(role: .destructive) {
-                        store.role = .owner
-                        store.hasOnboarded = false
+                        store.signOut()
                     } label: {
                         Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
                             .foregroundStyle(Color.red)
@@ -124,6 +125,12 @@ struct MeView: View {
                 .solidSheet()
             }
         }
+    }
+
+    /// "Owner · 2 pets" for anyone who owns a pet, else who they sit for.
+    private var summary: String {
+        if store.ownsAnyPet { return "Owner · \(store.pets.count) pets" }
+        return "Pet sitter for \(store.pets.map(\.name).formatted(.list(type: .and)))"
     }
 
     private func header(_ text: String) -> some View {

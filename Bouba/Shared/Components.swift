@@ -113,8 +113,9 @@ struct SelectionPop: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: 1.0, trigger: isSelected) { view, scale in
-            view.scaleEffect(isSelected && !reduceMotion ? scale : 1)
+        let pops = isSelected && !reduceMotion
+        return content.keyframeAnimator(initialValue: 1.0, trigger: isSelected) { view, scale in
+            view.scaleEffect(pops ? scale : 1)
         } keyframes: { _ in
             // Cubic keyframes end exactly on their value; a spring's last keyframe can stop short of 1.0.
             CubicKeyframe(1.07, duration: 0.08)
@@ -242,7 +243,7 @@ struct InitialsAvatar: View {
 // MARK: - Photos
 
 struct PhotoView: View {
-    let photo: Photo
+    let photo: PhotoRef
 
     private static let samples: [(Color, Color, String)] = [
         (.orange, .yellow, "dog.fill"),
@@ -254,13 +255,13 @@ struct PhotoView: View {
     var body: some View {
         Color.clear
             .overlay {
-                if let image = photo.image {
+                if let image = PhotoLibrary.shared.image(for: photo) {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
                 } else {
                     GeometryReader { geo in
-                        let style = Self.samples[photo.sample % Self.samples.count]
+                        let style = Self.samples[(photo.sampleIndex ?? 0) % Self.samples.count]
                         ZStack {
                             style.0
                             Image(systemName: style.2)
@@ -323,7 +324,7 @@ struct Tag: View {
 }
 
 struct StatusBadge: View {
-    let status: CaretakerStatus
+    let status: AccessStatus
     var body: some View {
         Text(status.label)
             .font(.bouba(.caption))

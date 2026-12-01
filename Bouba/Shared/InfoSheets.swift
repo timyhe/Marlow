@@ -144,8 +144,8 @@ struct NotificationsSheet: View {
                                     }
                                 }
                                 if let mood = n.mood {
-                                    Tag(text: mood, color: .ink, symbol: PetUpdate.moodSymbol(mood))
-                                        .accessibilityLabel("Mood: \(mood)")
+                                    Tag(text: mood.label, color: .ink, symbol: mood.symbol)
+                                        .accessibilityLabel("Mood: \(mood.label)")
                                 }
                                 if !n.photos.isEmpty {
                                     ScrollView(.horizontal) {

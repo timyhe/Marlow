@@ -1,6 +1,7 @@
 # Bouba — iOS prototype
 
-SwiftUI, iOS 26 (Liquid Glass), no backend. All data is in memory and resets when the app relaunches.
+SwiftUI, iOS 26 (Liquid Glass), no backend yet.
+The screens read and write through a repository; today it's an in-memory one seeded with sample pets, so everything resets when the app relaunches.
 
 ## Run
 1. Install Xcode 26 from the App Store.
@@ -26,14 +27,15 @@ The generated project is committed, so you can still open it without installing 
 - **Activity**: pet switcher, ⚠️ emergency info, notifications, a week strip, a day summary (progress, what's up next, who's on duty or check in/out), **Must do** priority tasks in the owner's ranked order, then the **Routine** sorted by time.
   One tap completes a task. A toast then lets you attach a photo, a note, or a quick answer like "Ate it all" or "💧 Pee".
 - **History**: a timeline of completions, photo updates and visits, with filters. You can also post an update with photos and a mood.
-- **Pet profile**: about, must-not-eat, home access (codes hidden until tapped), vet. Owners can edit all of it and manage the care team.
+- **Pet profile**: about, must-not-eat, home address and entry notes (Bouba never stores door codes or Wi-Fi passwords), vet. Owners can edit all of it and manage the care team.
 - **Invite caretaker**: role (co-owner, pet sitter or regular sitter), access dates with early access, update preferences (completion alerts, photo frequency, check-ins) and permissions, then a share link.
-- **Me**: a prototype toggle to view the app as Owner (Brian) or Caretaker (Andrew).
+- **Me**: a debug-only toggle to sign in as Brian or Andrew.
+  What you see depends on your role for the selected pet: Brian owns Felix and is a regular sitter for Kayla's cat Mochi, so switching pets switches between the owner and sitter views. Andrew is pet-sitting Felix this week.
 
 ## Structure
 ```
 Bouba/App         App entry, tabs, Allo font + colors
-Bouba/Models      Data model + in-memory AppStore with sample data
+Bouba/Models      AppStore (screen state over the repository), read models, UI extensions on domain types
 Bouba/Activity    Activity screen, task cards, task detail/editor/rank sheets
 Bouba/History     Timeline + post update
 Bouba/Pet         Pet profile, edit, invite caretaker
@@ -41,4 +43,23 @@ Bouba/Me          Settings / role switcher
 Bouba/Onboarding  Welcome, create pet, join + meet the pet
 Bouba/Shared      Reusable components, emergency + notifications sheets
 Bouba/Fonts       AlloVariable.ttf (registered at launch)
+BoubaUITests      Screenshot tour of the main screens
+Packages/BoubaDomain  Value types and pure rules (schedules, late rules, roles, permissions); no UI
+Packages/BoubaData    Repository protocols, in-memory repository, sample data
+```
+
+Designer-owned views live in `Bouba/`; models, data and rules live in the packages.
+
+## Tests
+```bash
+swift test --package-path Packages/BoubaDomain
+swift test --package-path Packages/BoubaData
+```
+
+CI (`.github/workflows/ci.yml`) runs both, regenerates the project, checks it matches what's committed, and builds the app for the simulator on every pull request.
+
+To compare screens between two builds, run the screenshot tour and collect the PNGs:
+
+```bash
+TEST_RUNNER_SCREENSHOT_DIR=/tmp/bouba-shots xcodebuild test -project Bouba.xcodeproj -scheme Bouba -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```

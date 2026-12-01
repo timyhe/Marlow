@@ -63,6 +63,7 @@ struct JoinInviteView: View {
                     invalid = false
                     // During onboarding the intro opens as a modal from the root; joining
                     // another pet later pushes it inside the join sheet.
+                    store.pendingInviteCode = normalizedCode
                     if store.hasOnboarded { showMeet = true } else { store.showingMeet = true }
                 } else {
                     withAnimation { invalid = true }
@@ -88,6 +89,8 @@ struct MeetThePetView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The pet to meet again; nil while joining, to meet the invite's pet.
+    var petID: PetID? = nil
     var onFinish: () -> Void
 
     @State private var page = 0
@@ -100,8 +103,7 @@ struct MeetThePetView: View {
     private let flip = Animation.spring(duration: 0.4, bounce: 0)
 
     var body: some View {
-        // The invite in this prototype always points at the sample pet.
-        let pet = store.pets[0]
+        let pet = petID.flatMap(store.pet) ?? store.invitedPet ?? store.pet
 
         VStack(spacing: 0) {
             // An invisible copy of every card sets the stack's height to the tallest one;
@@ -130,7 +132,7 @@ struct MeetThePetView: View {
                 if page < pageCount - 1 {
                     withAnimation(flip) { page += 1 }
                 } else {
-                    store.joinAsCaretaker()
+                    if petID == nil { store.joinInvite() }
                     onFinish()
                 }
             }

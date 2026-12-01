@@ -39,3 +39,12 @@ public typealias UpdateID = ID<PetUpdate>
 public typealias PhotoID = ID<PhotoRef>
 public typealias NoteID = ID<InstructionNote>
 public typealias ContactID = ID<EmergencyContact>
+
+// Value-like enums identify themselves, so lists of them can be shown directly.
+extension Species: Identifiable { public var id: Self { self } }
+extension PetSize: Identifiable { public var id: Self { self } }
+extension VetPermission: Identifiable { public var id: Self { self } }
+extension TaskKind: Identifiable { public var id: Self { self } }
+extension Role: Identifiable { public var id: Self { self } }
+extension PhotoFrequency: Identifiable { public var id: Self { self } }
+extension Mood: Identifiable { public var id: Self { self } }

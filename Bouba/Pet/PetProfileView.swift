@@ -7,7 +7,7 @@ struct PetProfileView: View {
     @Environment(AppStore.self) private var store
     @State private var showEdit = false
     @State private var showInvite = false
-    @State private var editingCaretaker: Caretaker?
+    @State private var editingCaretaker: CareTeamMember?
     @State private var showMeet = false
 
     var body: some View {
@@ -85,21 +85,21 @@ struct PetProfileView: View {
             }
                     .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showEdit) { EditPetSheet(pet: pet).solidSheet() }
-            .sheet(isPresented: $showInvite) { InviteCaretakerSheet().solidSheet() }
-            .sheet(item: $editingCaretaker) { c in InviteCaretakerSheet(existing: c).solidSheet() }
+            .sheet(isPresented: $showInvite) { InviteCaretakerSheet(petID: pet.id).solidSheet() }
+            .sheet(item: $editingCaretaker) { c in InviteCaretakerSheet(petID: pet.id, existing: c).solidSheet() }
             .fullScreenCover(isPresented: $showMeet) {
-                NavigationStack { MeetThePetView(onFinish: { showMeet = false }) }
+                NavigationStack { MeetThePetView(petID: pet.id, onFinish: { showMeet = false }) }
             }
         }
     }
 
     /// Hides the Getting in card when none of its fields are filled in.
-    private func hasHomeInfo(_ home: HomeAccess) -> Bool {
+    private func hasHomeInfo(_ home: HomeDetails) -> Bool {
         ![home.address, home.entry, home.code, home.wifiName, home.wifiPassword, home.notes].allSatisfy(\.isEmpty)
     }
 
     private func accessForCaretaker(_ pet: Pet) -> Bool {
-        pet.caretakers.first { $0.name == store.sitterName }?.showHomeAccess ?? true
+        pet.viewer?.showHomeAccess ?? true
     }
 
     /// A card with name, breed and two basics on the left and the photo on the right.
@@ -172,10 +172,11 @@ struct PetProfileView: View {
     private func caretakersCard(_ pet: Pet) -> some View {
         InfoCard(title: "Care team") {
             HStack(spacing: InfoCardMetrics.gap) {
-                InitialsAvatar(name: store.ownerName, color: .boubaOrange, size: InfoCardMetrics.iconColumn)
+                InitialsAvatar(name: store.currentUserName, color: pet.viewer?.color ?? .boubaOrange, size: InfoCardMetrics.iconColumn,
+                               photo: pet.viewer?.photo)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(store.ownerName) (you)").font(.bouba(.callout, .semibold))
-                    Text("Owner").font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                    Text("\(store.currentUserName) (you)").font(.bouba(.callout, .semibold))
+                    Text(pet.viewer?.role.label ?? "Owner").font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                 }
                 Spacer()
             }
@@ -251,7 +252,7 @@ struct EditPetSheet: View {
                 Section(styledHeader: "Basics") {
                     TextField("Name", text: $draft.name).font(.alloInput)
                     Picker("Species", selection: $draft.species) {
-                        ForEach(Species.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                        ForEach(SpeciesChoice.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
                     }
                     TextField("Breed", text: $draft.breed).font(.alloInput)
                     Stepper("Age: \(draft.age) yr\(draft.age == 1 ? "" : "s")", value: $draft.age, in: 0...30)
