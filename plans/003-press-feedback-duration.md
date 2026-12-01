@@ -1,6 +1,6 @@
 # 003 — Bring press feedback into the 100–160ms range
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 6386969 (branch `custom-icons-and-motion`; code excerpts below are the source of truth)
 - **Severity**: LOW
 - **Category**: Easing & duration
