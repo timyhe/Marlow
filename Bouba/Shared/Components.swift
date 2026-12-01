@@ -869,6 +869,7 @@ struct SegmentedPicker<Value: Hashable>: View {
     let options: [(label: String, value: Value)]
     @Namespace private var thumb
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(selection: Binding<Value>, options: [(label: String, value: Value)]) {
         _selection = selection
@@ -882,7 +883,7 @@ struct SegmentedPicker<Value: Hashable>: View {
                 Button {
                     guard !isSelected else { return }
                     UISelectionFeedbackGenerator().selectionChanged()
-                    withAnimation(.spring(duration: 0.3, bounce: 0.15)) { selection = option.value }
+                    selection = option.value
                 } label: {
                     Text(option.label)
                         .font(.bouba(.footnote, isSelected ? .semibold : .medium))
@@ -906,5 +907,7 @@ struct SegmentedPicker<Value: Hashable>: View {
         }
         .padding(2)
         .background(Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color(white: 0.96)))
+        // Only the thumb slides; what the picker controls changes instantly.
+        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: selection)
     }
 }

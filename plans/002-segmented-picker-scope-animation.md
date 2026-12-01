@@ -1,6 +1,6 @@
 # 002 — Animate only the segmented picker's thumb, not what it controls
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 6386969 (branch `custom-icons-and-motion`; code excerpts below are the source of truth)
 - **Severity**: MEDIUM
 - **Category**: Interruptibility / animation scope
