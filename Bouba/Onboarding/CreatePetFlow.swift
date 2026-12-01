@@ -72,7 +72,7 @@ struct CreatePetFlow: View {
     @State private var showAIComingSoon = false
     /// The pet's id, decided up front so the invite can point at it.
     @State private var petID = PetID()
-    @State private var invite = CareTeamMember.newInvite(petID: PetID())
+    @State private var invite = Teammate.newInvite(petID: PetID())
     /// Set once the owner creates the invite link, so the caretaker is saved with the pet.
     @State private var inviteCreated = false
     @State private var linkCopied = false
@@ -247,13 +247,11 @@ struct CreatePetFlow: View {
             size: size,
             timeZoneID: timeZone.identifier,
             avatarColor: AvatarColor.petPalette[avatarColor],
-            contacts: [EmergencyContact(name: store.currentUserName, relation: "Owner",
-                                        phone: store.currentUser?.phone ?? "")],
             vet: VetInfo(clinic: vetName, phone: vetPhone, permission: permission)
         )
         let starterTasks: [CareTask] = suggestions.map {
             CareTask(petID: petID, kind: $0.kind, title: $0.title, amount: TaskAmount(parsing: $0.amount),
-                     schedule: .daily(at: TimeOfDay(hour: $0.hour, minute: $0.minute)),
+                     schedules: [.weekly(at: TimeOfDay(hour: $0.hour, minute: $0.minute))],
                      isStrict: $0.kind == .medication)
         }
         store.addPet(profile, photo: photo, routine: starterTasks, invite: inviteCreated ? invite : nil,

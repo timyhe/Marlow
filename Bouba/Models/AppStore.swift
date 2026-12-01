@@ -4,8 +4,9 @@ import PetCareDomain
 import PetCareData
 
 /// App state for the screens, backed by a repository. Reads come from the last loaded snapshot;
-/// writes update the screen at once and then go to the repository in order. If the repository
-/// rejects one, the store reloads so the screen shows what's really stored.
+/// writes update the screen at once, then go to the repository in order. Each save of a
+/// revisioned record is the next revision of what was loaded, so if someone else saved first the
+/// repository rejects it, and the store reloads to show what's really stored.
 @Observable
 @MainActor
 final class AppStore {
@@ -42,27 +43,30 @@ final class AppStore {
 
     /// The signed-in person. There's no sign-in yet, so it's a sample user; the Me screen's
     /// debug control switches between them.
-    private(set) var currentUserID: UserID
+    private(set) var currentUserID: UserID {
+        didSet { rebuild() }
+    }
 
-    // MARK: Stored data (the last loaded snapshot, plus optimistic writes)
+    /// The pets the current user can see, owned and sat alike, built once per change.
+    private(set) var pets: [Pet] = []
+
+    // MARK: Stored data
 
     private let repository: any CareRepository
-    private(set) var users: [UserProfile] = []
-    private var profiles: [PetProfile] = []
-    private var team: [CareTeamMember] = []
-    private var tasks: [CareTask] = []
-    private var occurrences: [TaskOccurrence] = []
-    private var updates: [PetUpdate] = []
+    /// The last loaded snapshot plus this device's writes. Views read `pets`, rebuilt on change.
+    @ObservationIgnored private var data = CareSnapshot() {
+        didSet { rebuild() }
+    }
     /// UI placeholders by pet (door code, Wi-Fi, "Other" species). Kept in app memory only,
     /// never in the repository; see `PetUIPlaceholders`.
-    private var placeholders: [PetID: PetUIPlaceholders] = [
+    @ObservationIgnored private var placeholders: [PetID: PetUIPlaceholders] = [
         SampleData.felix: PetUIPlaceholders(code: "4821", wifiName: "FelixFanClub", wifiPassword: "goodboy2024"),
         SampleData.mochi: PetUIPlaceholders(code: "4821"),
     ]
     /// Loaded pet photos by pet, so views don't decode on every read.
-    private var petPhotos: [PetID: UIImage] = [:]
+    @ObservationIgnored private var petPhotos: [PetID: UIImage] = [:]
     /// The tail of the write queue; each write waits for the one before it.
-    private var lastWrite: Task<Void, Never>?
+    @ObservationIgnored private var lastWrite: Task<Void, Never>?
 
     init(repository: any CareRepository = InMemoryRepository(SampleData.snapshot()),
          user: UserID = SampleData.brian) {
@@ -75,33 +79,25 @@ final class AppStore {
     /// Loads everything the current user can see.
     func load() async {
         let now = Date()
+        let today = LocalDate(device: now)
         do {
             // Enough history for the week strip and the task details' recent list.
             let snapshot = try await repository.snapshot(for: currentUserID, at: now,
-                                                         occurrencesFrom: now.addingTimeInterval(-60 * 86_400),
-                                                         to: now.addingTimeInterval(30 * 86_400))
-            apply(snapshot)
+                                                         occurrencesFrom: today.adding(days: -60),
+                                                         to: today.adding(days: 30))
+            petPhotos = Dictionary(uniqueKeysWithValues: snapshot.pets.compactMap { profile in
+                profile.photo.flatMap { PhotoLibrary.shared.image(for: $0) }.map { (profile.id, $0) }
+            })
+            data = snapshot
+            if !pets.contains(where: { $0.id == selectedPetID }), let first = pets.first {
+                selectedPetID = first.id
+            }
         } catch {
             print("⚠️ Couldn't load: \(error)")
         }
     }
 
-    private func apply(_ snapshot: CareSnapshot) {
-        users = snapshot.users
-        profiles = snapshot.pets
-        team = snapshot.team
-        tasks = snapshot.tasks
-        occurrences = snapshot.occurrences
-        updates = snapshot.updates
-        petPhotos = Dictionary(uniqueKeysWithValues: profiles.compactMap { profile in
-            profile.photo.flatMap { PhotoLibrary.shared.image(for: $0) }.map { (profile.id, $0) }
-        })
-        if !pets.contains(where: { $0.id == selectedPetID }), let first = pets.first {
-            selectedPetID = first.id
-        }
-    }
-
-    /// Runs writes one after another, in the order they were made.
+    /// Runs writes one after another, in the order they were made. A rejected write reloads.
     private func write(_ operation: @escaping @Sendable (any CareRepository) async throws -> Void) {
         let previous = lastWrite
         let repository = self.repository
@@ -118,33 +114,37 @@ final class AppStore {
 
     // MARK: Derived
 
-    var currentUser: UserProfile? { users.first { $0.id == currentUserID } }
+    var currentUser: UserProfile? { data.users.first { $0.id == currentUserID } }
     var currentUserName: String { currentUser?.displayName ?? "" }
     var isCheckedIn: Bool { checkedInAt != nil }
 
-    /// The pets the current user can see, owned and sat alike.
-    var pets: [Pet] {
-        profiles.compactMap { profile in
-            let viewer = team.first { $0.petID == profile.id && $0.userID == currentUserID }
-            guard let viewer, viewer.canView(on: LocalDate(Date(), in: profile.timeZone)) else { return nil }
-            return makePet(profile, viewer: viewer)
+    private func rebuild() {
+        let occurrencesByTask = Dictionary(grouping: data.occurrences, by: \.taskID)
+        pets = data.pets.compactMap { profile in
+            let viewer = data.team.first { $0.petID == profile.id && $0.userID == currentUserID }
+            guard let viewer, viewer.terms.canView(on: LocalDate(Date(), in: profile.timeZone)) else { return nil }
+            return makePet(profile, viewer: viewer, occurrencesByTask: occurrencesByTask)
         }
     }
 
-    private func makePet(_ profile: PetProfile, viewer: CareTeamMember?) -> Pet {
-        let routine = tasks
+    private func makePet(_ profile: PetProfile, viewer: CareTeamMember,
+                         occurrencesByTask: [TaskID: [TaskOccurrence]]) -> Pet {
+        let routine = data.tasks
             .filter { $0.petID == profile.id && !$0.isArchived }
             .sorted { $0.routineOrder < $1.routineOrder }
-            .map { task in
-                RoutineTask(task: task, occurrences: occurrences.filter { $0.taskID == task.id },
-                            timeZone: profile.timeZone)
-            }
-        return Pet(profile: profile, tasks: routine, team: team.filter { $0.petID == profile.id },
-                   updates: updates.filter { $0.petID == profile.id }, viewer: viewer,
+            .map { RoutineTask(task: $0, occurrences: occurrencesByTask[$0.id] ?? [], timeZone: profile.timeZone) }
+        let team = data.team.filter { $0.petID == profile.id }
+        let teammates = team.map { member in Teammate(member: member, profile: data.users.first { $0.id == member.userID }) }
+            + data.invitations.filter { $0.petID == profile.id && $0.isOpen }.map(Teammate.init(invitation:))
+        return Pet(profile: profile,
+                   notes: data.notes.filter { $0.petID == profile.id }.sorted { $0.sortOrder < $1.sortOrder },
+                   contacts: data.contacts.filter { $0.petID == profile.id }.sorted { $0.sortOrder < $1.sortOrder },
+                   tasks: routine, team: team, teammates: teammates,
+                   updates: data.updates.filter { $0.petID == profile.id }, viewer: viewer,
                    photo: petPhotos[profile.id], placeholders: placeholders[profile.id] ?? PetUIPlaceholders())
     }
 
-    /// The selected pet. Writing it saves the profile and photo.
+    /// The selected pet. Writing it saves the profile, photo and notes.
     var pet: Pet {
         get { pets.first { $0.id == selectedPetID } ?? pets.first ?? Self.placeholder }
         set { savePet(newValue) }
@@ -163,18 +163,20 @@ final class AppStore {
         pet.tasks.first { $0.id == id }
     }
 
-    func member(_ id: MemberID) -> CareTeamMember? { team.first { $0.id == id } }
-    func memberName(_ id: MemberID) -> String { member(id)?.name ?? "Someone" }
-
-    /// The pet an invite code points to. Any code joins the sample pet in the prototype.
-    var invitedPet: Pet? {
-        let member = invitedMember
-        return profiles.first { $0.id == member?.petID }.map { makePet($0, viewer: member) }
+    /// The profile of whoever a team member is.
+    private func person(_ id: MemberID) -> UserProfile? {
+        guard let member = data.team.first(where: { $0.id == id }) else { return nil }
+        return data.users.first { $0.id == member.userID }
     }
 
-    private var invitedMember: CareTeamMember? {
-        team.first { $0.inviteCode == pendingInviteCode }
-            ?? team.first { $0.inviteCode == SampleData.demoInviteCode }
+    func memberName(_ id: MemberID) -> String { person(id)?.displayName ?? "Someone" }
+    func memberColor(_ id: MemberID) -> Color { person(id)?.avatarColor.color ?? .purple }
+    func memberPhoto(_ id: MemberID) -> String? { person(id)?.avatar?.assetName }
+
+    /// The pet Meet the pet shows while joining: the pending invite's pet, else the demo pet.
+    var invitedPet: Pet? {
+        let invitePet = data.invitations.first { $0.code == pendingInviteCode?.uppercased() }?.petID
+        return pets.first { $0.id == (invitePet ?? SampleData.felix) }
     }
 
     private static let placeholder = Pet(
@@ -182,13 +184,33 @@ final class AppStore {
                             timeZoneID: TimeZone.current.identifier),
         tasks: [], team: [], updates: [], viewer: nil)
 
+    // MARK: Saving
+
+    /// Stores `record` locally as the next revision of what's held for it, and returns that
+    /// revision to send to the repository.
+    private func revise<T: Identifiable & Revisioned>(_ record: T, in list: inout [T]) -> T {
+        var base = record
+        if let stored = list.first(where: { $0.id == record.id }) { base.revision = stored.revision }
+        let next = base.revised(at: Date())
+        if let i = list.firstIndex(where: { $0.id == next.id }) { list[i] = next } else { list.append(next) }
+        return next
+    }
+
+    /// Whether two revisions of a record hold the same content.
+    private func sameContent<T: Revisioned & Equatable>(_ a: T, _ b: T) -> Bool {
+        var a = a, b = b
+        a.revision = 0; b.revision = 0
+        a.updatedAt = nil; b.updatedAt = nil
+        return a == b
+    }
+
     // MARK: Tasks
 
     /// A new task for the selected pet, not saved yet.
     func newTask(kind: TaskKind, title: String, hour: Int, minute: Int) -> RoutineTask {
         let pet = self.pet
         return RoutineTask(task: CareTask(petID: pet.id, kind: kind, title: title,
-                                          schedule: .daily(at: TimeOfDay(hour: hour, minute: minute))),
+                                          schedules: [.weekly(at: TimeOfDay(hour: hour, minute: minute))]),
                            occurrences: [], timeZone: pet.profile.timeZone)
     }
 
@@ -207,9 +229,9 @@ final class AppStore {
         if !me.role.isOwner {
             notifications.insert(
                 AppNotification(date: Date(), symbol: task.kind.symbol, color: task.kind.color,
-                                title: "\(me.name) completed \(task.title)",
+                                title: "\(currentUserName) completed \(task.title)",
                                 body: "\(pet.name)'s \(task.title.lowercased()) is done.",
-                                actor: me.name, actorColor: me.color),
+                                actor: currentUserName, actorColor: currentUser?.avatarColor.color ?? .purple),
                 at: 0)
             hasUnreadNotifications = true
         }
@@ -217,8 +239,8 @@ final class AppStore {
     }
 
     /// Adds the quick answer, note and photo to a completion.
-    func updateCompletion(_ id: OccurrenceID, option: String?, note: String, image: UIImage?, keepPhoto: PhotoRef?) {
-        guard var occurrence = occurrences.first(where: { $0.id == id }), occurrence.completion != nil else { return }
+    func updateCompletion(_ id: OccurrenceID, option: QuickAnswer?, note: String, image: UIImage?, keepPhoto: PhotoRef?) {
+        guard var occurrence = data.occurrences.first(where: { $0.id == id }), occurrence.completion != nil else { return }
         let library = PhotoLibrary.shared
         let isNewImage = image != nil && image !== keepPhoto.flatMap { library.image(for: $0) }
         let photo = isNewImage ? image.map { library.add($0) } : keepPhoto
@@ -230,48 +252,46 @@ final class AppStore {
     }
 
     func undoCompletion(taskID: TaskID, on day: Date) {
-        guard let slot = task(taskID)?.slot(on: day), slot.isDone else { return }
-        var undone = slot
+        guard let done = task(taskID)?.slots(on: day).last(where: \.isDone) else { return }
+        var undone = done
         undone.completion = nil
         record(undone)
-        write { try await $0.undoCompletion(slot.id) }
+        write { try await $0.undoCompletion(done.id) }
     }
 
     private func record(_ occurrence: TaskOccurrence) {
-        occurrences.removeAll { $0.id == occurrence.id }
-        if !occurrence.isEmpty { occurrences.append(occurrence) }
+        data.occurrences.removeAll { $0.id == occurrence.id }
+        if !occurrence.isEmpty { data.occurrences.append(occurrence) }
     }
 
     func saveTask(_ routineTask: RoutineTask) {
         let task = routineTask.task
-        var routine = tasks.filter { $0.petID == task.petID && !$0.isArchived }
+        var routine = data.tasks.filter { $0.petID == task.petID && !$0.isArchived }
             .sorted { $0.routineOrder < $1.routineOrder }
         if let i = routine.firstIndex(where: { $0.id == task.id }) {
             routine[i] = task
         } else {
             // New tasks slot in by time; after that the owner's order wins.
             let minutes = routineTask.minutesOfDay
-            let i = routine.firstIndex { ($0.schedule.times.first?.minutesSinceMidnight ?? 0) > minutes } ?? routine.endIndex
+            let i = routine.firstIndex { ($0.firstTime?.minutesSinceMidnight ?? 0) > minutes } ?? routine.endIndex
             routine.insert(task, at: i)
         }
         // Renumber, saving the edited task and any that moved.
         var changed: [CareTask] = []
         for (order, var t) in routine.enumerated() where t.routineOrder != order || t.id == task.id {
             t.routineOrder = order
-            changed.append(t)
-        }
-        for t in changed {
-            tasks.removeAll { $0.id == t.id }
-            tasks.append(t)
+            changed.append(revise(t, in: &data.tasks))
         }
         write { [changed] repo in for t in changed { try await repo.saveTask(t) } }
     }
 
     /// Archives the task: it leaves the routine but stays in the record.
     func deleteTask(_ id: TaskID) {
-        guard let i = tasks.firstIndex(where: { $0.id == id }) else { return }
+        guard let i = data.tasks.firstIndex(where: { $0.id == id }) else { return }
         let now = Date()
-        tasks[i].archivedAt = now
+        var archived = data.tasks[i].revised(at: now)
+        archived.archivedAt = now
+        data.tasks[i] = archived
         write { try await $0.archiveTask(id, at: now) }
     }
 
@@ -284,16 +304,16 @@ final class AppStore {
     private func post(kind: PetUpdate.Kind, text: String = "", mood: Mood? = nil, photos: [PhotoRef] = []) {
         guard let me = pet.viewer else { return }
         let update = PetUpdate(petID: pet.id, at: Date(), by: me.id, kind: kind, text: text, mood: mood, photos: photos)
-        updates.append(update)
+        data.updates.insert(update, at: 0)
         write { try await $0.post(update) }
         if !me.role.isOwner {
             let count = photos.count
             notifications.insert(
                 AppNotification(date: Date(), symbol: "paperplane.fill", color: .pink,
-                                title: count > 0 ? "\(me.name) shared \(count) photo\(count == 1 ? "" : "s")" : "\(me.name) shared an update",
+                                title: count > 0 ? "\(currentUserName) shared \(count) photo\(count == 1 ? "" : "s")" : "\(currentUserName) shared an update",
                                 body: text,
-                                actor: me.name,
-                                actorColor: me.color,
+                                actor: currentUserName,
+                                actorColor: currentUser?.avatarColor.color ?? .purple,
                                 mood: mood,
                                 photos: photos),
                 at: 0)
@@ -313,6 +333,8 @@ final class AppStore {
 
     // MARK: Pets and team
 
+    /// Saves what changed in an edited pet: the profile (and photo) if it changed, and each
+    /// added, changed or removed note on its own.
     func savePet(_ pet: Pet) {
         placeholders[pet.id] = pet.placeholders
         var profile = pet.profile
@@ -320,70 +342,107 @@ final class AppStore {
             profile.photo = PhotoLibrary.shared.add(image)
             petPhotos[pet.id] = image
         }
-        if let i = profiles.firstIndex(where: { $0.id == profile.id }) {
-            profiles[i] = profile
-        } else {
-            profiles.append(profile)
+        if let stored = data.pets.first(where: { $0.id == profile.id }), !sameContent(stored, profile) {
+            let next = revise(profile, in: &data.pets)
+            write { try await $0.savePet(next) }
         }
-        write { [profile] in try await $0.savePet(profile) }
+
+        let storedNotes = data.notes.filter { $0.petID == pet.id }
+        for (order, var note) in pet.notes.enumerated() {
+            note.sortOrder = order
+            if let old = storedNotes.first(where: { $0.id == note.id }), sameContent(old, note) { continue }
+            let next = revise(note, in: &data.notes)
+            write { try await $0.saveNote(next) }
+        }
+        for removed in storedNotes where !pet.notes.contains(where: { $0.id == removed.id }) {
+            data.notes.removeAll { $0.id == removed.id }
+            write { try await $0.deleteNote(removed.id) }
+        }
+        // Placeholder edits show even when nothing stored changed.
+        rebuild()
     }
 
-    func saveCaretaker(_ caretaker: CareTeamMember) {
-        var member = caretaker
-        member.name = member.name.trimmingCharacters(in: .whitespaces)
-        if member.role == .petSitter {
-            // Pet sitters need dates; take the ones the form showed.
-            member.accessStart = LocalDate(device: member.start)
-            member.accessEnd = LocalDate(device: member.end)
+    /// Saves a member's terms, or an invitation's name and terms.
+    func saveCaretaker(_ caretaker: Teammate) {
+        switch caretaker.record {
+        case .member(var member):
+            member.terms = caretaker.terms
+            let next = revise(member, in: &data.team)
+            write { try await $0.saveMember(next) }
+        case .invitation(var invite):
+            invite.name = caretaker.name.trimmingCharacters(in: .whitespaces)
+            invite.avatarColor = caretaker.avatarColor
+            invite.terms = caretaker.terms
+            invite.invitedBy = invite.invitedBy ?? pet(invite.petID)?.viewer?.id
+            let next = revise(invite, in: &data.invitations)
+            write { try await $0.saveInvitation(next) }
         }
-        if let i = team.firstIndex(where: { $0.id == member.id }) {
-            team[i] = member
-        } else {
-            team.append(member)
-        }
-        write { [member] in try await $0.saveMember(member) }
     }
 
-    func removeCaretaker(_ id: MemberID) {
-        team.removeAll { $0.id == id }
-        write { try await $0.removeMember(id) }
+    /// Removes a member, or revokes an invitation.
+    func removeCaretaker(_ id: Teammate.ID) {
+        switch id {
+        case .member(let memberID):
+            data.team.removeAll { $0.id == memberID }
+            write { try await $0.removeMember(memberID) }
+        case .invitation(let inviteID):
+            guard var invite = data.invitations.first(where: { $0.id == inviteID }) else { return }
+            invite.revokedAt = Date()
+            let next = revise(invite, in: &data.invitations)
+            write { try await $0.saveInvitation(next) }
+        }
     }
 
-    /// Creates a pet with the current user as its admin, its starter routine, and anyone invited.
-    func addPet(_ profile: PetProfile, photo: UIImage?, routine: [CareTask], invite: CareTeamMember?,
+    /// Creates a pet with the current user as its admin, its starter routine, an owner contact,
+    /// and anyone invited.
+    func addPet(_ profile: PetProfile, photo: UIImage?, routine: [CareTask], invite: Teammate?,
                 placeholders: PetUIPlaceholders = PetUIPlaceholders()) {
         guard let user = currentUser else { return }
         self.placeholders[profile.id] = placeholders
-        let admin = CareTeamMember(petID: profile.id, userID: user.id, name: user.displayName,
-                                   avatar: user.avatar, avatarColor: user.avatarColor, role: .admin)
+        var profile = profile
+        if let photo {
+            profile.photo = PhotoLibrary.shared.add(photo)
+            petPhotos[profile.id] = photo
+        }
+        let now = Date()
+        let pet = profile.revised(at: now)
+        let admin = CareTeamMember(petID: profile.id, userID: user.id, terms: MembershipTerms(role: .admin), joinedAt: now)
+            .revised(at: now)
+        let contact = EmergencyContact(petID: profile.id, name: user.displayName, relation: "Owner", phone: user.phone)
+            .revised(at: now)
         // Start in time order; the owner can reorder from there.
-        let ordered = routine.enumerated()
-            .sorted { ($0.element.schedule.times.first ?? TimeOfDay(hour: 0, minute: 0), $0.offset)
-                    < ($1.element.schedule.times.first ?? TimeOfDay(hour: 0, minute: 0), $1.offset) }
+        let midnight = TimeOfDay(hour: 0, minute: 0)
+        let tasks = routine.enumerated()
+            .sorted { ($0.element.firstTime ?? midnight, $0.offset) < ($1.element.firstTime ?? midnight, $1.offset) }
             .enumerated()
             .map { order, pair in
                 var task = pair.element
                 task.petID = profile.id
                 task.routineOrder = order
-                return task
+                return task.revised(at: now)
             }
-        var newTeam = [admin]
-        if var invite {
-            invite.petID = profile.id
-            newTeam.append(invite)
+        var invitation: Invitation?
+        if let invite, case .invitation(var record) = invite.record {
+            record.petID = profile.id
+            record.name = invite.name.trimmingCharacters(in: .whitespaces)
+            record.terms = invite.terms
+            record.invitedBy = admin.id
+            invitation = record.revised(at: now)
         }
 
-        profiles.append(profile)
-        team += newTeam
-        tasks += ordered
-        if let photo {
-            savePet(Pet(profile: profile, tasks: [], team: [], updates: [], viewer: admin, photo: photo))
-        } else {
-            write { try await $0.savePet(profile) }
-        }
-        write { [newTeam] repo in
-            for member in newTeam { try await repo.saveMember(member) }
-            for task in ordered { try await repo.saveTask(task) }
+        var snapshot = data
+        snapshot.pets.append(pet)
+        snapshot.team.append(admin)
+        snapshot.contacts.append(contact)
+        snapshot.tasks += tasks
+        if let invitation { snapshot.invitations.append(invitation) }
+        data = snapshot
+        write { [invitation] repo in
+            try await repo.savePet(pet)
+            try await repo.saveMember(admin)
+            try await repo.saveContact(contact)
+            for task in tasks { try await repo.saveTask(task) }
+            if let invitation { try await repo.saveInvitation(invitation) }
         }
 
         selectedPetID = profile.id
@@ -391,15 +450,24 @@ final class AppStore {
         newlyAddedPetID = profile.id
     }
 
-    /// Accepts the pending invite. With no accounts yet, joining makes you the person the
-    /// invite was for, so you see their pet with their role.
+    /// Accepts the pending invite. In the demo, the demo code (already used by Andrew) and any
+    /// unknown code sign in as Andrew; an open invite's code joins the current user to its pet.
     func joinInvite() {
-        if let member = invitedMember, let user = member.userID {
-            switchUser(to: user, selecting: member.petID)
-        }
+        let code = pendingInviteCode?.uppercased()
         pendingInviteCode = nil
         selectedDate = Date().startOfDay
         hasOnboarded = true
+        guard let code, let invite = data.invitations.first(where: { $0.code == code && $0.isOpen }) else {
+            switchUser(to: SampleData.andrew, selecting: SampleData.felix)
+            return
+        }
+        let user = currentUserID
+        selectedPetID = invite.petID
+        write { _ = try await $0.acceptInvitation(code: code, by: user, at: Date()) }
+        Task {
+            await lastWrite?.value
+            await load()
+        }
     }
 
     func startAsOwner() {

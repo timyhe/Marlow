@@ -5,16 +5,21 @@ import PetCareDomain
 // Read models: the domain records the screens need, put together for one viewer.
 // The store builds them from the repository's data; views read them and hand edits back.
 
-/// One pet as the current user sees it: its profile, routine, care team and updates,
-/// plus the user's own place on its team. Reads through to the profile's fields, so
+/// One pet as the current user sees it: its profile, notes and contacts, routine, care team and
+/// updates, plus the user's own place on its team. Reads through to the profile's fields, so
 /// `pet.name` and `$draft.vet.clinic` work as before.
 @dynamicMemberLookup
 struct Pet: Identifiable {
     var profile: PetProfile
+    /// Instruction notes in order. Editing the array (in a draft) adds, changes and removes notes on save.
+    var notes: [InstructionNote] = []
+    var contacts: [EmergencyContact] = []
     /// The routine, in the owner's order, without archived tasks.
     var tasks: [RoutineTask]
-    /// Everyone on the care team, the viewer and pending invites included.
+    /// The care team's members, the viewer included.
     var team: [CareTeamMember]
+    /// Members and open invites, as the care team list shows them.
+    var teammates: [Teammate] = []
     var updates: [PetUpdate]
     /// The current user's membership: their role for this pet. Nil only for a placeholder.
     var viewer: CareTeamMember?
@@ -49,8 +54,8 @@ struct Pet: Identifiable {
             .joined(separator: " · ")
     }
 
-    /// Everyone on the team except the viewer.
-    var caretakers: [CareTeamMember] { team.filter { $0.id != viewer?.id } }
+    /// Everyone on the team and invited to it, except the viewer.
+    var caretakers: [Teammate] { teammates.filter { $0.id != viewer.map { .member($0.id) } } }
 
     subscript<T>(dynamicMember keyPath: WritableKeyPath<PetProfile, T>) -> T {
         get { profile[keyPath: keyPath] }
@@ -149,11 +154,17 @@ struct RoutineTask: Identifiable, Hashable {
 
     // MARK: Time
 
-    /// The task's time of day. Today's editor sets one time per task; schedules with several
-    /// times show their first here.
+    /// The task's time of day. Today's editor sets one time per task, so this is the first
+    /// schedule's time; setting it moves that schedule, keeping its id so today's slot stays put.
     var time: TimeOfDay {
-        get { task.schedule.times.first ?? TimeOfDay(hour: 9, minute: 0) }
-        set { task.schedule = .daily(at: newValue, window: task.schedule.window ?? .minutes(30)) }
+        get { task.firstTime ?? TimeOfDay(hour: 9, minute: 0) }
+        set {
+            if task.schedules.isEmpty {
+                task.schedules = [.weekly(at: newValue)]
+            } else {
+                task.schedules[0].time = newValue
+            }
+        }
     }
 
     var hour: Int {
@@ -181,14 +192,20 @@ struct RoutineTask: Identifiable, Hashable {
 
     // MARK: Slots
 
-    /// The task's slot on a device-calendar day: its first due time that day, with anything
-    /// recorded for it.
+    /// The task's slots on a day of the week strip, earliest first. The strip's day is a calendar
+    /// date; the slots are that date at the pet, in the pet's timezone.
+    func slots(on day: Date) -> [TaskOccurrence] {
+        task.occurrences(on: LocalDate(device: day), in: timeZone, recorded: occurrences)
+    }
+
+    /// The slot a task card acts on: the first one not done yet, else the last one.
     func slot(on day: Date) -> TaskOccurrence? {
-        task.occurrences(on: LocalDate(device: day), in: timeZone, recorded: occurrences).first
+        let slots = slots(on: day)
+        return slots.first { !$0.isDone } ?? slots.last
     }
 
     func completion(on day: Date) -> Completion? {
-        slot(on: day).flatMap(Completion.init)
+        slots(on: day).last { $0.isDone }.flatMap(Completion.init)
     }
 
     /// Every completion, oldest first.
@@ -202,7 +219,7 @@ struct RoutineTask: Identifiable, Hashable {
 
     /// Late per the PRD rules, in the pet's timezone, and not done.
     func isLate(on day: Date) -> Bool {
-        guard let slot = slot(on: day), let window = task.schedule.window else { return false }
+        guard let slot = slot(on: day), let window = task.window(for: slot) else { return false }
         return slot.isLate(window: window, at: Date(), in: timeZone)
     }
 }
@@ -214,7 +231,7 @@ struct Completion: Identifiable, Hashable {
     var date: Date
     /// The team member credited.
     var by: MemberID
-    var option: String?
+    var option: QuickAnswer?
     var note: String
     var photo: PhotoRef?
 
@@ -236,14 +253,160 @@ final class PhotoLibrary {
     private var images: [String: UIImage] = [:]
 
     func image(for photo: PhotoRef) -> UIImage? {
-        if let name = photo.assetName { return UIImage(named: name) }
-        return images[photo.path]
+        switch photo.source {
+        case .bundled(let name): return UIImage(named: name)
+        case .stored(let path): return images[path]
+        case .sample: return nil
+        }
     }
 
     /// Keeps `image` and returns a reference to it.
     func add(_ image: UIImage) -> PhotoRef {
-        let photo = PhotoRef(path: "local/\(UUID().uuidString).jpg")
-        images[photo.path] = image
-        return photo
+        let path = "local/\(UUID().uuidString).jpg"
+        images[path] = image
+        return .stored(path)
+    }
+}
+
+/// Someone on a pet's care team list: a member, or a person invited who hasn't joined yet.
+/// Both carry the same `MembershipTerms`, so the invite form edits either.
+struct Teammate: Identifiable, Hashable {
+    enum ID: Hashable {
+        case member(MemberID)
+        case invitation(InvitationID)
+    }
+
+    enum Record: Hashable {
+        case member(CareTeamMember)
+        case invitation(Invitation)
+    }
+
+    var record: Record
+    /// The person's own name once they've joined; the name the owner typed while invited.
+    var name: String
+    var avatarColor: AvatarColor
+    var avatar: PhotoRef?
+    var terms: MembershipTerms
+
+    var id: ID {
+        switch record {
+        case .member(let m): .member(m.id)
+        case .invitation(let i): .invitation(i.id)
+        }
+    }
+
+    init(member: CareTeamMember, profile: UserProfile?) {
+        record = .member(member)
+        name = profile?.displayName ?? ""
+        avatarColor = profile?.avatarColor ?? .purple
+        avatar = profile?.avatar
+        terms = member.terms
+    }
+
+    init(invitation: Invitation) {
+        record = .invitation(invitation)
+        name = invitation.name
+        avatarColor = invitation.avatarColor
+        terms = invitation.terms
+    }
+
+    /// Someone about to be invited: a pet sitter for the next few days, by default.
+    static func newInvite(petID: PetID) -> Teammate {
+        let today = LocalDate(device: Date())
+        return Teammate(invitation: Invitation(
+            petID: petID, code: makeInviteCode(), name: "",
+            avatarColor: AvatarColor.peoplePalette.randomElement() ?? .purple,
+            terms: .petSitter(.starting(today), notifications: .init(completionAlerts: true, photoFrequency: .daily))))
+    }
+
+    /// Invited, not joined yet.
+    var isPending: Bool {
+        if case .invitation = record { return true }
+        return false
+    }
+
+    var inviteCode: String? {
+        if case .invitation(let invite) = record { return invite.code }
+        return nil
+    }
+
+    // MARK: For the screens
+
+    var color: Color { avatarColor.color }
+    /// Name of a bundled portrait; falls back to initials when nil or missing.
+    var photo: String? { avatar?.assetName }
+
+    var role: Role {
+        get { terms.role }
+        set {
+            if newValue == .petSitter {
+                terms.makePetSitter(terms.window ?? .starting(LocalDate(device: Date())))
+            } else {
+                terms.setRole(newValue)
+            }
+        }
+    }
+
+    /// A pet sitter's first day, as a date for date pickers.
+    var start: Date {
+        get { (terms.window?.start ?? LocalDate(device: Date())).deviceDate }
+        set {
+            guard let window = terms.window else { return }
+            let day = LocalDate(device: newValue)
+            terms.setWindow(AccessWindow(start: day, end: max(day, window.end), earlyAccessDays: window.earlyAccessDays))
+        }
+    }
+
+    /// A pet sitter's last day, as a date for date pickers.
+    var end: Date {
+        get { (terms.window?.end ?? LocalDate(device: Date()).adding(days: 3)).deviceDate }
+        set {
+            guard let window = terms.window else { return }
+            terms.setWindow(AccessWindow(start: window.start, end: LocalDate(device: newValue),
+                                         earlyAccessDays: window.earlyAccessDays))
+        }
+    }
+
+    var earlyAccessDays: Int {
+        get { terms.window?.earlyAccessDays ?? 0 }
+        set {
+            guard let window = terms.window else { return }
+            terms.setWindow(AccessWindow(start: window.start, end: window.end, earlyAccessDays: newValue))
+        }
+    }
+
+    var notifyOnComplete: Bool {
+        get { terms.notifications.completionAlerts }
+        set { terms.notifications.completionAlerts = newValue }
+    }
+
+    var photoFrequency: PhotoFrequency {
+        get { terms.notifications.photoFrequency }
+        set { terms.notifications.photoFrequency = newValue }
+    }
+
+    var checkInOut: Bool {
+        get { terms.notifications.checkInOut }
+        set { terms.notifications.checkInOut = newValue }
+    }
+
+    var canEditTasks: Bool {
+        get { terms.grants.contains(.editTasks) }
+        set { if newValue { terms.grants.insert(.editTasks) } else { terms.grants.remove(.editTasks) } }
+    }
+
+    var showHomeAccess: Bool {
+        get { terms.grants.contains(.seeHomeDetails) }
+        set { if newValue { terms.grants.insert(.seeHomeDetails) } else { terms.grants.remove(.seeHomeDetails) } }
+    }
+
+    var inviteURL: URL { URL(string: "https://bouba.app/join/\(inviteCode ?? "")")! }
+
+    var accessSummary: String {
+        role == .petSitter ? "\(start.shortDay) – \(end.shortDay)" : "Always"
+    }
+
+    var status: AccessStatus {
+        isPending ? .pending : terms.accessStatus(on: LocalDate(device: Date()))
     }
 }

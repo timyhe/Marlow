@@ -153,3 +153,25 @@ extension Calendar {
         return calendar
     }
 }
+
+/// A day of the week, Monday first (ISO 8601). Encodes as "mon", "tue" and so on.
+public enum Weekday: String, CaseIterable, Comparable, Codable, Sendable {
+    case monday = "mon", tuesday = "tue", wednesday = "wed", thursday = "thu"
+    case friday = "fri", saturday = "sat", sunday = "sun"
+
+    /// The weekday `day` falls on.
+    public init(_ day: LocalDate) {
+        let weekday = Calendar.gregorian(in: .gmt).component(.weekday, from: day.start(in: .gmt))
+        // Foundation counts Sunday as 1.
+        self = Weekday.allCases[(weekday + 5) % 7]
+    }
+
+    public static func < (lhs: Weekday, rhs: Weekday) -> Bool {
+        allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
+    }
+}
+
+/// Every day of the week.
+public extension Set where Element == Weekday {
+    static let everyDay = Set(Weekday.allCases)
+}

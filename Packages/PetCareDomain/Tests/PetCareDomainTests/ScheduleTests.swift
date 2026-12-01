@@ -74,28 +74,54 @@ struct CalendarValueTests {
     }
 }
 
+/// Every due time for `task` on `day`, earliest first.
+func dueTimes(_ schedules: [TaskSchedule], on day: LocalDate, in zone: TimeZone) -> [Date] {
+    schedules.compactMap { $0.due(on: day, in: zone) }.sorted()
+}
+
 @Suite("Schedule expansion")
 struct ScheduleExpansionTests {
+    /// A Monday.
     let ordinaryDay = LocalDate(year: 2026, month: 11, day: 30)
 
-    @Test func fixedTimesOnAnOrdinaryDay() {
-        let schedule = TaskSchedule.daily(at: t(18), t(8))
-        #expect(schedule.dueTimes(on: ordinaryDay, in: newYork) == [
-            instant("2026-11-30T08:00:00-05:00"),
-            instant("2026-11-30T18:00:00-05:00"),
-        ])
-        #expect(schedule.times == [t(8), t(18)], "Times are kept sorted")
+    @Test func weekdaysFromCalendarDays() {
+        #expect(Weekday(ordinaryDay) == .monday)
+        #expect(Weekday(ordinaryDay.adding(days: 6)) == .sunday)
+        #expect(Weekday(LocalDate(year: 2026, month: 3, day: 8)) == .sunday)
+        #expect(Weekday.allCases.sorted().first == .monday)
+    }
+
+    @Test func dueAtTheTimeOnChosenDaysOnly() {
+        let schedule = TaskSchedule.weekly(at: t(12), on: [.monday, .wednesday, .friday])
+        #expect(schedule.due(on: ordinaryDay, in: newYork) == instant("2026-11-30T12:00:00-05:00"))
+        #expect(schedule.due(on: ordinaryDay.adding(days: 1), in: newYork) == nil, "Tuesday")
+        #expect(schedule.due(on: ordinaryDay.adding(days: 2), in: newYork) == instant("2026-12-02T12:00:00-05:00"))
+        #expect(schedule.days == [.monday, .wednesday, .friday])
+    }
+
+    @Test func everyDayByDefault() {
+        let schedule = TaskSchedule.weekly(at: t(8))
+        for offset in 0..<7 {
+            #expect(schedule.due(on: ordinaryDay.adding(days: offset), in: newYork) != nil)
+        }
     }
 
     @Test func dueTimesAreInThePetsTimezone() {
-        let schedule = TaskSchedule.daily(at: t(8))
-        #expect(schedule.dueTimes(on: ordinaryDay, in: tokyo) == [instant("2026-11-30T08:00:00+09:00")])
-        #expect(schedule.dueTimes(on: ordinaryDay, in: newYork) == [instant("2026-11-30T08:00:00-05:00")])
+        let schedule = TaskSchedule.weekly(at: t(8))
+        #expect(schedule.due(on: ordinaryDay, in: tokyo) == instant("2026-11-30T08:00:00+09:00"))
+        #expect(schedule.due(on: ordinaryDay, in: newYork) == instant("2026-11-30T08:00:00-05:00"))
+    }
+
+    @Test func weekdayIsThePetsCalendarDay() {
+        // Monday Nov 30 in Tokyo is still Sunday evening in New York, but a Monday-only task is
+        // due on the pet's Monday.
+        let schedule = TaskSchedule.weekly(at: t(9), on: [.monday])
+        #expect(schedule.due(on: ordinaryDay, in: tokyo) == instant("2026-11-30T09:00:00+09:00"))
+        #expect(instant("2026-11-30T09:00:00+09:00") < instant("2026-11-30T00:00:00-05:00"))
     }
 
     @Test func midnightAndLastMinute() {
-        let schedule = TaskSchedule.daily(at: t(0), t(23, 59))
-        #expect(schedule.dueTimes(on: ordinaryDay, in: newYork) == [
+        #expect(dueTimes([.weekly(at: t(23, 59)), .weekly(at: t(0))], on: ordinaryDay, in: newYork) == [
             instant("2026-11-30T00:00:00-05:00"),
             instant("2026-11-30T23:59:00-05:00"),
         ])
@@ -104,97 +130,117 @@ struct ScheduleExpansionTests {
     @Test func wallClockTimesHoldAcrossSpringForward() {
         // 2026-03-08 in New York: clocks jump from 02:00 EST to 03:00 EDT.
         let day = LocalDate(year: 2026, month: 3, day: 8)
-        let schedule = TaskSchedule.daily(at: t(1, 30), t(8), t(20))
-        #expect(schedule.dueTimes(on: day, in: newYork) == [
+        #expect(dueTimes([.weekly(at: t(1, 30)), .weekly(at: t(8)), .weekly(at: t(20))], on: day, in: newYork) == [
             instant("2026-03-08T01:30:00-05:00"),
             instant("2026-03-08T08:00:00-04:00"),
             instant("2026-03-08T20:00:00-04:00"),
         ])
         // 8:00 is 8:00 local on both sides of the change, 23 hours apart rather than 24.
-        let before = TaskSchedule.daily(at: t(8)).dueTimes(on: day.adding(days: -1), in: newYork)[0]
-        let after = TaskSchedule.daily(at: t(8)).dueTimes(on: day, in: newYork)[0]
+        let breakfast = TaskSchedule.weekly(at: t(8))
+        let before = breakfast.due(on: day.adding(days: -1), in: newYork)!
+        let after = breakfast.due(on: day, in: newYork)!
         #expect(after.timeIntervalSince(before) == 23 * 3600)
     }
 
     @Test func skippedTimeMovesForwardOnSpringForward() {
         // 02:30 doesn't exist that night; it becomes 03:30 EDT.
         let day = LocalDate(year: 2026, month: 3, day: 8)
-        #expect(TaskSchedule.daily(at: t(2, 30)).dueTimes(on: day, in: newYork) == [instant("2026-03-08T03:30:00-04:00")])
-    }
-
-    @Test func timesThatCollideAfterTheJumpCountOnce() {
-        // 02:00 is skipped and lands on 03:00, which is also scheduled.
-        let day = LocalDate(year: 2026, month: 3, day: 8)
-        let due = TaskSchedule.daily(at: t(2), t(3)).dueTimes(on: day, in: newYork)
-        #expect(due == [instant("2026-03-08T03:00:00-04:00")])
+        #expect(TaskSchedule.weekly(at: t(2, 30)).due(on: day, in: newYork) == instant("2026-03-08T03:30:00-04:00"))
     }
 
     @Test func repeatedTimeIsTheFirstOnFallBack() {
         // 2026-11-01 in New York: 01:00–02:00 happens twice; 01:30 means the first (EDT) one.
         let day = LocalDate(year: 2026, month: 11, day: 1)
-        let schedule = TaskSchedule.daily(at: t(1, 30), t(8))
-        #expect(schedule.dueTimes(on: day, in: newYork) == [
-            instant("2026-11-01T01:30:00-04:00"),
-            instant("2026-11-01T08:00:00-05:00"),
-        ])
+        #expect(TaskSchedule.weekly(at: t(1, 30)).due(on: day, in: newYork) == instant("2026-11-01T01:30:00-04:00"))
+        #expect(TaskSchedule.weekly(at: t(8)).due(on: day, in: newYork) == instant("2026-11-01T08:00:00-05:00"))
     }
 
     @Test func zonesWithoutDaylightSavingAreUnaffected() {
         let day = LocalDate(year: 2026, month: 3, day: 8)
-        #expect(TaskSchedule.daily(at: t(2, 30)).dueTimes(on: day, in: tokyo) == [instant("2026-03-08T02:30:00+09:00")])
+        #expect(TaskSchedule.weekly(at: t(2, 30)).due(on: day, in: tokyo) == instant("2026-03-08T02:30:00+09:00"))
     }
 
-    @Test func unsupportedKindsHaveNoDueTimes() {
-        let schedule = TaskSchedule.unsupported(kind: "every", json: Data("{}".utf8))
-        #expect(schedule.dueTimes(on: ordinaryDay, in: newYork).isEmpty)
-        #expect(schedule.window == nil)
+    @Test func movingTheTimeKeepsTheSchedule() {
+        var schedule = TaskSchedule.weekly(at: t(8), on: [.monday])
+        let id = schedule.id
+        schedule.time = t(7, 30)
+        #expect(schedule.id == id)
+        #expect(schedule.time == t(7, 30))
+        #expect(schedule.days == [.monday])
+    }
+
+    @Test func unsupportedPatternsHaveNoDueTimes() {
+        let schedule = TaskSchedule(pattern: .unsupported(kind: "every", json: Data("{}".utf8)))
+        #expect(schedule.due(on: ordinaryDay, in: newYork) == nil)
+        #expect(schedule.time == nil)
     }
 }
 
 @Suite("Schedule storage")
 struct ScheduleCodingTests {
-    func json(_ schedule: TaskSchedule) throws -> String {
+    let id = ScheduleID(uuidString: "6F1D2E1A-7D0B-4D7A-9E4B-0C0D5B1A2F33")!
+
+    func json<T: Encodable>(_ value: T) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        return String(decoding: try encoder.encode(schedule), as: UTF8.self)
+        return String(decoding: try encoder.encode(value), as: UTF8.self)
     }
 
-    @Test func atTimesHasAStableVersionedShape() throws {
-        let schedule = TaskSchedule.daily(at: t(8), t(18), window: .minutes(45))
-        #expect(try json(schedule) == #"{"kind":"at_times","times":["08:00","18:00"],"version":1,"window":{"minutes":45}}"#)
-        #expect(try JSONDecoder().decode(TaskSchedule.self, from: Data(json(schedule).utf8)) == schedule)
+    func decode(_ text: String) throws -> TaskSchedule {
+        try JSONDecoder().decode(TaskSchedule.self, from: Data(text.utf8))
+    }
+
+    @Test func weeklyHasAStableVersionedShape() throws {
+        let schedule = TaskSchedule(id: id, pattern: .weekly(time: t(8), days: [.friday, .monday]), window: .minutes(45))
+        #expect(try json(schedule) == #"{"days":["mon","fri"],"id":"6F1D2E1A-7D0B-4D7A-9E4B-0C0D5B1A2F33","kind":"weekly","time":"08:00","version":1,"window":{"minutes":45}}"#)
+        #expect(try decode(json(schedule)) == schedule)
     }
 
     @Test func anyTimeWindowRoundTrips() throws {
-        let schedule = TaskSchedule.daily(at: t(9), window: .anyTimeThatDay)
+        let schedule = TaskSchedule.weekly(at: t(9), window: .anyTimeThatDay)
         #expect(try json(schedule).contains(#""window":{"any_time":true}"#))
-        #expect(try JSONDecoder().decode(TaskSchedule.self, from: Data(json(schedule).utf8)) == schedule)
+        #expect(try decode(json(schedule)) == schedule)
     }
 
     @Test func unknownKindIsKeptAndWrittenBackUntouched() throws {
-        let stored = #"{"every":{"hours":3},"kind":"every","version":1,"window":{"minutes":30}}"#
-        let decoded = try JSONDecoder().decode(TaskSchedule.self, from: Data(stored.utf8))
-        guard case .unsupported(let kind, _) = decoded else {
+        let stored = #"{"every":{"hours":3},"id":"6F1D2E1A-7D0B-4D7A-9E4B-0C0D5B1A2F33","kind":"every","version":1,"window":{"minutes":30}}"#
+        let decoded = try decode(stored)
+        guard case .unsupported(let kind, _) = decoded.pattern else {
             Issue.record("Expected .unsupported, got \(decoded)")
             return
         }
         #expect(kind == "every")
+        #expect(decoded.id == id)
         #expect(try json(decoded) == stored)
     }
 
-    @Test func newerVersionIsRejected() {
-        let stored = #"{"kind":"at_times","times":["08:00"],"version":2,"window":{"minutes":30}}"#
-        #expect(throws: TaskSchedule.DecodingFailure.unsupportedVersion(2)) {
-            try JSONDecoder().decode(TaskSchedule.self, from: Data(stored.utf8))
+    @Test func newerVersionIsKeptRatherThanFailingTheTask() throws {
+        let stored = #"{"days":["mon"],"id":"6F1D2E1A-7D0B-4D7A-9E4B-0C0D5B1A2F33","kind":"weekly","skip":["2026-12-25"],"time":"08:00","version":2,"window":{"minutes":30}}"#
+        let decoded = try decode(stored)
+        guard case .unsupported(let kind, _) = decoded.pattern else {
+            Issue.record("Expected .unsupported, got \(decoded)")
+            return
         }
+        #expect(kind == "weekly")
+        #expect(try json(decoded) == stored)
     }
 
-    @Test func wholeTaskRoundTrips() throws {
-        let task = CareTask(petID: PetID(), kind: .food, title: "Breakfast",
+    @Test func taskWithSeveralSchedulesRoundTrips() throws {
+        let task = CareTask(petID: PetID(), kind: .food, title: "Meals",
                             amount: TaskAmount(quantity: "1", unit: "cup"),
-                            schedule: .daily(at: t(8)), isStrict: true, mustDoRank: 1, routineOrder: 3)
+                            schedules: [.weekly(at: t(8)), .weekly(at: t(18), on: [.saturday, .sunday])],
+                            isStrict: true, mustDoRank: 1, routineOrder: 3)
         let data = try JSONEncoder().encode(task)
         #expect(try JSONDecoder().decode(CareTask.self, from: data) == task)
+        #expect(task.firstTime == t(8))
+    }
+
+    @Test func quickAnswersAreStableKeys() throws {
+        #expect(try json([QuickAnswer.ateAll, .minutes30]) == #"["ate_all","min_30"]"#)
+        // A key from a newer build survives.
+        #expect(try JSONDecoder().decode([QuickAnswer].self, from: Data(#"["licked_bowl"]"#.utf8)) == [QuickAnswer(rawValue: "licked_bowl")])
+        #expect(TaskKind.food.quickAnswers.first == .ateAll)
+        #expect(TaskKind.custom.quickAnswers.isEmpty)
     }
 }
 

@@ -1,20 +1,22 @@
 import Foundation
 
-/// Identifies one scheduled slot of a task: the task plus the instant it is due.
-/// Never a date alone, so a task due twice a day has two distinct occurrences.
+/// Identifies one slot of a task: which task, which of its schedules, and which calendar day in
+/// the pet's timezone. Each schedule gives at most one slot a day, so this is unique, and unlike
+/// a raw due-time `Date` it survives storage round trips and schedule edits exactly.
 public struct OccurrenceID: Hashable, Codable, Sendable {
     public var taskID: TaskID
-    public var due: Date
+    public var scheduleID: ScheduleID
+    public var day: LocalDate
 
-    public init(taskID: TaskID, due: Date) {
+    public init(taskID: TaskID, scheduleID: ScheduleID, day: LocalDate) {
         self.taskID = taskID
-        self.due = due
+        self.scheduleID = scheduleID
+        self.day = day
     }
 }
 
-/// One scheduled slot of a task and what happened to it. Occurrences are created lazily: a slot
-/// that nobody has touched has no stored occurrence, so its value is the empty one from
-/// `TaskOccurrence(taskID:due:)`.
+/// One slot of a task and what happened to it. Occurrences are created lazily: a slot nobody has
+/// touched isn't stored, and shows as the empty occurrence from `CareTask.occurrences(on:...)`.
 public struct TaskOccurrence: Identifiable, Hashable, Codable, Sendable {
     public struct Claim: Hashable, Codable, Sendable {
         public var by: MemberID
@@ -30,12 +32,11 @@ public struct TaskOccurrence: Identifiable, Hashable, Codable, Sendable {
         public var by: MemberID
         /// When it was actually done; may be earlier than when it was logged ("already did it").
         public var at: Date
-        /// A one-tap answer such as "Ate it all".
-        public var quickAnswer: String?
+        public var quickAnswer: QuickAnswer?
         public var note: String
         public var photo: PhotoRef?
 
-        public init(by: MemberID, at: Date, quickAnswer: String? = nil, note: String = "", photo: PhotoRef? = nil) {
+        public init(by: MemberID, at: Date, quickAnswer: QuickAnswer? = nil, note: String = "", photo: PhotoRef? = nil) {
             self.by = by
             self.at = at
             self.quickAnswer = quickAnswer
@@ -51,19 +52,21 @@ public struct TaskOccurrence: Identifiable, Hashable, Codable, Sendable {
         case notCompleted
     }
 
-    public var taskID: TaskID
+    public var id: OccurrenceID
+    /// When it's due. Kept on the record so History still shows the original time after the
+    /// schedule changes; an open slot follows its schedule's current time.
     public var due: Date
     public var claim: Claim?
     public var completion: Completion?
 
-    public init(taskID: TaskID, due: Date, claim: Claim? = nil, completion: Completion? = nil) {
-        self.taskID = taskID
+    public init(id: OccurrenceID, due: Date, claim: Claim? = nil, completion: Completion? = nil) {
+        self.id = id
         self.due = due
         self.claim = claim
         self.completion = completion
     }
 
-    public var id: OccurrenceID { OccurrenceID(taskID: taskID, due: due) }
+    public var taskID: TaskID { id.taskID }
     public var isDone: Bool { completion != nil }
     /// True once nothing is recorded, so the stored row can go.
     public var isEmpty: Bool { claim == nil && completion == nil }
@@ -111,7 +114,7 @@ public struct TaskOccurrence: Identifiable, Hashable, Codable, Sendable {
             let end = due.addingTimeInterval(TimeInterval(minutes * 60))
             return claim == nil ? end : end.addingTimeInterval(Self.claimGrace)
         case .anyTimeThatDay:
-            return LocalDate(due, in: timeZone).end(in: timeZone)
+            return id.day.end(in: timeZone)
         }
     }
 
@@ -122,13 +125,24 @@ public struct TaskOccurrence: Identifiable, Hashable, Codable, Sendable {
 }
 
 public extension CareTask {
-    /// This task's slots on `day` in the pet's timezone, earliest first: each scheduled due time,
-    /// with whatever was recorded for it, or an empty occurrence if nothing was.
+    /// This task's slots on `day` in the pet's timezone, earliest first: one per schedule due that
+    /// day, with whatever was recorded for it, or an empty occurrence if nothing was. An open
+    /// slot takes its schedule's current time; a done one keeps the time it was due.
     func occurrences(on day: LocalDate, in timeZone: TimeZone, recorded: [TaskOccurrence]) -> [TaskOccurrence] {
-        let mine = Dictionary(recorded.filter { $0.taskID == id }.map { ($0.due, $0) },
+        let mine = Dictionary(recorded.filter { $0.taskID == id }.map { ($0.id, $0) },
                               uniquingKeysWith: { first, _ in first })
-        return schedule.dueTimes(on: day, in: timeZone).map { due in
-            mine[due] ?? TaskOccurrence(taskID: id, due: due)
+        return schedules.compactMap { schedule -> TaskOccurrence? in
+            guard let due = schedule.due(on: day, in: timeZone) else { return nil }
+            let id = OccurrenceID(taskID: self.id, scheduleID: schedule.id, day: day)
+            guard var occurrence = mine[id] else { return TaskOccurrence(id: id, due: due) }
+            if !occurrence.isDone { occurrence.due = due }
+            return occurrence
         }
+        .sorted { $0.due < $1.due }
+    }
+
+    /// The window for one of this task's slots.
+    func window(for occurrence: TaskOccurrence) -> TaskSchedule.Window? {
+        schedules.first { $0.id == occurrence.id.scheduleID }?.window
     }
 }

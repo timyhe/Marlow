@@ -763,7 +763,7 @@ extension WeekStrip {
     func carers(on day: Date) -> [DayCarer] {
         OnDuty.team(store.pet.team, on: LocalDate(device: day))
             .prefix(3)
-            .map { DayCarer(name: $0.name, color: $0.color, photo: $0.photo) }
+            .map { DayCarer(name: store.memberName($0.id), color: store.memberColor($0.id), photo: store.memberPhoto($0.id)) }
     }
 }
 

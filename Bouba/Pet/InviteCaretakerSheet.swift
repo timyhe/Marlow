@@ -6,12 +6,12 @@ struct InviteCaretakerSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    @State private var draft: CareTeamMember
+    @State private var draft: Teammate
     @State private var created = false
     @State private var confirmRemove = false
     let isNew: Bool
 
-    init(petID: PetID, existing: CareTeamMember? = nil) {
+    init(petID: PetID, existing: Teammate? = nil) {
         _draft = State(initialValue: existing ?? .newInvite(petID: petID))
         isNew = existing == nil
     }
@@ -52,6 +52,8 @@ struct InviteCaretakerSheet: View {
         Form {
             Section(styledHeader: "Who's helping?") {
                 TextField("Their name", text: $draft.name).font(.alloInput)
+                    // Once they've joined, the name is theirs, from their own profile.
+                    .disabled(!draft.isPending)
                     .textContentType(.name)
             }
 
@@ -146,7 +148,7 @@ struct InviteCaretakerSheet: View {
 }
 
 struct InviteReadyView: View {
-    let caretaker: CareTeamMember
+    let caretaker: Teammate
     let petName: String
     var onDone: () -> Void
 

@@ -5,6 +5,7 @@ public enum Mood: String, CaseIterable, Codable, Sendable {
 }
 
 /// Something shared about the pet: a photo post with a note and mood, or a visit check-in/out.
+/// Append-only, so it has no revision.
 public struct PetUpdate: Identifiable, Hashable, Codable, Sendable {
     public enum Kind: String, Codable, Sendable {
         case post, arrived, left

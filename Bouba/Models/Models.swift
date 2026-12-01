@@ -196,6 +196,40 @@ extension TaskKind {
     }
 }
 
+extension QuickAnswer {
+    var label: String {
+        switch self {
+        case .ateAll: return "Ate it all"
+        case .ateSome: return "Ate some"
+        case .didntEat: return "Didn't eat"
+        case .refilled: return "Refilled"
+        case .cleanedBowl: return "Cleaned bowl"
+        case .given: return "Given"
+        case .hiddenInFood: return "Hidden in food"
+        case .refused: return "Refused"
+        case .pee: return "Pee"
+        case .poop: return "Poop"
+        case .both: return "Both"
+        case .nothing: return "Nothing"
+        case .minutes10: return "10 min"
+        case .minutes15: return "15 min"
+        case .minutes20: return "20 min"
+        case .minutes30: return "30 min"
+        case .minutes45: return "45 min"
+        case .hour1: return "1 hr"
+        case .scooped: return "Scooped"
+        case .fullChange: return "Full change"
+        case .oneTreat: return "1 treat"
+        case .twoTreats: return "2 treats"
+        case .brushed: return "Brushed"
+        case .nails: return "Nails"
+        case .bath: return "Bath"
+        // A key from a newer build: show it readably rather than not at all.
+        default: return rawValue.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
+}
+
 // MARK: - Updates
 
 extension Mood {
@@ -297,63 +331,18 @@ extension LocalDate {
     var deviceDate: Date { start(in: .current) }
 }
 
-extension CareTeamMember {
-    /// Someone about to be invited: a pet sitter for the next few days, by default.
-    static func newInvite(petID: PetID) -> CareTeamMember {
-        let today = LocalDate(device: Date())
-        return CareTeamMember(petID: petID, name: "",
-                              avatarColor: AvatarColor.peoplePalette.randomElement() ?? .purple,
-                              role: .petSitter, status: .invited,
-                              accessStart: today, accessEnd: today.adding(days: 3), earlyAccessDays: 3,
-                              notifications: .init(completionAlerts: true, photoFrequency: .daily),
-                              inviteCode: makeInviteCode())
+extension PhotoRef {
+    /// The bundled image name, for photos that ship with the app.
+    var assetName: String? {
+        if case .bundled(let name) = source { return name }
+        return nil
     }
 
-    var color: Color { avatarColor.color }
-    /// Name of a bundled portrait; falls back to initials when nil or missing.
-    var photo: String? { avatar?.assetName }
-
-    /// First day of a pet sitter's access, as a date for date pickers.
-    var start: Date {
-        get { (accessStart ?? LocalDate(device: Date())).deviceDate }
-        set { accessStart = LocalDate(device: newValue) }
+    /// The placeholder index, for sample photos.
+    var sampleIndex: Int? {
+        if case .sample(let index) = source { return index }
+        return nil
     }
-
-    /// Last day of a pet sitter's access, as a date for date pickers.
-    var end: Date {
-        get { (accessEnd ?? LocalDate(device: Date()).adding(days: 3)).deviceDate }
-        set { accessEnd = LocalDate(device: newValue) }
-    }
-
-    var notifyOnComplete: Bool {
-        get { notifications.completionAlerts }
-        set { notifications.completionAlerts = newValue }
-    }
-
-    var photoFrequency: PhotoFrequency {
-        get { notifications.photoFrequency }
-        set { notifications.photoFrequency = newValue }
-    }
-
-    var checkInOut: Bool {
-        get { notifications.checkInOut }
-        set { notifications.checkInOut = newValue }
-    }
-
-    var showHomeAccess: Bool {
-        get { canSeeHomeDetails }
-        set { canSeeHomeDetails = newValue }
-    }
-
-    var inviteURL: URL { URL(string: "https://bouba.app/join/\(inviteCode ?? "")")! }
-
-    var accessSummary: String {
-        role == .petSitter ? "\(start.shortDay) – \(end.shortDay)" : "Always"
-    }
-
-    func isActive(on day: Date) -> Bool { isActive(on: LocalDate(device: day)) }
-
-    var status: AccessStatus { accessStatus(on: LocalDate(device: Date())) }
 }
 
 // MARK: - Notifications

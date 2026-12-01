@@ -145,7 +145,7 @@ private struct HistoryCompletionRow: View {
                     Text(completion.date.timeString)
                     if let option = completion.option {
                         Text("·")
-                        Text(option)
+                        Text(option.label)
                     }
                 }
                 .font(.boubaSecondary(.callout))
@@ -195,7 +195,7 @@ struct UpdateCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                InitialsAvatar(name: store.memberName(update.by), color: store.member(update.by)?.color ?? .purple, size: 36)
+                InitialsAvatar(name: store.memberName(update.by), color: store.memberColor(update.by), size: 36)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(store.memberName(update.by)).font(.bouba(.callout, .semibold))
                     Text(update.date.timeString).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)

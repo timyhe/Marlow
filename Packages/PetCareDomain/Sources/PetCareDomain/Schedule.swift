@@ -1,27 +1,20 @@
 import Foundation
 
-/// When a task is due. A versioned enum: each case is one schedule kind, and new kinds (every
-/// N hours, chosen weekdays, N times per period, once, as needed) are added as new cases without
-/// changing how existing ones are stored.
+/// One recurring time slot of a task: a pattern saying which days and when, plus the window
+/// that still counts as on time. A task has one or more of these.
 ///
-/// Stored as JSON like `{"version":1,"kind":"at_times","times":["08:00","18:00"],"window":{"minutes":30}}`.
-/// A kind this build doesn't know decodes to `.unsupported`, keeping its JSON so it round-trips
-/// untouched, instead of failing the whole task.
-public enum TaskSchedule: Hashable, Sendable {
-    /// Fixed times of day, every day.
-    case atTimes(AtTimes)
-    /// A kind added by a newer version of the app.
-    case unsupported(kind: String, json: Data)
-
-    /// Fixed times of day, every day, each with the same on-time window.
-    public struct AtTimes: Hashable, Codable, Sendable {
-        public var times: [TimeOfDay]
-        public var window: Window
-
-        public init(times: [TimeOfDay], window: Window = .minutes(30)) {
-            self.times = times.sorted()
-            self.window = window
-        }
+/// Stored as versioned JSON, for example
+/// `{"version":1,"kind":"weekly","time":"08:00","days":["mon","wed","fri"],"window":{"minutes":30}}`.
+/// The one kind today is `weekly`: a time of day on chosen days of the week. New kinds (every N
+/// hours, N times a week, once, as needed) become new `Pattern` cases. A kind or version this
+/// build doesn't know decodes to `.unsupported`, keeping its JSON so it round-trips untouched,
+/// instead of failing the whole task.
+public struct TaskSchedule: Identifiable, Hashable, Sendable {
+    public enum Pattern: Hashable, Sendable {
+        /// At `time` on each of `days`.
+        case weekly(time: TimeOfDay, days: Set<Weekday>)
+        /// A kind or version from a newer build: the whole stored JSON object.
+        case unsupported(kind: String, json: Data)
     }
 
     /// How long after the due time the task still counts as on time.
@@ -31,41 +24,58 @@ public enum TaskSchedule: Hashable, Sendable {
         case anyTimeThatDay
     }
 
-    public static func daily(at times: TimeOfDay..., window: Window = .minutes(30)) -> TaskSchedule {
-        .atTimes(AtTimes(times: times, window: window))
+    /// Identifies the slot across edits: moving breakfast from 8:00 to 7:30 keeps the same
+    /// schedule, so today's slot (and anything recorded on it) stays the same slot.
+    public var id: ScheduleID
+    public var pattern: Pattern
+    public var window: Window
+
+    public init(id: ScheduleID = ScheduleID(), pattern: Pattern, window: Window = .minutes(30)) {
+        self.id = id
+        self.pattern = pattern
+        self.window = window
     }
 
-    /// The current storage version. Bump it when a stored shape changes, and keep decoding older ones.
+    /// At `time` on `days` (every day by default).
+    public static func weekly(at time: TimeOfDay, on days: Set<Weekday> = .everyDay,
+                              window: Window = .minutes(30)) -> TaskSchedule {
+        TaskSchedule(pattern: .weekly(time: time, days: days), window: window)
+    }
+
+    /// The storage version this build writes and fully understands.
     public static let currentVersion = 1
 
-    public var window: Window? {
-        switch self {
-        case .atTimes(let s): s.window
-        case .unsupported: nil
+    /// The time of day, for patterns that have one.
+    public var time: TimeOfDay? {
+        get {
+            if case .weekly(let time, _) = pattern { return time }
+            return nil
+        }
+        set {
+            guard let newValue, case .weekly(_, let days) = pattern else { return }
+            pattern = .weekly(time: newValue, days: days)
         }
     }
 
-    /// The scheduled times of day, earliest first.
-    public var times: [TimeOfDay] {
-        switch self {
-        case .atTimes(let s): s.times
-        case .unsupported: []
-        }
+    /// The days of the week, for patterns that have them.
+    public var days: Set<Weekday>? {
+        if case .weekly(_, let days) = pattern { return days }
+        return nil
     }
 
-    /// Every due time on `day`, a calendar day in the pet's timezone, earliest first.
-    /// Times keep their wall-clock meaning across daylight saving: 8:00 stays 8:00.
-    public func dueTimes(on day: LocalDate, in timeZone: TimeZone) -> [Date] {
-        switch self {
-        case .atTimes(let s):
-            // Two times can land on the same instant when one is skipped by a DST jump.
-            var seen = Set<Date>()
-            return s.times.map { $0.on(day, in: timeZone) }.filter { seen.insert($0).inserted }.sorted()
+    /// When this slot is due on `day`, a calendar day in the pet's timezone, or nil if it isn't
+    /// due that day. Times keep their wall-clock meaning across daylight saving: 8:00 stays 8:00.
+    public func due(on day: LocalDate, in timeZone: TimeZone) -> Date? {
+        switch pattern {
+        case .weekly(let time, let days):
+            return days.contains(Weekday(day)) ? time.on(day, in: timeZone) : nil
         case .unsupported:
-            return []
+            return nil
         }
     }
 }
+
+// MARK: - Coding
 
 extension TaskSchedule.Window: Codable {
     private enum CodingKeys: String, CodingKey { case minutes, anyTime = "any_time" }
@@ -89,44 +99,41 @@ extension TaskSchedule.Window: Codable {
 }
 
 extension TaskSchedule: Codable {
-    private enum CodingKeys: String, CodingKey { case version, kind, times, window }
-
-    public enum DecodingFailure: Error, Equatable {
-        case unsupportedVersion(Int)
-    }
+    private enum CodingKeys: String, CodingKey { case id, version, kind, time, days, window }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(ScheduleID.self, forKey: .id)
         let version = try container.decode(Int.self, forKey: .version)
-        guard version <= Self.currentVersion else {
-            throw DecodingFailure.unsupportedVersion(version)
-        }
         let kind = try container.decode(String.self, forKey: .kind)
-        switch kind {
-        case "at_times":
-            self = .atTimes(AtTimes(times: try container.decode([TimeOfDay].self, forKey: .times),
-                                    window: try container.decode(Window.self, forKey: .window)))
-        default:
-            let raw = try AnyJSON(from: decoder)
-            self = .unsupported(kind: kind, json: try JSONEncoder().encode(raw))
+        // Newer versions and unknown kinds are kept as-is rather than half-understood.
+        guard version <= Self.currentVersion, kind == "weekly" else {
+            window = (try? container.decode(Window.self, forKey: .window)) ?? .anyTimeThatDay
+            pattern = .unsupported(kind: kind, json: try JSONEncoder().encode(AnyJSON(from: decoder)))
+            return
         }
+        let days = try container.decode([Weekday].self, forKey: .days)
+        pattern = .weekly(time: try container.decode(TimeOfDay.self, forKey: .time), days: Set(days))
+        window = try container.decode(Window.self, forKey: .window)
     }
 
     public func encode(to encoder: Encoder) throws {
-        switch self {
-        case .atTimes(let s):
+        switch pattern {
+        case .weekly(let time, let days):
             var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(id, forKey: .id)
             try container.encode(Self.currentVersion, forKey: .version)
-            try container.encode("at_times", forKey: .kind)
-            try container.encode(s.times, forKey: .times)
-            try container.encode(s.window, forKey: .window)
+            try container.encode("weekly", forKey: .kind)
+            try container.encode(time, forKey: .time)
+            try container.encode(days.sorted(), forKey: .days)
+            try container.encode(window, forKey: .window)
         case .unsupported(_, let json):
             try JSONDecoder().decode(AnyJSON.self, from: json).encode(to: encoder)
         }
     }
 }
 
-/// Any JSON value, so a schedule kind this build doesn't know survives a round trip.
+/// Any JSON value, so a schedule this build doesn't understand survives a round trip.
 private enum AnyJSON: Codable, Hashable {
     case null, bool(Bool), number(Double), string(String), array([AnyJSON]), object([String: AnyJSON])
 

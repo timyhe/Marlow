@@ -156,15 +156,15 @@ struct CompletionRow: View {
 
     /// The option picked and any note, as the row's secondary line.
     private var detail: String? {
-        let parts = [completion.option, completion.note.isEmpty ? nil : completion.note].compactMap { $0 }
+        let parts = [completion.option?.label, completion.note.isEmpty ? nil : completion.note].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     var body: some View {
         // Styled like a notification row, minus the action circle, with the text beside the avatar.
         HStack(alignment: .top, spacing: 12) {
-            InitialsAvatar(name: by, color: store.member(completion.by)?.color ?? .purple, size: 36,
-                           photo: store.member(completion.by)?.photo)
+            InitialsAvatar(name: by, color: store.memberColor(completion.by), size: 36,
+                           photo: store.memberPhoto(completion.by))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(Text(by).font(.bouba(.callout, .semibold))) \(Text(completion.date.shortAgo).font(.boubaSecondary(.callout)).foregroundStyle(Color.textTertiary))")
@@ -294,7 +294,7 @@ struct CompletionDetailsSheet: View {
     let taskID: TaskID
     let completionID: OccurrenceID
 
-    @State private var option: String?
+    @State private var option: QuickAnswer?
     @State private var note = ""
     @State private var pickerItem: PhotosPickerItem?
     @State private var image: UIImage?
@@ -308,12 +308,12 @@ struct CompletionDetailsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if let task, !task.kind.quickOptions.isEmpty {
+                    if let task, !task.kind.quickAnswers.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("How did it go?").font(.bouba(.body, .semibold))
                             FlowLayout {
-                                ForEach(task.kind.quickOptions, id: \.self) { o in
-                                    Chip(label: o, isSelected: option == o) {
+                                ForEach(task.kind.quickAnswers, id: \.self) { o in
+                                    Chip(label: o.label, isSelected: option == o) {
                                         option = option == o ? nil : o
                                     }
                                 }

@@ -7,7 +7,7 @@ struct PetProfileView: View {
     @Environment(AppStore.self) private var store
     @State private var showEdit = false
     @State private var showInvite = false
-    @State private var editingCaretaker: CareTeamMember?
+    @State private var editingCaretaker: Teammate?
     @State private var showMeet = false
 
     var body: some View {
@@ -99,7 +99,7 @@ struct PetProfileView: View {
     }
 
     private func accessForCaretaker(_ pet: Pet) -> Bool {
-        pet.viewer?.showHomeAccess ?? true
+        pet.viewer?.terms.grants.contains(.seeHomeDetails) ?? true
     }
 
     /// A card with name, breed and two basics on the left and the photo on the right.
@@ -172,8 +172,8 @@ struct PetProfileView: View {
     private func caretakersCard(_ pet: Pet) -> some View {
         InfoCard(title: "Care team") {
             HStack(spacing: InfoCardMetrics.gap) {
-                InitialsAvatar(name: store.currentUserName, color: pet.viewer?.color ?? .boubaOrange, size: InfoCardMetrics.iconColumn,
-                               photo: pet.viewer?.photo)
+                InitialsAvatar(name: store.currentUserName, color: store.currentUser?.avatarColor.color ?? .boubaOrange,
+                               size: InfoCardMetrics.iconColumn, photo: store.currentUser?.avatar?.assetName)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(store.currentUserName) (you)").font(.bouba(.callout, .semibold))
                     Text(pet.viewer?.role.label ?? "Owner").font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
@@ -272,7 +272,7 @@ struct EditPetSheet: View {
                     }
                     .onDelete { draft.notes.remove(atOffsets: $0) }
                     Button("Add note", systemImage: "plus") {
-                        draft.notes.append(InstructionNote(title: "", body: ""))
+                        draft.notes.append(InstructionNote(petID: draft.id, title: "", body: ""))
                     }
                 }
 
