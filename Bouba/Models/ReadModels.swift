@@ -1,6 +1,6 @@
 import SwiftUI
 import UIKit
-import BoubaDomain
+import PetCareDomain
 
 // Read models: the domain records the screens need, put together for one viewer.
 // The store builds them from the repository's data; views read them and hand edits back.
@@ -65,7 +65,7 @@ struct Pet: Identifiable {
 // MARK: - UI placeholders
 
 /// UI placeholder, not backed by the model: the door code, Wi-Fi and "Other" species that the
-/// design still shows. Bouba deliberately never stores codes or passwords, and the domain only
+/// design still shows. The app deliberately never stores codes or passwords, and the domain only
 /// knows cats and dogs, so these live in app memory only and are never sent to the repository.
 /// They go when the design drops them.
 struct PetUIPlaceholders: Hashable {

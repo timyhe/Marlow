@@ -1,7 +1,9 @@
-# XcodeGen spec for Bouba. Bouba.xcodeproj is generated from this file:
+# XcodeGen spec. PetCare.xcodeproj is generated from this file:
 #   xcodegen generate
-# Edit this file, never Bouba.xcodeproj/project.pbxproj.
-name: Bouba
+# Edit this file, never PetCare.xcodeproj/project.pbxproj.
+# The product's name isn't final, so code-level names are neutral; the bundle id and display
+# name below are configuration and change when the name is chosen.
+name: PetCare
 
 options:
   bundleIdPrefix: com.prototype
@@ -48,20 +50,20 @@ settings:
       VALIDATE_PRODUCT: YES
 
 packages:
-  BoubaDomain:
-    path: Packages/BoubaDomain
-  BoubaData:
-    path: Packages/BoubaData
+  PetCareDomain:
+    path: Packages/PetCareDomain
+  PetCareData:
+    path: Packages/PetCareData
 
 targets:
-  Bouba:
+  PetCare:
     type: application
     platform: iOS
     sources:
       - path: Bouba
     dependencies:
-      - package: BoubaDomain
-      - package: BoubaData
+      - package: PetCareDomain
+      - package: PetCareData
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prototype.bouba
@@ -85,13 +87,13 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
 
-  BoubaUITests:
+  PetCareUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: BoubaUITests
+      - path: PetCareUITests
     dependencies:
-      - target: Bouba
+      - target: PetCare
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prototype.bouba.uitests
@@ -102,19 +104,19 @@ targets:
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1"
-        TEST_TARGET_NAME: Bouba
+        TEST_TARGET_NAME: PetCare
 
 schemes:
-  Bouba:
+  PetCare:
     build:
       targets:
-        Bouba: all
-        BoubaUITests: [test]
+        PetCare: all
+        PetCareUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - BoubaUITests
+        - PetCareUITests
     archive:
       config: Release

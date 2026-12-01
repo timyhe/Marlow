@@ -10,7 +10,7 @@ import Foundation
 public enum TaskSchedule: Hashable, Sendable {
     /// Fixed times of day, every day.
     case atTimes(AtTimes)
-    /// A kind added by a newer version of Bouba.
+    /// A kind added by a newer version of the app.
     case unsupported(kind: String, json: Data)
 
     /// Fixed times of day, every day, each with the same on-time window.

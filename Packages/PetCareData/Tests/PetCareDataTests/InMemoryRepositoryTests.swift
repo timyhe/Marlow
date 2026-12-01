@@ -1,7 +1,7 @@
 import Foundation
 import Testing
-import BoubaDomain
-@testable import BoubaData
+import PetCareDomain
+@testable import PetCareData
 
 let newYork = TimeZone(identifier: "America/New_York")!
 /// Monday Nov 30 2026, 10:00 in New York.

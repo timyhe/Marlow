@@ -1,6 +1,6 @@
 import Foundation
 
-/// A person with a Bouba account. One person has one account; what they may do with a pet
+/// A person with an account. One person has one account; what they may do with a pet
 /// comes from their `CareTeamMember` row for that pet, never from here.
 public struct UserProfile: Identifiable, Hashable, Codable, Sendable {
     public var id: UserID
@@ -82,7 +82,7 @@ public struct VetInfo: Hashable, Codable, Sendable {
 }
 
 /// How to reach and get into the pet's home. Door codes and Wi-Fi passwords are deliberately
-/// not stored anywhere in Bouba.
+/// not stored anywhere in the app.
 public struct HomeAccess: Hashable, Codable, Sendable {
     public var address: String
     /// How to get in, e.g. "Key is in the lockbox on the front gate".

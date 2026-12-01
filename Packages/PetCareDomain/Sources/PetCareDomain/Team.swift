@@ -134,7 +134,7 @@ public extension CareTeamMember {
 
 // MARK: - Permissions
 
-/// Something a team member might do. Kept coarse on purpose: Bouba is for people who know each
+/// Something a team member might do. Kept coarse on purpose: the app is for people who know each
 /// other, so roles organize the team rather than wall people off.
 public enum TeamAction: String, CaseIterable, Sendable {
     /// See the profile, instructions and routine.

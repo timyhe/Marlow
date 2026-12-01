@@ -1,5 +1,5 @@
 import Foundation
-import BoubaDomain
+import PetCareDomain
 
 public enum RepositoryError: Error, Equatable {
     case notFound
@@ -59,7 +59,7 @@ public protocol UpdateRepository: Sendable {
 }
 
 /// Everything the app reads and writes.
-public typealias BoubaRepository = UserRepository & PetRepository & TeamRepository & TaskRepository
+public typealias CareRepository = UserRepository & PetRepository & TeamRepository & TaskRepository
     & OccurrenceRepository & UpdateRepository
 
 /// All of one user's data at once, for a cold start.

@@ -1,16 +1,16 @@
 import Foundation
-import BoubaDomain
+import PetCareDomain
 
 /// The prototype's demo world: Brian owns Felix (a Goldendoodle) with co-owner Kayla, and has
 /// Andrew pet-sitting this week; Kayla owns Mochi (a tabby) and Brian is her regular sitter.
 /// Dates are relative to `now`, so the demo always looks like it's happening this week.
 public enum SampleData {
-    public static let brian = UserID(uuidString: "B0BA0000-0000-4000-8000-000000000001")!
-    public static let andrew = UserID(uuidString: "B0BA0000-0000-4000-8000-000000000002")!
-    public static let kayla = UserID(uuidString: "B0BA0000-0000-4000-8000-000000000003")!
+    public static let brian = UserID(uuidString: "5EED0000-0000-4000-8000-000000000001")!
+    public static let andrew = UserID(uuidString: "5EED0000-0000-4000-8000-000000000002")!
+    public static let kayla = UserID(uuidString: "5EED0000-0000-4000-8000-000000000003")!
 
-    public static let felix = PetID(uuidString: "B0BA0000-0000-4000-8000-0000000000F1")!
-    public static let mochi = PetID(uuidString: "B0BA0000-0000-4000-8000-0000000000F2")!
+    public static let felix = PetID(uuidString: "5EED0000-0000-4000-8000-0000000000F1")!
+    public static let mochi = PetID(uuidString: "5EED0000-0000-4000-8000-0000000000F2")!
 
     /// The invite code in the demo link, which joins Andrew to Felix.
     public static let demoInviteCode = "FX7K2Q"

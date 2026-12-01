@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 // Every screen works with the domain types, so the app imports them once, here.
-@_exported import BoubaDomain
+@_exported import PetCareDomain
 
-// The domain types live in the BoubaDomain package and know nothing about UI.
+// The domain types live in the PetCareDomain package and know nothing about UI.
 // This file gives them their on-screen words, symbols and colors.
 
 // MARK: - Pet basics

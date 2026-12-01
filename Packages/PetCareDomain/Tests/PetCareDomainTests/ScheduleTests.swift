@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import BoubaDomain
+@testable import PetCareDomain
 
 let newYork = TimeZone(identifier: "America/New_York")!
 let tokyo = TimeZone(identifier: "Asia/Tokyo")!

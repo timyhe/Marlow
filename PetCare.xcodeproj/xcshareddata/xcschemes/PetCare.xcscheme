@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "6B2D037D5AD28AB9587187E0"
-               BuildableName = "Bouba.app"
-               BlueprintName = "Bouba"
-               ReferencedContainer = "container:Bouba.xcodeproj">
+               BlueprintIdentifier = "C94B724D1ABDEAF2D9E0493B"
+               BuildableName = "PetCare.app"
+               BlueprintName = "PetCare"
+               ReferencedContainer = "container:PetCare.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -29,10 +29,10 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "21DE0BBEAB6202338135D826"
-               BuildableName = "BoubaUITests.xctest"
-               BlueprintName = "BoubaUITests"
-               ReferencedContainer = "container:Bouba.xcodeproj">
+               BlueprintIdentifier = "7918F11A452F48F26A68B80D"
+               BuildableName = "PetCareUITests.xctest"
+               BlueprintName = "PetCareUITests"
+               ReferencedContainer = "container:PetCare.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -46,10 +46,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "6B2D037D5AD28AB9587187E0"
-            BuildableName = "Bouba.app"
-            BlueprintName = "Bouba"
-            ReferencedContainer = "container:Bouba.xcodeproj">
+            BlueprintIdentifier = "C94B724D1ABDEAF2D9E0493B"
+            BuildableName = "PetCare.app"
+            BlueprintName = "PetCare"
+            ReferencedContainer = "container:PetCare.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -58,10 +58,10 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "21DE0BBEAB6202338135D826"
-               BuildableName = "BoubaUITests.xctest"
-               BlueprintName = "BoubaUITests"
-               ReferencedContainer = "container:Bouba.xcodeproj">
+               BlueprintIdentifier = "7918F11A452F48F26A68B80D"
+               BuildableName = "PetCareUITests.xctest"
+               BlueprintName = "PetCareUITests"
+               ReferencedContainer = "container:PetCare.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -82,10 +82,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "6B2D037D5AD28AB9587187E0"
-            BuildableName = "Bouba.app"
-            BlueprintName = "Bouba"
-            ReferencedContainer = "container:Bouba.xcodeproj">
+            BlueprintIdentifier = "C94B724D1ABDEAF2D9E0493B"
+            BuildableName = "PetCare.app"
+            BlueprintName = "PetCare"
+            ReferencedContainer = "container:PetCare.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <CommandLineArguments>
@@ -101,10 +101,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "6B2D037D5AD28AB9587187E0"
-            BuildableName = "Bouba.app"
-            BlueprintName = "Bouba"
-            ReferencedContainer = "container:Bouba.xcodeproj">
+            BlueprintIdentifier = "C94B724D1ABDEAF2D9E0493B"
+            BuildableName = "PetCare.app"
+            BlueprintName = "PetCare"
+            ReferencedContainer = "container:PetCare.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

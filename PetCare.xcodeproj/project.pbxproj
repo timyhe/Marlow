@@ -1,0 +1,568 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		010417AC91B4C7FBEA736415 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3758D06BB9BF3AA6943B7657 /* Theme.swift */; };
+		1FA143BCE4292982E4985BAC /* PhoneSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D3FEB0CFE1151EEAAD7388E /* PhoneSignIn.swift */; };
+		2F19DBE40FAB4D7D23EB96C7 /* TaskSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9EFE4E2AD4FF36A0A4F392 /* TaskSheets.swift */; };
+		45E645570082CAD6ED0B9E6C /* ReadModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2A50F0715CF24C2A3852756 /* ReadModels.swift */; };
+		5AE1272F9127745785E43329 /* JoinAndMeet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFBDB0235A0F567BA04A70B7 /* JoinAndMeet.swift */; };
+		61976EBEEF4D7961D217BC0D /* InviteCaretakerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 095644555DB81E4D36B3000A /* InviteCaretakerSheet.swift */; };
+		7D71E4FBE4DB5D9E40514345 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BD8E9DC7BC21F09D0760205F /* Assets.xcassets */; };
+		7EB0676882952CD69F2B9AFA /* AlloVariable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2AA7C04598C2534C9E2AABC6 /* AlloVariable.ttf */; };
+		9466CEAECAD6E64BC1A5E55D /* MeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 116F169D4A3E0012DBE9600D /* MeView.swift */; };
+		9A75AF5A125A620F37296B61 /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 998A0ECB1C7E23216A71074D /* ActivityView.swift */; };
+		AC61F0950204224F12F3D1F2 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E333FADD6EB78D5B3E222285 /* HistoryView.swift */; };
+		BA9A6C2E164FA82303B55549 /* PetCareData in Frameworks */ = {isa = PBXBuildFile; productRef = ED7670EB1C53A6FCA2E47CC3 /* PetCareData */; };
+		BAA797D801D223CDD2273CA8 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FC861C02049B2D4097D43DB /* Components.swift */; };
+		C163B9D210F9BEB0EAE4AB65 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6810A7C8CDE1332BF88A2B5C /* WelcomeView.swift */; };
+		CF17CBADF63DA6024025B2CE /* InfoSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB73F83879120EF0B2FD5E45 /* InfoSheets.swift */; };
+		D98829E7546D053600D10B5F /* ScreenshotTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7EACF743D2059E2F7FF66AA /* ScreenshotTour.swift */; };
+		DDFFA20E866C88CF9CF81590 /* CreatePetFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12DF392C96903E9FFE14DED9 /* CreatePetFlow.swift */; };
+		E164CA8538AF5900C9C588C2 /* PetCareDomain in Frameworks */ = {isa = PBXBuildFile; productRef = EF002D84886CF88D021EFD35 /* PetCareDomain */; };
+		EE3498F7368DB98970AD00E1 /* PetProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDB3277864E45C806C89AEB0 /* PetProfileView.swift */; };
+		F88F188CF31F2554F7B42EE0 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3780D235D7620C033118A46 /* AppStore.swift */; };
+		FA54247D2DEA11A7930EC8F6 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD723F5F8370079607320C5 /* Models.swift */; };
+		FF841D5B98FA1CCC8A7E9ECE /* BoubaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FF6277547D3E3BEE2F5C3F0 /* BoubaApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		8D4D1EA14E73EA3CD7426E24 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 44B47B9FB842E71B36D4846D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C94B724D1ABDEAF2D9E0493B;
+			remoteInfo = PetCare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		06DFD753F1DE058D1502BEC3 /* PetCare.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PetCare.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		095644555DB81E4D36B3000A /* InviteCaretakerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteCaretakerSheet.swift; sourceTree = "<group>"; };
+		116F169D4A3E0012DBE9600D /* MeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeView.swift; sourceTree = "<group>"; };
+		12DF392C96903E9FFE14DED9 /* CreatePetFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatePetFlow.swift; sourceTree = "<group>"; };
+		2AA7C04598C2534C9E2AABC6 /* AlloVariable.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = AlloVariable.ttf; sourceTree = "<group>"; };
+		3758D06BB9BF3AA6943B7657 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		4413951DD94763FB11277C80 /* PetCareDomain */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PetCareDomain; path = Packages/PetCareDomain; sourceTree = SOURCE_ROOT; };
+		48BEE00C96635CF6552D15C2 /* PetCareData */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PetCareData; path = Packages/PetCareData; sourceTree = SOURCE_ROOT; };
+		52A7F69FEDC206D426315B8A /* PetCareUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PetCareUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5D3FEB0CFE1151EEAAD7388E /* PhoneSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSignIn.swift; sourceTree = "<group>"; };
+		5FF6277547D3E3BEE2F5C3F0 /* BoubaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoubaApp.swift; sourceTree = "<group>"; };
+		6810A7C8CDE1332BF88A2B5C /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		7FC861C02049B2D4097D43DB /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		8CD723F5F8370079607320C5 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		998A0ECB1C7E23216A71074D /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
+		9E9EFE4E2AD4FF36A0A4F392 /* TaskSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskSheets.swift; sourceTree = "<group>"; };
+		A2A50F0715CF24C2A3852756 /* ReadModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadModels.swift; sourceTree = "<group>"; };
+		B7EACF743D2059E2F7FF66AA /* ScreenshotTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTour.swift; sourceTree = "<group>"; };
+		BD8E9DC7BC21F09D0760205F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BFBDB0235A0F567BA04A70B7 /* JoinAndMeet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoinAndMeet.swift; sourceTree = "<group>"; };
+		E333FADD6EB78D5B3E222285 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		F3780D235D7620C033118A46 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		FB73F83879120EF0B2FD5E45 /* InfoSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InfoSheets.swift; sourceTree = "<group>"; };
+		FDB3277864E45C806C89AEB0 /* PetProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetProfileView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B5BB10F4E1780F2EEF135A9C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E164CA8538AF5900C9C588C2 /* PetCareDomain in Frameworks */,
+				BA9A6C2E164FA82303B55549 /* PetCareData in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		002080DE255AA36B9BFF001F /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				7FC861C02049B2D4097D43DB /* Components.swift */,
+				FB73F83879120EF0B2FD5E45 /* InfoSheets.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		0A6C6AA10DBB5B86246ED486 /* Activity */ = {
+			isa = PBXGroup;
+			children = (
+				998A0ECB1C7E23216A71074D /* ActivityView.swift */,
+				9E9EFE4E2AD4FF36A0A4F392 /* TaskSheets.swift */,
+			);
+			path = Activity;
+			sourceTree = "<group>";
+		};
+		0F1AE700DC2612B6109F41CC /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				12DF392C96903E9FFE14DED9 /* CreatePetFlow.swift */,
+				BFBDB0235A0F567BA04A70B7 /* JoinAndMeet.swift */,
+				5D3FEB0CFE1151EEAAD7388E /* PhoneSignIn.swift */,
+				6810A7C8CDE1332BF88A2B5C /* WelcomeView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		27F0DCA929FAC9AE6BE9DD7F /* App */ = {
+			isa = PBXGroup;
+			children = (
+				5FF6277547D3E3BEE2F5C3F0 /* BoubaApp.swift */,
+				3758D06BB9BF3AA6943B7657 /* Theme.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		33D7F8D221502ADAFA6878C2 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				F3780D235D7620C033118A46 /* AppStore.swift */,
+				8CD723F5F8370079607320C5 /* Models.swift */,
+				A2A50F0715CF24C2A3852756 /* ReadModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		44FE5CAEE3FA5460AFA3CF8E /* PetCareUITests */ = {
+			isa = PBXGroup;
+			children = (
+				B7EACF743D2059E2F7FF66AA /* ScreenshotTour.swift */,
+			);
+			path = PetCareUITests;
+			sourceTree = "<group>";
+		};
+		497DD823228C79794B96ACD7 = {
+			isa = PBXGroup;
+			children = (
+				5D0A933422347CBFD4F4AB26 /* Bouba */,
+				5BB9849E7F22647D8B5DB245 /* Packages */,
+				44FE5CAEE3FA5460AFA3CF8E /* PetCareUITests */,
+				A12F2CDA9221B65AA23567AC /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		59EA7313AB3E8F10FD0E562E /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				2AA7C04598C2534C9E2AABC6 /* AlloVariable.ttf */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
+		5BB9849E7F22647D8B5DB245 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				48BEE00C96635CF6552D15C2 /* PetCareData */,
+				4413951DD94763FB11277C80 /* PetCareDomain */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		5D0A933422347CBFD4F4AB26 /* Bouba */ = {
+			isa = PBXGroup;
+			children = (
+				0A6C6AA10DBB5B86246ED486 /* Activity */,
+				27F0DCA929FAC9AE6BE9DD7F /* App */,
+				59EA7313AB3E8F10FD0E562E /* Fonts */,
+				7833924886C1483FF5A0346E /* History */,
+				F5DFD078D3C70AED61590497 /* Me */,
+				33D7F8D221502ADAFA6878C2 /* Models */,
+				0F1AE700DC2612B6109F41CC /* Onboarding */,
+				C2BDA02921ECE9AAA9521173 /* Pet */,
+				002080DE255AA36B9BFF001F /* Shared */,
+				BD8E9DC7BC21F09D0760205F /* Assets.xcassets */,
+			);
+			path = Bouba;
+			sourceTree = "<group>";
+		};
+		7833924886C1483FF5A0346E /* History */ = {
+			isa = PBXGroup;
+			children = (
+				E333FADD6EB78D5B3E222285 /* HistoryView.swift */,
+			);
+			path = History;
+			sourceTree = "<group>";
+		};
+		A12F2CDA9221B65AA23567AC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				06DFD753F1DE058D1502BEC3 /* PetCare.app */,
+				52A7F69FEDC206D426315B8A /* PetCareUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C2BDA02921ECE9AAA9521173 /* Pet */ = {
+			isa = PBXGroup;
+			children = (
+				095644555DB81E4D36B3000A /* InviteCaretakerSheet.swift */,
+				FDB3277864E45C806C89AEB0 /* PetProfileView.swift */,
+			);
+			path = Pet;
+			sourceTree = "<group>";
+		};
+		F5DFD078D3C70AED61590497 /* Me */ = {
+			isa = PBXGroup;
+			children = (
+				116F169D4A3E0012DBE9600D /* MeView.swift */,
+			);
+			path = Me;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7918F11A452F48F26A68B80D /* PetCareUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8BB28967D0A05568ECEF9B31 /* Build configuration list for PBXNativeTarget "PetCareUITests" */;
+			buildPhases = (
+				82FCB89B1F6514423D2D95CE /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C9C7532A042F9E1436BA0B4A /* PBXTargetDependency */,
+			);
+			name = PetCareUITests;
+			packageProductDependencies = (
+			);
+			productName = PetCareUITests;
+			productReference = 52A7F69FEDC206D426315B8A /* PetCareUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		C94B724D1ABDEAF2D9E0493B /* PetCare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ED7847E76FC70588F42062B2 /* Build configuration list for PBXNativeTarget "PetCare" */;
+			buildPhases = (
+				1BC2D4164EF4EE3630969B13 /* Sources */,
+				C937DFC0DC40ACBCA4634B09 /* Resources */,
+				B5BB10F4E1780F2EEF135A9C /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PetCare;
+			packageProductDependencies = (
+				EF002D84886CF88D021EFD35 /* PetCareDomain */,
+				ED7670EB1C53A6FCA2E47CC3 /* PetCareData */,
+			);
+			productName = PetCare;
+			productReference = 06DFD753F1DE058D1502BEC3 /* PetCare.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		44B47B9FB842E71B36D4846D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					7918F11A452F48F26A68B80D = {
+						DevelopmentTeam = J6595G8XC6;
+						ProvisioningStyle = Automatic;
+						TestTargetID = C94B724D1ABDEAF2D9E0493B;
+					};
+					C94B724D1ABDEAF2D9E0493B = {
+						DevelopmentTeam = J6595G8XC6;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = A3454FCF661BA27FEBE8F1DD /* Build configuration list for PBXProject "PetCare" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 497DD823228C79794B96ACD7;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				DD1B9D223E09298D1EB0E4B0 /* XCLocalSwiftPackageReference "Packages/PetCareData" */,
+				9A94CF1A3590813926E27628 /* XCLocalSwiftPackageReference "Packages/PetCareDomain" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A12F2CDA9221B65AA23567AC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C94B724D1ABDEAF2D9E0493B /* PetCare */,
+				7918F11A452F48F26A68B80D /* PetCareUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C937DFC0DC40ACBCA4634B09 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7EB0676882952CD69F2B9AFA /* AlloVariable.ttf in Resources */,
+				7D71E4FBE4DB5D9E40514345 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1BC2D4164EF4EE3630969B13 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9A75AF5A125A620F37296B61 /* ActivityView.swift in Sources */,
+				F88F188CF31F2554F7B42EE0 /* AppStore.swift in Sources */,
+				FF841D5B98FA1CCC8A7E9ECE /* BoubaApp.swift in Sources */,
+				BAA797D801D223CDD2273CA8 /* Components.swift in Sources */,
+				DDFFA20E866C88CF9CF81590 /* CreatePetFlow.swift in Sources */,
+				AC61F0950204224F12F3D1F2 /* HistoryView.swift in Sources */,
+				CF17CBADF63DA6024025B2CE /* InfoSheets.swift in Sources */,
+				61976EBEEF4D7961D217BC0D /* InviteCaretakerSheet.swift in Sources */,
+				5AE1272F9127745785E43329 /* JoinAndMeet.swift in Sources */,
+				9466CEAECAD6E64BC1A5E55D /* MeView.swift in Sources */,
+				FA54247D2DEA11A7930EC8F6 /* Models.swift in Sources */,
+				EE3498F7368DB98970AD00E1 /* PetProfileView.swift in Sources */,
+				1FA143BCE4292982E4985BAC /* PhoneSignIn.swift in Sources */,
+				45E645570082CAD6ED0B9E6C /* ReadModels.swift in Sources */,
+				2F19DBE40FAB4D7D23EB96C7 /* TaskSheets.swift in Sources */,
+				010417AC91B4C7FBEA736415 /* Theme.swift in Sources */,
+				C163B9D210F9BEB0EAE4AB65 /* WelcomeView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		82FCB89B1F6514423D2D95CE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D98829E7546D053600D10B5F /* ScreenshotTour.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C9C7532A042F9E1436BA0B4A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C94B724D1ABDEAF2D9E0493B /* PetCare */;
+			targetProxy = 8D4D1EA14E73EA3CD7426E24 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		226E1DBDAF460CEF1C890E9C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J6595G8XC6;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Bouba;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Bouba uses the camera so you can share photos of the pet you're caring for.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.bouba;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		2C577E163974007D449D52CB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = J6595G8XC6;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.bouba.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = PetCare;
+			};
+			name = Debug;
+		};
+		73DC862956B093A9A5DFFC27 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		B9C35D74ADCE6ACCE58DF7AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C95BDCEA0B5319DBD129AC29 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = J6595G8XC6;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.bouba.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = PetCare;
+			};
+			name = Release;
+		};
+		D33C98482402EEF01A0C90AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J6595G8XC6;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Bouba;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Bouba uses the camera so you can share photos of the pet you're caring for.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.bouba;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		8BB28967D0A05568ECEF9B31 /* Build configuration list for PBXNativeTarget "PetCareUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2C577E163974007D449D52CB /* Debug */,
+				C95BDCEA0B5319DBD129AC29 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A3454FCF661BA27FEBE8F1DD /* Build configuration list for PBXProject "PetCare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				73DC862956B093A9A5DFFC27 /* Debug */,
+				B9C35D74ADCE6ACCE58DF7AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		ED7847E76FC70588F42062B2 /* Build configuration list for PBXNativeTarget "PetCare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				226E1DBDAF460CEF1C890E9C /* Debug */,
+				D33C98482402EEF01A0C90AD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		9A94CF1A3590813926E27628 /* XCLocalSwiftPackageReference "Packages/PetCareDomain" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/PetCareDomain;
+		};
+		DD1B9D223E09298D1EB0E4B0 /* XCLocalSwiftPackageReference "Packages/PetCareData" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/PetCareData;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		ED7670EB1C53A6FCA2E47CC3 /* PetCareData */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PetCareData;
+		};
+		EF002D84886CF88D021EFD35 /* PetCareDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PetCareDomain;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 44B47B9FB842E71B36D4846D /* Project object */;
+}

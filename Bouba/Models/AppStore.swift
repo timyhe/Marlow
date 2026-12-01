@@ -1,7 +1,7 @@
 import SwiftUI
 import Observation
-import BoubaDomain
-import BoubaData
+import PetCareDomain
+import PetCareData
 
 /// App state for the screens, backed by a repository. Reads come from the last loaded snapshot;
 /// writes update the screen at once and then go to the repository in order. If the repository
@@ -46,7 +46,7 @@ final class AppStore {
 
     // MARK: Stored data (the last loaded snapshot, plus optimistic writes)
 
-    private let repository: any BoubaRepository
+    private let repository: any CareRepository
     private(set) var users: [UserProfile] = []
     private var profiles: [PetProfile] = []
     private var team: [CareTeamMember] = []
@@ -64,7 +64,7 @@ final class AppStore {
     /// The tail of the write queue; each write waits for the one before it.
     private var lastWrite: Task<Void, Never>?
 
-    init(repository: any BoubaRepository = InMemoryRepository(SampleData.snapshot()),
+    init(repository: any CareRepository = InMemoryRepository(SampleData.snapshot()),
          user: UserID = SampleData.brian) {
         self.repository = repository
         currentUserID = user
@@ -102,7 +102,7 @@ final class AppStore {
     }
 
     /// Runs writes one after another, in the order they were made.
-    private func write(_ operation: @escaping @Sendable (any BoubaRepository) async throws -> Void) {
+    private func write(_ operation: @escaping @Sendable (any CareRepository) async throws -> Void) {
         let previous = lastWrite
         let repository = self.repository
         lastWrite = Task {

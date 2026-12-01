@@ -1,9 +1,9 @@
 import Foundation
-import BoubaDomain
+import PetCareDomain
 
 /// Keeps everything in memory; it resets when the app relaunches. Backs the prototype's demo
 /// mode, SwiftUI previews and tests, with no network.
-public actor InMemoryRepository: BoubaRepository {
+public actor InMemoryRepository: CareRepository {
     private var userList: [UserProfile]
     private var petList: [PetProfile]
     private var members: [CareTeamMember]

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import BoubaDomain
+@testable import PetCareDomain
 
 @Suite("Care team")
 struct TeamTests {
