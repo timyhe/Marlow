@@ -515,6 +515,8 @@ struct KeyValueRow: View {
                 } label: {
                     Image(copied ? "check" : "copy")
                         .font(.system(size: 14, weight: .semibold))
+                        // The copy icon swaps to a check as one symbol, not two overlapping images.
+                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }

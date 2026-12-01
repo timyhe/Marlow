@@ -74,10 +74,13 @@ struct TaskDetailSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Daily at \(task.timeString)")
                             .font(.bouba(.body, .semibold))
-                        Label(task.isTimeSensitive ? "Time sensitive" : "Flexible timing",
-                              image: task.isTimeSensitive ? "clock-alert" : "clock")
-                            .font(.boubaSecondary(.subhead))
-                            .foregroundStyle(task.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
+                        HStack(spacing: 4) {
+                            Image(task.isTimeSensitive ? "clock-alert" : "clock")
+                            Text(task.isTimeSensitive ? "Time sensitive" : "Flexible timing")
+                        }
+                        .font(.boubaSecondary(.subhead))
+                        .foregroundStyle(task.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
+                        .accessibilityElement(children: .combine)
                     }
                 }
 

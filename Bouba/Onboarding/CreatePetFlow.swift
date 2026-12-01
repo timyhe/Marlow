@@ -652,6 +652,8 @@ struct CreatePetFlow: View {
                 } label: {
                     Image(linkCopied ? "check" : "copy")
                         .font(.system(size: 16, weight: .semibold))
+                        // The copy icon swaps to a check as one symbol, not two overlapping images.
+                        .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(Color.textSecondary)
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())

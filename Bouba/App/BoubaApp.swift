@@ -73,12 +73,12 @@ struct MainTabView: View {
     /// The pet's species icon, e.g. "dog".
     private var petSymbol: String { store.pet.species.symbol }
 
-    /// Icon-only tab: the solid twin ("dog-fill") in black when selected, the outline dimmed when not.
+    /// Icon-only tab: the solid twin ("dog-fill") in black when selected, the line drawing ("dog-line") dimmed when not.
     /// The glass tab bar forces the fill variant and its own tint onto symbol images, so each
     /// icon is drawn into a plain bitmap first; the tab bar then shows it exactly as drawn.
     private func tabIcon(_ title: String, _ symbol: String, _ tag: Int) -> some View {
         let selected = selection == tag
-        let image = Self.bitmap(symbol: selected ? symbol + "-fill" : symbol,
+        let image = Self.bitmap(symbol: selected ? symbol + "-fill" : symbol + "-line",
                                 color: selected ? .label : UIColor.label.withAlphaComponent(0.35))
         return Label { Text(title) } icon: { Image(uiImage: image) }
             .labelStyle(.iconOnly)

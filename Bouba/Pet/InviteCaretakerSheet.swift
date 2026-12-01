@@ -217,6 +217,8 @@ struct InviteReadyView: View {
                 } label: {
                     Image(copied ? "check" : "copy")
                         .font(.system(size: 16, weight: .semibold))
+                        // The copy icon swaps to a check as one symbol, not two overlapping images.
+                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: 40, height: 40)
                 }
                 .buttonStyle(.glass)
@@ -233,10 +235,12 @@ struct InviteReadyView: View {
                           message: Text(message)) {
                     Label("Share invite", image: "share")
                         .font(.bouba(.title3))
+                        .foregroundStyle(Color.onInk)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.glassProminent)
+                .tint(Color.ink)
                 .controlSize(.large)
 
                 Button("Done", action: onDone)

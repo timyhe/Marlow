@@ -11,6 +11,7 @@ struct JoinInviteView: View {
     @State private var showMeet = false
     @State private var invalid = false
     @State private var joinAttempts = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var normalizedCode: String {
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -34,6 +35,17 @@ struct JoinInviteView: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(invalid ? Color.red : Color.clear, lineWidth: 1.5)
                 )
+                // A wrong code shakes the field once, alongside the error haptic. Reduce Motion keeps
+                // the red outline and haptic and drops the shake.
+                .keyframeAnimator(initialValue: 0.0, trigger: joinAttempts) { view, x in
+                    view.offset(x: invalid && !reduceMotion ? x : 0)
+                } keyframes: { _ in
+                    CubicKeyframe(-8, duration: 0.06)
+                    CubicKeyframe(8, duration: 0.06)
+                    CubicKeyframe(-5, duration: 0.06)
+                    CubicKeyframe(5, duration: 0.06)
+                    CubicKeyframe(0, duration: 0.06)
+                }
 
             HStack(spacing: 10) {
                 Button("Paste", icon: "paste") {

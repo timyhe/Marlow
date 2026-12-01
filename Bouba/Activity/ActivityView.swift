@@ -119,7 +119,8 @@ struct ActivityView: View {
             }
           }
             // The toast carries an action, so it stays until dismissed or the day changes.
-            .onChange(of: store.selectedDate) { toast = nil }
+            // Animated so it leaves by the bottom edge, like the dismiss button, instead of vanishing.
+            .onChange(of: store.selectedDate) { withAnimation(.snappy) { toast = nil } }
             // Completing a task is the app's main action. Only on completion, not when the toast goes away.
             .boubaFeedback(trigger: toast) { _, new in new == nil ? nil : .boubaPrimary }
             // A new pet is a big moment: celebrate it once, then let it go on its own.
@@ -172,14 +173,16 @@ struct ActivityView: View {
             } label: {
                 HStack(spacing: 12) {
                     PetAvatar(pet: store.pet, size: 46)  // matches the 46pt header buttons
-                    Text(store.pet.name)
-                        .boubaFont(.title)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Image("chevron-up-down")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.textSecondary)
+                    HStack(spacing: 4) {
+                        Text(store.pet.name)
+                            .boubaFont(.title)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Image("chevron-up-down")
+                            .font(.system(size: 15, weight: .black))
+                            .foregroundStyle(Color.textSecondary)
+                    }
                 }
             }
             .buttonStyle(.plain)
@@ -414,8 +417,12 @@ struct ActivityView: View {
                 } label: {
                     Label("Add photo or note", image: "camera")
                         .font(.bouba(.footnote, .semibold))
+                        // The inherited tint is Color.primary, which is white in dark mode,
+                        // so pair the fill and label explicitly like PrimaryButton does.
+                        .foregroundStyle(Color.onInk)
                 }
                 .buttonStyle(.glassProminent)
+                .tint(Color.ink)
                 Button {
                     withAnimation(.snappy) { self.toast = nil }
                 } label: {
