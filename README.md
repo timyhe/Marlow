@@ -29,3 +29,8 @@ Bouba/Onboarding  Welcome, create pet, join + meet the pet
 Bouba/Shared      Reusable components, emergency + notifications sheets
 Bouba/Fonts       AlloVariable.ttf (registered at launch)
 ```
+
+## Data model
+The planned backend schema is `supabase/migrations/0001_data_model.sql`: people, pets, their relations (owner or sitter, invited or joined), daily care tasks and each task's occurrence on a day. It is the source of truth.
+`Packages/PetCareCore` is a standalone Swift package with structs that mirror those tables column for column, and the values derived from them. Run its tests with `swift test --package-path Packages/PetCareCore`.
+The app does not use either yet.
