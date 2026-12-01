@@ -6,126 +6,258 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		0BD7FAC177305B45678F0363 /* JoinAndMeet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F588F06B4C51812250B941C /* JoinAndMeet.swift */; };
+		0FA850BC9867E8A240C29213 /* InviteCaretakerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EA25B03DB940DD7669F480 /* InviteCaretakerSheet.swift */; };
+		1845E0A6AB2582CB281C26A2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EE9B6B06497E48F39C0F254 /* Theme.swift */; };
+		1FDBC01EE0836865E7E35FE8 /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A363A0DAEA13FC4FB51E8D44 /* ActivityView.swift */; };
+		25507F32AD91680F73395C4F /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 284234C3EBA5FD9DEB4F003E /* AppStore.swift */; };
+		42158B95D8D25625694B3ACB /* PhoneSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = D09CB73C67A90A0743F01135 /* PhoneSignIn.swift */; };
+		5BF63FD2E44C5854F457691F /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09D457A1CD1AD5B7E7D1AFA2 /* WelcomeView.swift */; };
+		5E4B4B39FE63C9F3ADEB311E /* TaskSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 557855E1FD795258A561E8A1 /* TaskSheets.swift */; };
+		6F47AF4A65862C0483E323E7 /* BoubaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58384DD5BFF645CD8CAA11A4 /* BoubaApp.swift */; };
+		852D05B39604FA5C7964FC7A /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 415FB42F7E5BA07471B1A62F /* Models.swift */; };
+		9AD666894B310CD55420569F /* CreatePetFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9AE847A2BF96E054F0CC1B /* CreatePetFlow.swift */; };
+		C30BE7B3D7E0E8971A90A0CD /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8FBE1E9957EA1132B1C052D /* Components.swift */; };
+		D88FD7E504674154E2F0A53A /* AlloVariable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0D15B00146214D1E603F4A48 /* AlloVariable.ttf */; };
+		D9AA73D20142317574D16569 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9F90DEE00611E0CD2E832876 /* Assets.xcassets */; };
+		EBF69353A1B13AB28332C235 /* PetProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7379C4E3D4881ACBD9C3A954 /* PetProfileView.swift */; };
+		EF8DA3B2C826931DD7D64F57 /* MeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1407D3BFE697BF6C35C2C8 /* MeView.swift */; };
+		F1E678B0A95E7BEB79827C03 /* InfoSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8749E9ACB7A207248EE75B60 /* InfoSheets.swift */; };
+		FB5159EDDC03E7F12D9B5D98 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E18292FB0199BB2371714A65 /* HistoryView.swift */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
-		B0BA00000000000000000001 /* Bouba.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bouba.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		09D457A1CD1AD5B7E7D1AFA2 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		0D15B00146214D1E603F4A48 /* AlloVariable.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = AlloVariable.ttf; sourceTree = "<group>"; };
+		0EE9B6B06497E48F39C0F254 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		284234C3EBA5FD9DEB4F003E /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		415FB42F7E5BA07471B1A62F /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		4B1407D3BFE697BF6C35C2C8 /* MeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeView.swift; sourceTree = "<group>"; };
+		557855E1FD795258A561E8A1 /* TaskSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskSheets.swift; sourceTree = "<group>"; };
+		58384DD5BFF645CD8CAA11A4 /* BoubaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoubaApp.swift; sourceTree = "<group>"; };
+		5C377CFFE2B55A6BC9A06F98 /* Bouba.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Bouba.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7379C4E3D4881ACBD9C3A954 /* PetProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetProfileView.swift; sourceTree = "<group>"; };
+		7F588F06B4C51812250B941C /* JoinAndMeet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoinAndMeet.swift; sourceTree = "<group>"; };
+		84EA25B03DB940DD7669F480 /* InviteCaretakerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteCaretakerSheet.swift; sourceTree = "<group>"; };
+		8749E9ACB7A207248EE75B60 /* InfoSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InfoSheets.swift; sourceTree = "<group>"; };
+		9F90DEE00611E0CD2E832876 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A363A0DAEA13FC4FB51E8D44 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
+		A8FBE1E9957EA1132B1C052D /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		D09CB73C67A90A0743F01135 /* PhoneSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSignIn.swift; sourceTree = "<group>"; };
+		E18292FB0199BB2371714A65 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		FE9AE847A2BF96E054F0CC1B /* CreatePetFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatePetFlow.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedRootGroup section */
-		B0BA00000000000000000002 /* Bouba */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
+/* Begin PBXGroup section */
+		0917A033A978A8A223BB7623 /* Bouba */ = {
+			isa = PBXGroup;
+			children = (
+				20FBE6564D4FE5401B967910 /* Activity */,
+				145F4FB4187E61C000761AFC /* App */,
+				D721C80AFE5B74D12EA95A9B /* Fonts */,
+				F87DFB8839E8727F6135993D /* History */,
+				6B5B2FA7DED8E02D5D235A74 /* Me */,
+				D18838A8948A9A1C752C6755 /* Models */,
+				3FC30AF48AF9CE4EB4C972FF /* Onboarding */,
+				E2CB600A4D47A62D5737275E /* Pet */,
+				DBE2F4CD6076DF97DAF9D46C /* Shared */,
+				9F90DEE00611E0CD2E832876 /* Assets.xcassets */,
+			);
 			path = Bouba;
 			sourceTree = "<group>";
 		};
-/* End PBXFileSystemSynchronizedRootGroup section */
-
-/* Begin PBXFrameworksBuildPhase section */
-		B0BA00000000000000000003 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXFrameworksBuildPhase section */
-
-/* Begin PBXGroup section */
-		B0BA00000000000000000004 = {
+		145F4FB4187E61C000761AFC /* App */ = {
 			isa = PBXGroup;
 			children = (
-				B0BA00000000000000000002 /* Bouba */,
-				B0BA00000000000000000005 /* Products */,
+				58384DD5BFF645CD8CAA11A4 /* BoubaApp.swift */,
+				0EE9B6B06497E48F39C0F254 /* Theme.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		20FBE6564D4FE5401B967910 /* Activity */ = {
+			isa = PBXGroup;
+			children = (
+				A363A0DAEA13FC4FB51E8D44 /* ActivityView.swift */,
+				557855E1FD795258A561E8A1 /* TaskSheets.swift */,
+			);
+			path = Activity;
+			sourceTree = "<group>";
+		};
+		2CA9984F86210A125BFF9883 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5C377CFFE2B55A6BC9A06F98 /* Bouba.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		3FC30AF48AF9CE4EB4C972FF /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				FE9AE847A2BF96E054F0CC1B /* CreatePetFlow.swift */,
+				7F588F06B4C51812250B941C /* JoinAndMeet.swift */,
+				D09CB73C67A90A0743F01135 /* PhoneSignIn.swift */,
+				09D457A1CD1AD5B7E7D1AFA2 /* WelcomeView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		6B5B2FA7DED8E02D5D235A74 /* Me */ = {
+			isa = PBXGroup;
+			children = (
+				4B1407D3BFE697BF6C35C2C8 /* MeView.swift */,
+			);
+			path = Me;
+			sourceTree = "<group>";
+		};
+		A82DAEE50883D6EE552A7B73 = {
+			isa = PBXGroup;
+			children = (
+				0917A033A978A8A223BB7623 /* Bouba */,
+				2CA9984F86210A125BFF9883 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		B0BA00000000000000000005 /* Products */ = {
+		D18838A8948A9A1C752C6755 /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				B0BA00000000000000000001 /* Bouba.app */,
+				284234C3EBA5FD9DEB4F003E /* AppStore.swift */,
+				415FB42F7E5BA07471B1A62F /* Models.swift */,
 			);
-			name = Products;
+			path = Models;
+			sourceTree = "<group>";
+		};
+		D721C80AFE5B74D12EA95A9B /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				0D15B00146214D1E603F4A48 /* AlloVariable.ttf */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
+		DBE2F4CD6076DF97DAF9D46C /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				A8FBE1E9957EA1132B1C052D /* Components.swift */,
+				8749E9ACB7A207248EE75B60 /* InfoSheets.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		E2CB600A4D47A62D5737275E /* Pet */ = {
+			isa = PBXGroup;
+			children = (
+				84EA25B03DB940DD7669F480 /* InviteCaretakerSheet.swift */,
+				7379C4E3D4881ACBD9C3A954 /* PetProfileView.swift */,
+			);
+			path = Pet;
+			sourceTree = "<group>";
+		};
+		F87DFB8839E8727F6135993D /* History */ = {
+			isa = PBXGroup;
+			children = (
+				E18292FB0199BB2371714A65 /* HistoryView.swift */,
+			);
+			path = History;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		B0BA00000000000000000006 /* Bouba */ = {
+		6B2D037D5AD28AB9587187E0 /* Bouba */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B0BA0000000000000000000B /* Build configuration list for PBXNativeTarget "Bouba" */;
+			buildConfigurationList = A0189D4609443B811A3CB3F0 /* Build configuration list for PBXNativeTarget "Bouba" */;
 			buildPhases = (
-				B0BA00000000000000000007 /* Sources */,
-				B0BA00000000000000000003 /* Frameworks */,
-				B0BA00000000000000000008 /* Resources */,
+				F7051CB6ADA61482442A01D6 /* Sources */,
+				D18273F016B7F3CE4592F789 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			fileSystemSynchronizedGroups = (
-				B0BA00000000000000000002 /* Bouba */,
-			);
 			name = Bouba;
 			packageProductDependencies = (
 			);
 			productName = Bouba;
-			productReference = B0BA00000000000000000001 /* Bouba.app */;
+			productReference = 5C377CFFE2B55A6BC9A06F98 /* Bouba.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		B0BA00000000000000000009 /* Project object */ = {
+		A3A4C69F72B163DA79D5C878 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
-				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2600;
-				LastUpgradeCheck = 2600;
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
 				TargetAttributes = {
-					B0BA00000000000000000006 = {
-						CreatedOnToolsVersion = 26.0;
+					6B2D037D5AD28AB9587187E0 = {
+						DevelopmentTeam = J6595G8XC6;
+						ProvisioningStyle = Automatic;
 					};
 				};
 			};
-			buildConfigurationList = B0BA0000000000000000000A /* Build configuration list for PBXProject "Bouba" */;
+			buildConfigurationList = 37D60C6CB36A698151286A40 /* Build configuration list for PBXProject "Bouba" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
 				Base,
+				en,
 			);
-			mainGroup = B0BA00000000000000000004;
+			mainGroup = A82DAEE50883D6EE552A7B73;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = B0BA00000000000000000005 /* Products */;
+			productRefGroup = 2CA9984F86210A125BFF9883 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				B0BA00000000000000000006 /* Bouba */,
+				6B2D037D5AD28AB9587187E0 /* Bouba */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		B0BA00000000000000000008 /* Resources */ = {
+		D18273F016B7F3CE4592F789 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D88FD7E504674154E2F0A53A /* AlloVariable.ttf in Resources */,
+				D9AA73D20142317574D16569 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		B0BA00000000000000000007 /* Sources */ = {
+		F7051CB6ADA61482442A01D6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1FDBC01EE0836865E7E35FE8 /* ActivityView.swift in Sources */,
+				25507F32AD91680F73395C4F /* AppStore.swift in Sources */,
+				6F47AF4A65862C0483E323E7 /* BoubaApp.swift in Sources */,
+				C30BE7B3D7E0E8971A90A0CD /* Components.swift in Sources */,
+				9AD666894B310CD55420569F /* CreatePetFlow.swift in Sources */,
+				FB5159EDDC03E7F12D9B5D98 /* HistoryView.swift in Sources */,
+				F1E678B0A95E7BEB79827C03 /* InfoSheets.swift in Sources */,
+				0FA850BC9867E8A240C29213 /* InviteCaretakerSheet.swift in Sources */,
+				0BD7FAC177305B45678F0363 /* JoinAndMeet.swift in Sources */,
+				EF8DA3B2C826931DD7D64F57 /* MeView.swift in Sources */,
+				852D05B39604FA5C7964FC7A /* Models.swift in Sources */,
+				EBF69353A1B13AB28332C235 /* PetProfileView.swift in Sources */,
+				42158B95D8D25625694B3ACB /* PhoneSignIn.swift in Sources */,
+				5E4B4B39FE63C9F3ADEB311E /* TaskSheets.swift in Sources */,
+				1845E0A6AB2582CB281C26A2 /* Theme.swift in Sources */,
+				5BF63FD2E44C5854F457691F /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		B0BA0000000000000000000C /* Debug */ = {
+		644F35ECD05F92F162DD24D8 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -157,32 +289,7 @@
 			};
 			name = Debug;
 		};
-		B0BA0000000000000000000D /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
-				CLANG_ANALYZER_NONNULL = YES;
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				ENABLE_NS_ASSERTIONS = NO;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
-				GCC_NO_COMMON_BLOCKS = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MTL_ENABLE_DEBUG_INFO = NO;
-				MTL_FAST_MATH = YES;
-				SDKROOT = iphoneos;
-				SWIFT_COMPILATION_MODE = wholemodule;
-				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
-		};
-		B0BA0000000000000000000E /* Debug */ = {
+		68E67AC0D6C425DE9426BF9B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -211,7 +318,32 @@
 			};
 			name = Debug;
 		};
-		B0BA0000000000000000000F /* Release */ = {
+		C4B876C3DB162F4D3F5F9186 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D0B1DA7B2E97FBDDCEAD6CE9 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -243,25 +375,25 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		B0BA0000000000000000000A /* Build configuration list for PBXProject "Bouba" */ = {
+		37D60C6CB36A698151286A40 /* Build configuration list for PBXProject "Bouba" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				B0BA0000000000000000000C /* Debug */,
-				B0BA0000000000000000000D /* Release */,
+				644F35ECD05F92F162DD24D8 /* Debug */,
+				C4B876C3DB162F4D3F5F9186 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
-		B0BA0000000000000000000B /* Build configuration list for PBXNativeTarget "Bouba" */ = {
+		A0189D4609443B811A3CB3F0 /* Build configuration list for PBXNativeTarget "Bouba" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				B0BA0000000000000000000E /* Debug */,
-				B0BA0000000000000000000F /* Release */,
+				68E67AC0D6C425DE9426BF9B /* Debug */,
+				D0B1DA7B2E97FBDDCEAD6CE9 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = B0BA00000000000000000009 /* Project object */;
+	rootObject = A3A4C69F72B163DA79D5C878 /* Project object */;
 }
