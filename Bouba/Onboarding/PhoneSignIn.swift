@@ -183,7 +183,6 @@ struct VerifyCodeView: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(isCurrent ? Color.ink : Color.clear, lineWidth: 2)
             )
-            .animation(.snappy(duration: 0.15), value: code)
     }
 
     private func verify() {

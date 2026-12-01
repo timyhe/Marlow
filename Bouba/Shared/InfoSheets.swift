@@ -13,7 +13,7 @@ struct EmergencySheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 14) {
-                        Image(systemName: "exclamationmark.triangle.fill")
+                        Image("warning")
                             .font(.system(size: 26))
                             .foregroundStyle(.white)
                             .frame(width: 58, height: 58)
@@ -28,10 +28,10 @@ struct EmergencySheet: View {
 
                     InfoCard(title: pet.vet.clinic.isEmpty ? "Vet" : pet.vet.clinic) {
                         if !pet.vet.address.isEmpty {
-                            KeyValueRow(symbol: "mappin.and.ellipse", label: "Address", value: pet.vet.address, copyable: true)
+                            KeyValueRow(symbol: "map-pin", label: "Address", value: pet.vet.address, copyable: true)
                         }
                         HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: pet.vet.permission.symbol)
+                            Image(pet.vet.permission.symbol)
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.onGreenTint)
                             VStack(alignment: .leading, spacing: 2) {
@@ -46,7 +46,7 @@ struct EmergencySheet: View {
 
                         if let url = telURL(pet.vet.phone), !pet.vet.phone.isEmpty {
                             Link(destination: url) {
-                                Label("Call \(pet.vet.phone)", systemImage: "phone.fill")
+                                Label("Call \(pet.vet.phone)", image: "phone")
                                     .font(.bouba(.title3))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 6)
@@ -71,7 +71,7 @@ struct EmergencySheet: View {
                                     Spacer()
                                     if let url = telURL(contact.phone) {
                                         Link(destination: url) {
-                                            Image(systemName: "phone.fill")
+                                            Image("phone")
                                                 .font(.system(size: 14, weight: .semibold))
                                                 .foregroundStyle(Color.textSecondary)
                                                 .frame(width: 44, height: 44)
@@ -94,7 +94,7 @@ struct EmergencySheet: View {
                     if !pet.mustNotEat.isEmpty {
                         InfoCard(title: "Must not eat") {
                             FlowLayout {
-                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "xmark") }
+                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
                             }
                         }
                     }
@@ -103,7 +103,7 @@ struct EmergencySheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                    Button("Close", icon: "cross") { dismiss() }
                 }
             }
         }
@@ -120,12 +120,12 @@ struct NotificationsSheet: View {
         NavigationStack {
             Group {
                 if store.notifications.isEmpty {
-                    ContentUnavailableView("You're all caught up", systemImage: "bell.slash")
+                    ContentUnavailableView("You're all caught up", image: "bell-off")
                 } else {
                     List(store.notifications) { n in
                         // Action icon and avatar side by side; the text sits under the avatar.
                         HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: n.symbol)
+                            Image(n.symbol)
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(n.color)
                                 .frame(width: 36, height: 36)
@@ -174,7 +174,7 @@ struct NotificationsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                    Button("Close", icon: "cross") { dismiss() }
                 }
             }
             .onAppear { store.hasUnreadNotifications = false }
