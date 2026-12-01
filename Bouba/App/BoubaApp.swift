@@ -38,7 +38,7 @@ struct RootView: View {
                     .zIndex(1)
             }
         }
-        .animation(.spring(duration: 0.5, bounce: 0), value: store.hasOnboarded)
+        .animation(.boubaScreen, value: store.hasOnboarded)
         .fullScreenCover(isPresented: Bindable(store).showingMeet) {
             NavigationStack {
                 MeetThePetView(onFinish: { store.showingMeet = false })

@@ -258,3 +258,18 @@ extension Date {
 
     func adding(minutes: Int) -> Date { addingTimeInterval(TimeInterval(minutes * 60)) }
 }
+
+// MARK: - Motion
+
+extension Animation {
+    /// Press feedback on buttons and cards. Lands within 100–160ms.
+    static let boubaPress = Animation.spring(duration: 0.15, bounce: 0)
+    /// Something moving to a new spot: selection tiles, the picker thumb, day and month pages, small pills.
+    static let boubaMove = Animation.spring(duration: 0.25, bounce: 0)
+    /// Toasts arriving. Toasts may run longer than other UI.
+    static let boubaToast = Animation.spring(duration: 0.45, bounce: 0)
+    /// Full-screen changes, like onboarding sliding away.
+    static let boubaScreen = Animation.spring(duration: 0.5, bounce: 0)
+    /// Reduce Motion stand-in for movement: a short fade.
+    static let boubaFade = Animation.easeOut(duration: 0.2)
+}

@@ -92,7 +92,7 @@ struct RangeCalendar: View {
     private func page(by offset: Int) {
         let target = calendar.date(byAdding: .month, value: offset, to: month) ?? month
         let forward = offset > 0
-        let animation = Animation.spring(duration: 0.25, bounce: 0)
+        let animation = Animation.boubaMove
         if forward == pagingForward {
             withAnimation(animation) { month = target }
         } else {

@@ -1,6 +1,6 @@
 # 005 — Share the app's animation timings as named values
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 6386969 (branch `custom-icons-and-motion`; code excerpts below are the source of truth)
 - **Severity**: LOW
 - **Category**: Cohesion & tokens
@@ -52,6 +52,8 @@ Each "Expected now" string is what the line should contain once plans 002–004 
 | 10 | `Bouba/Activity/ActivityView.swift` (≈715, `WeekStrip`) | `.animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0), value: store.selectedDate)` | `.animation(reduceMotion ? nil : .boubaMove, value: store.selectedDate)` |
 | 11 | `Bouba/Onboarding/CreatePetFlow.swift` (≈761) | `let animation = Animation.spring(duration: 0.25, bounce: 0)` | `let animation = Animation.boubaMove` |
 | 12 | `Bouba/App/BoubaApp.swift` (≈40) | `.animation(.spring(duration: 0.5, bounce: 0), value: store.hasOnboarded)` | `.animation(.boubaScreen, value: store.hasOnboarded)` |
+
+Note: row 11's line is in `Bouba/Shared/RangeCalendar.swift`, not CreatePetFlow.swift (corrected at execution).
 
 **Intentional feel changes** (the only ones):
 - #3: the picker thumb goes from 0.3s to 0.25s, matching the week-strip tile.

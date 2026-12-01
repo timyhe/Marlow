@@ -63,7 +63,7 @@ struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             // Animate only the press itself, so a selection that changes on release snaps instead of fading.
-            .animation(.spring(duration: 0.15, bounce: 0)) { content in
+            .animation(.boubaPress) { content in
                 content
                     .scaleEffect(configuration.isPressed ? 0.95 : 1)
                     .opacity(configuration.isPressed ? 0.8 : 1)
@@ -90,7 +90,7 @@ private struct PressScale<Label: View>: View {
 
     var body: some View {
         label
-            .animation(.spring(duration: 0.15, bounce: 0)) { content in
+            .animation(.boubaPress) { content in
                 content.scaleEffect(shown ? 0.97 : 1)
             }
             .onChange(of: isPressed) { _, pressed in
@@ -910,6 +910,6 @@ struct SegmentedPicker<Value: Hashable>: View {
         .padding(2)
         .background(Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color(white: 0.96)))
         // Only the thumb slides; what the picker controls changes instantly.
-        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: selection)
+        .animation(reduceMotion ? nil : .boubaMove, value: selection)
     }
 }

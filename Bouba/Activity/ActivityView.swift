@@ -61,7 +61,7 @@ struct ActivityView: View {
                         .transition(reduceMotion ? .opacity : .push(from: store.dateSlideEdge))
                     }
                     .offset(x: dayDrag)
-                    .animation(.snappy(duration: 0.25), value: store.selectedDate)
+                    .animation(.boubaMove, value: store.selectedDate)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
@@ -96,7 +96,7 @@ struct ActivityView: View {
                         withAnimation(.interpolatingSpring(duration: 0.25, bounce: 0, initialVelocity: v)) { dayDrag = 0 }
                     } else {
                         // Committing: same length as the day's push transition, so both land together.
-                        withAnimation(.spring(duration: 0.25, bounce: 0)) { dayDrag = 0 }
+                        withAnimation(.boubaMove) { dayDrag = 0 }
                     }
                     swipeArmed = false
                     // Change the date just after the gesture callback, not inside it. A change made
@@ -119,11 +119,11 @@ struct ActivityView: View {
                     welcomeToast
                 }
                 .padding(.bottom, 10)
-                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.2, bounce: 0),
+                .animation(reduceMotion ? .boubaFade : .boubaMove,
                            value: Calendar.current.isDateInToday(store.selectedDate))
-                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.2, bounce: 0),
+                .animation(reduceMotion ? .boubaFade : .boubaMove,
                            value: showsNextTaskPill)
-                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0),
+                .animation(reduceMotion ? .boubaFade : .boubaToast,
                            value: welcomePet?.id)
             }
           }
@@ -673,7 +673,7 @@ struct CardButtonStyle: ButtonStyle {
             .background(isDone ? Color.boubaGreen.opacity(0.12) : Color.fieldFill, in: Capsule())
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .animation(.boubaPress, value: configuration.isPressed)
     }
 }
 
@@ -728,7 +728,7 @@ struct WeekStrip: View {
             // half-updated day on device when changes overlapped).
             .background(alignment: .topLeading) {
                 selectionTile
-                    .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0), value: store.selectedDate)
+                    .animation(reduceMotion ? nil : .boubaMove, value: store.selectedDate)
             }
             .scrollTargetLayout()
             .padding(.vertical, 6)

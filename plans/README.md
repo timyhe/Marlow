@@ -10,7 +10,7 @@ Each plan is self-contained: give one file to any agent and it has everything it
 | 002 | [Animate only the segmented picker's thumb](002-segmented-picker-scope-animation.md) | MEDIUM | DONE |
 | 003 | [Bring press feedback into the 100–160ms range](003-press-feedback-duration.md) | LOW | DONE |
 | 004 | [Day-swipe release: match the slide, carry the finger's speed](004-day-swipe-release.md) | MEDIUM | DONE |
-| 005 | [Share the app's animation timings as named values](005-motion-tokens.md) | LOW | TODO |
+| 005 | [Share the app's animation timings as named values](005-motion-tokens.md) | LOW | DONE |
 
 ## Recommended order
 
