@@ -251,12 +251,12 @@ struct CreatePetFlow: View {
                                         phone: store.currentUser?.phone ?? "")],
             vet: VetInfo(clinic: vetName, phone: vetPhone, permission: permission)
         )
-        let routine = suggestions.map {
+        let starterTasks: [CareTask] = suggestions.map {
             CareTask(petID: petID, kind: $0.kind, title: $0.title, amount: TaskAmount(parsing: $0.amount),
                      schedule: .daily(at: TimeOfDay(hour: $0.hour, minute: $0.minute)),
                      isStrict: $0.kind == .medication)
         }
-        store.addPet(profile, photo: photo, routine: routine, invite: inviteCreated ? invite : nil,
+        store.addPet(profile, photo: photo, routine: starterTasks, invite: inviteCreated ? invite : nil,
                      placeholders: PetUIPlaceholders(isOtherSpecies: species == .other))
         if isSheet {
             dismiss()
