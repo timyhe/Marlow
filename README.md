@@ -34,3 +34,14 @@ Bouba/Fonts       AlloVariable.ttf (registered at launch)
 The planned backend schema is `supabase/migrations/0001_data_model.sql`: people, pets, their relations (owner or sitter, invited or joined), daily care tasks and each task's occurrence on a day. It is the source of truth.
 `Packages/PetCareCore` is a standalone Swift package with structs that mirror those tables column for column, and the values derived from them. Run its tests with `swift test --package-path Packages/PetCareCore`.
 The app does not use either yet.
+
+## Backend
+The backend is the Supabase project `bouba` (the dev project).
+`supabase/migrations/0002_backend.sql` adds everything on top of the tables:
+- **Sign-in**: phone sign-in through Supabase Auth. The first confirmed sign-in links to the person with that number (someone already invited) or creates one.
+- **Reads**: the app selects the tables directly. Row Level Security limits each person to their own pets, and an invited person sees only `my_invites()` until they accept.
+- **Writes**: the app cannot write tables. Every change is one function, called with `rpc()`: `create_pet`, `update_pet`, `delete_pet`, `invite`, `accept_invite`, `set_role`, `remove_member`, `create_task`, `update_task`, `delete_task`, `claim`, `release`, `complete`, `set_completion_note`, `undo_completion`, `update_profile` and `delete_account`. Each checks who is calling, keeps the rules the tables cannot (a pet always has a joined owner, completions are never for a future day), and fails with a short code such as `last_owner`.
+- **Photos**: a private `photos` bucket, with files at `pets/<pet id>/…` (owners write, the team reads) and `people/<person id>/…` (you write, people who can see you read).
+- **Live updates**: Realtime is on for `pets`, `pet_relations`, `care_tasks` and `task_occurrences`.
+
+To change it, add a migration and push it: `supabase link --project-ref qlubjvzgxsgffqrkqrns` once, then `supabase db push`.
