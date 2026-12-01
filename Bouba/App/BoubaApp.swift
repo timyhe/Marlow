@@ -22,18 +22,19 @@ struct BoubaApp: App {
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let _ = AlloFont.setContentSize(dynamicTypeSize)
         ZStack {
-            // Finishing onboarding slides it down off the screen, revealing the Activity
-            // screen already in place underneath. Replaying onboarding slides it back up.
+            // Finishing onboarding slides it down off the screen (a fade with Reduce Motion), revealing the
+            // Activity screen already in place underneath. Replaying onboarding brings it back the same way.
             if store.hasOnboarded {
                 MainTabView()
                     .transition(.identity)
             } else {
                 WelcomeView()
-                    .transition(.move(edge: .bottom))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom))
                     .zIndex(1)
             }
         }

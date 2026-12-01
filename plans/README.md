@@ -6,7 +6,7 @@ Each plan is self-contained: give one file to any agent and it has everything it
 
 | # | Plan | Severity | Status |
 |---|---|---|---|
-| 001 | [Fade instead of slide when onboarding ends under Reduce Motion](001-onboarding-exit-reduce-motion.md) | MEDIUM | TODO |
+| 001 | [Fade instead of slide when onboarding ends under Reduce Motion](001-onboarding-exit-reduce-motion.md) | MEDIUM | DONE |
 | 002 | [Animate only the segmented picker's thumb](002-segmented-picker-scope-animation.md) | MEDIUM | TODO |
 | 003 | [Bring press feedback into the 100–160ms range](003-press-feedback-duration.md) | LOW | TODO |
 | 004 | [Day-swipe release: match the slide, carry the finger's speed](004-day-swipe-release.md) | MEDIUM | TODO |

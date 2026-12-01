@@ -1,6 +1,6 @@
 # 001 — Fade instead of slide when onboarding ends under Reduce Motion
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 6386969 (branch `custom-icons-and-motion`; code excerpts below are the source of truth)
 - **Severity**: MEDIUM
 - **Category**: Accessibility
