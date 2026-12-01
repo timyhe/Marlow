@@ -88,7 +88,16 @@ struct ActivityView: View {
                 onEnded: { dx, speed in
                     let flick = abs(dx) > 20 && abs(speed) > 600 && (dx < 0) == (speed < 0)
                     let next = neighborDay(for: dx).flatMap { abs(dx) > Self.swipeThreshold || flick ? $0 : nil }
-                    withAnimation(.spring(duration: 0.35, bounce: 0)) { dayDrag = 0 }
+                    if next == nil, abs(dayDrag) >= 1 {
+                        // Springing back: keep the finger's speed so the return feels attached to it.
+                        // Velocity is a fraction of the remaining distance per second; positive heads toward 0.
+                        let onScreenSpeed = neighborDay(for: dx) == nil ? speed * 0.25 : speed
+                        let v = min(8, max(-8, Double(-onScreenSpeed / dayDrag)))
+                        withAnimation(.interpolatingSpring(duration: 0.25, bounce: 0, initialVelocity: v)) { dayDrag = 0 }
+                    } else {
+                        // Committing: same length as the day's push transition, so both land together.
+                        withAnimation(.spring(duration: 0.25, bounce: 0)) { dayDrag = 0 }
+                    }
                     swipeArmed = false
                     // Change the date just after the gesture callback, not inside it. A change made
                     // mid-callback could reach the day's content but not the week strip until the
