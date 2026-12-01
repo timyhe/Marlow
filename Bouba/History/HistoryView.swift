@@ -86,14 +86,11 @@ struct HistoryView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    Picker("Filter", selection: $filter) {
-                        ForEach(HistoryFilter.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    SegmentedPicker(selection: $filter, options: HistoryFilter.allCases.map { ($0.label, $0) })
                     .padding(.bottom, 4)
 
                     if groups.isEmpty {
-                        ContentUnavailableView("Nothing here yet", systemImage: "clock",
+                        ContentUnavailableView("Nothing here yet", image: "clock",
                                                description: Text("Completed tasks and photo updates will show up here."))
                             .padding(.top, 40)
                     }
@@ -122,7 +119,7 @@ struct HistoryView: View {
             .navigationTitle("History")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Post update", systemImage: "camera.fill") { showPost = true }
+                    Button("Post update", icon: "camera") { showPost = true }
                 }
             }
             .sheet(isPresented: $showPost) { PostUpdateSheet().solidSheet() }
@@ -171,7 +168,7 @@ private struct VisitRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: update.kind == .arrived ? "door.left.hand.open" : "door.left.hand.closed")
+            Image(update.kind == .arrived ? "door-open" : "door-closed")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 40, height: 40)
@@ -246,7 +243,7 @@ struct PostUpdateSheet: View {
                     PhotosPicker(selection: $items, maxSelectionCount: 6, matching: .images) {
                         if images.isEmpty {
                             VStack(spacing: 10) {
-                                Image(systemName: "photo.on.rectangle.angled")
+                                Image("photos")
                                     .font(.system(size: 34))
                                 Text("Add photos of \(store.pet.name)")
                                     .font(.bouba(.callout, .semibold))
@@ -289,10 +286,10 @@ struct PostUpdateSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", icon: "cross") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Post", systemImage: "paperplane.fill") {
+                    Button("Post", icon: "paper-plane") {
                         store.post(PetUpdate(date: Date(), by: store.currentUserName, text: text, mood: mood,
                                              photos: images.map { Photo(image: $0) }))
                         dismiss()

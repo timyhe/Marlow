@@ -35,7 +35,7 @@ struct InviteCaretakerSheet: View {
             .toolbar {
                 if !created {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel", systemImage: "xmark") { dismiss() }
+                        Button("Cancel", icon: "cross") { dismiss() }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(isNew ? "Create link" : "Save") {
@@ -53,88 +53,76 @@ struct InviteCaretakerSheet: View {
         }
     }
 
+    // Built from the app's own outlined cards on the page background instead of a system Form,
+    // so the sheet looks like the rest of Bouba.
     private var form: some View {
-        Form {
-            Section(styledHeader: "Who's helping?") {
-                TextField("Their name", text: $draft.name).font(.alloInput)
-                    .textContentType(.name)
-            }
+        SheetForm {
+                FormGroup("Who's helping?") {
+                    TextField("Their name", text: $draft.name)
+                        .textContentType(.name)
+                        .textInputAutocapitalization(.words)
+                        .labeledField("Name")
+                }
 
-            Section(styledHeader: "Role") {
-                ForEach(CaretakerRole.allCases) { role in
-                    Button {
-                        withAnimation(.snappy) {
-                            draft.role = role
-                            if role == .coOwner { draft.canEditTasks = true }
-                        }
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: role.symbol)
-                                .font(.system(size: 20))
-                                .foregroundStyle(Color.boubaOrange)
-                                .frame(width: 30)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(role.label).font(.bouba(.callout, .semibold))
-                                Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
-                            }
-                            Spacer()
-                            Image(systemName: draft.role == role ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 22))
-                                .foregroundStyle(draft.role == role ? Color.boubaOrange : Color(.systemGray3))
-                                .instantSelection()
-                        }
-                        .contentShape(Rectangle())
+                FormCard("Role") {
+                    // Pet sitter first, as in onboarding, so the default is the first option.
+                    let roles: [CaretakerRole] = [.temporary, .coOwner, .regular]
+                    ForEach(roles) { role in
+                        if role != roles.first { FormDivider() }
+                        roleRow(role)
                     }
-                    .buttonStyle(.plain)
-                    // Only the row that becomes selected plays it, so a change gives one haptic.
-                    .boubaFeedback(trigger: draft.role) { _, new in new == role ? .boubaSelect : nil }
                 }
-            }
 
-            if draft.role == .temporary {
-                Section {
-                    DatePicker("Starts", selection: $draft.start, displayedComponents: .date)
-                    DatePicker("Ends", selection: $draft.end, in: draft.start..., displayedComponents: .date)
-                    Stepper("Early access: \(draft.earlyAccessDays) day\(draft.earlyAccessDays == 1 ? "" : "s") before",
-                            value: $draft.earlyAccessDays, in: 0...7)
-                } header: {
-                    Text("When").formHeaderStyle()
-                } footer: {
-                    Text("They can review \(store.pet.name)'s instructions from \(draft.start.adding(days: -draft.earlyAccessDays).shortDay). Access ends automatically after \(draft.end.shortDay).").formFooterStyle()
-                }
-            }
-
-            Section {
-                Toggle("Notify me when tasks are done", isOn: $draft.notifyOnComplete)
-                    .tint(Color.toggleTint)
-                Picker("Photo updates", selection: $draft.photoFrequency) {
-                    ForEach(PhotoFrequency.allCases) { Text($0.label).tag($0) }
-                }
-                Toggle("Check in & out of visits", isOn: $draft.checkInOut)
-                    .tint(Color.toggleTint)
-            } header: {
-                Text("Updates you'd like").formHeaderStyle()
-            } footer: {
-                Text("We'll let \(draft.name.isEmpty ? "them" : draft.name) know what you're hoping for, so nobody has to ask.").formFooterStyle()
-            }
-
-            Section(styledHeader: "Permissions") {
-                Toggle("Can add & edit tasks", isOn: $draft.canEditTasks)
-                    .tint(Color.toggleTint)
-                Toggle("Show home access details", isOn: $draft.showHomeAccess)
-                    .tint(Color.toggleTint)
-            }
-
-            if !isNew {
-                Section(styledHeader: "Invite") {
-                    ShareLink(item: draft.inviteURL,
-                              subject: Text("Help care for \(store.pet.name)"),
-                              message: Text(inviteMessage)) {
-                        Label("Share invite link again", systemImage: "square.and.arrow.up")
+                if draft.role == .temporary {
+                    FormCard("When", footer: Text("They can review \(store.pet.name)'s instructions from \(draft.start.adding(days: -draft.earlyAccessDays).shortDay). Access ends automatically after \(draft.end.shortDay).")) {
+                        RangeCalendar(start: $draft.start, end: $draft.end, filled: false)
+                            .padding(.top, 8)
+                        FormDivider()
+                        Stepper("Early access: \(draft.earlyAccessDays) day\(draft.earlyAccessDays == 1 ? "" : "s") before",
+                                value: $draft.earlyAccessDays, in: 0...7)
+                            .formRow()
                     }
-                    Button("Remove access", role: .destructive) { confirmRemove = true }
                 }
-            }
+
+                FormCard("Updates you'd like", footer: Text("We'll let \(draft.name.isEmpty ? "them" : draft.name) know what you're hoping for, so nobody has to ask.")) {
+                    Toggle("Notify me when tasks are done", isOn: $draft.notifyOnComplete)
+                        .tint(Color.toggleTint).formRow()
+                    FormDivider()
+                    MenuRow("Photo updates", selection: $draft.photoFrequency) {
+                        ForEach(PhotoFrequency.allCases) { Text($0.label).tag($0) }
+                    }
+                    FormDivider()
+                    Toggle("Check in & out of visits", isOn: $draft.checkInOut)
+                        .tint(Color.toggleTint).formRow()
+                }
+
+                FormCard("Permissions") {
+                    Toggle("Can add & edit tasks", isOn: $draft.canEditTasks)
+                        .tint(Color.toggleTint).formRow()
+                    FormDivider()
+                    Toggle("Show home access details", isOn: $draft.showHomeAccess)
+                        .tint(Color.toggleTint).formRow()
+                }
+
+                if !isNew {
+                    FormCard("Invite") {
+                        ShareLink(item: draft.inviteURL,
+                                  subject: Text("Help care for \(store.pet.name)"),
+                                  message: Text(inviteMessage)) {
+                            Label("Share invite link again", image: "share")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .formRow()
+                        }
+                        FormDivider()
+                        Button(role: .destructive) { confirmRemove = true } label: {
+                            Text("Remove access")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .formRow()
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.red)
+                    }
+                }
         }
         .confirmationDialog("Remove \(draft.name)'s access to \(store.pet.name)?",
                             isPresented: $confirmRemove, titleVisibility: .visible) {
@@ -143,6 +131,40 @@ struct InviteCaretakerSheet: View {
                 dismiss()
             }
         }
+    }
+
+    /// One role in the combined Role card: empty circle when off, filled check when on.
+    private func roleRow(_ role: CaretakerRole) -> some View {
+        let isSelected = draft.role == role
+        return Button {
+            withAnimation(.snappy) {
+                draft.role = role
+                if role == .coOwner { draft.canEditTasks = true }
+            }
+        } label: {
+            HStack(spacing: 14) {
+                Image(role.symbol)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color.boubaOrange)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(role.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
+                    Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(isSelected ? "check-circle" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(isSelected ? Color.boubaOrange : Color(.systemGray3))
+                    .instantSelection()
+            }
+            .formRow()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        // Only the row that becomes selected plays it, so a change gives one haptic.
+        .boubaFeedback(trigger: draft.role) { _, new in new == role ? .boubaSelect : nil }
     }
 
     private var inviteMessage: String {
@@ -167,7 +189,7 @@ struct InviteReadyView: View {
             Spacer()
             ZStack {
                 Circle().fill(Color.boubaOrange.opacity(0.15)).frame(width: 140, height: 140)
-                Image(systemName: "envelope.open.fill")
+                Image("envelope-open")
                     .font(.system(size: 56))
                     .foregroundStyle(Color.boubaOrange)
                     .symbolEffect(.bounce, options: .nonRepeating)
@@ -193,7 +215,7 @@ struct InviteReadyView: View {
                     UIPasteboard.general.string = caretaker.inviteURL.absoluteString
                     withAnimation { copied = true }
                 } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    Image(copied ? "check" : "copy")
                         .font(.system(size: 16, weight: .semibold))
                         .frame(width: 40, height: 40)
                 }
@@ -209,7 +231,7 @@ struct InviteReadyView: View {
                 ShareLink(item: caretaker.inviteURL,
                           subject: Text("Help care for \(petName)"),
                           message: Text(message)) {
-                    Label("Share invite", systemImage: "square.and.arrow.up")
+                    Label("Share invite", image: "share")
                         .font(.bouba(.title3))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)

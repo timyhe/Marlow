@@ -11,10 +11,11 @@ struct MeView: View {
         @Bindable var store = store
 
         NavigationStack {
-            List {
-              // White page with gray rows, instead of the default gray page with white rows.
-              Group {
-                Section {
+            ScrollView {
+                VStack(spacing: 24) {
+                    PageTitle("Me")
+
+                    // Profile: the same flat outlined card as the Pet page's namecard.
                     HStack(spacing: 14) {
                         InitialsAvatar(name: store.currentUserName, color: store.isOwner ? .boubaOrange : .purple, size: 58)
                         VStack(alignment: .leading, spacing: 2) {
@@ -23,101 +24,96 @@ struct MeView: View {
                                 .font(.boubaSecondary(.body))
                                 .foregroundStyle(Color.textSecondary)
                         }
+                        Spacer(minLength: 0)
                     }
-                    .padding(.vertical, 4)
-                }
+                    .card(padding: 20)
 
-                Section {
-                    Picker("View as", selection: $store.role) {
-                        Text("Owner (Brian)").tag(Role.owner)
-                        Text("Caretaker (Andrew)").tag(Role.caretaker)
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: store.role) { _, role in
-                        if role == .caretaker { store.selectedPetID = store.pets[0].id }
-                    }
-                } header: {
-                    header("Prototype")
-                } footer: {
-                    footer("Switch perspectives to see what owners and caretakers each get. Completing tasks as Andrew sends Brian notifications.")
-                }
-
-                Section {
-                    Toggle("Task reminders", isOn: $remindTasks)
-                        .tint(Color.toggleTint)
-                    Toggle("When tasks are completed", isOn: $notifyCompletions)
-                        .tint(Color.toggleTint)
-                    Toggle("Photo updates", isOn: $notifyPhotos)
-                        .tint(Color.toggleTint)
-                } header: {
-                    header("Notifications")
-                }
-
-                Section {
-                    ForEach(store.isOwner ? store.pets : [store.pets[0]]) { pet in
-                        Button {
-                            store.selectedPetID = pet.id
-                        } label: {
-                            // Avatar matches the list's icon size, and the 16pt gap puts the names on the
-                            // same edge as "Join a pet with a code" below.
-                            HStack(spacing: 16) {
-                                PetAvatar(pet: pet, size: 24)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(pet.name).font(.bouba(.callout, .semibold))
-                                    Text(pet.subtitle).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
-                                }
-                                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                                Spacer()
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(Color.boubaOrange)
-                                    .opacity(pet.id == store.selectedPetID ? 1 : 0)
-                                    .instantSelection()
-                                    .accessibilityHidden(pet.id != store.selectedPetID)
+                    section("Prototype") {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SegmentedPicker(selection: $store.role, options: [
+                                ("Owner (Brian)", Role.owner),
+                                ("Caretaker (Andrew)", Role.caretaker),
+                            ])
+                            .onChange(of: store.role) { _, role in
+                                if role == .caretaker { store.selectedPetID = store.pets[0].id }
                             }
+                            Text("Switch perspectives to see what owners and caretakers each get. Completing tasks as Andrew sends Brian notifications.")
+                                .font(.boubaSecondary(.footnote))
+                                .foregroundStyle(Color.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .tint(Color.primary)
-                        .boubaFeedback(trigger: store.selectedPetID) { _, new in new == pet.id ? .boubaSelect : nil }
                     }
-                    Button("Join a pet with a code", systemImage: "link") { showJoin = true }
-                } header: {
-                    header("Pets")
-                }
 
-                if store.isOwner {
-                    Section {
-                        LabeledContent("Bouba Free", value: "1 free sitter left")
-                        Button("Refer a friend, get a free sitter", systemImage: "gift.fill") {}
-                    } header: {
-                        header("Plan")
-                    } footer: {
-                        footer("You and co-owners are always free. Temporary sitters are part of Bouba Plus.")
+                    section("Notifications") {
+                        Toggle("Task reminders", isOn: $remindTasks)
+                        Hairline()
+                        Toggle("When tasks are completed", isOn: $notifyCompletions)
+                        Hairline()
+                        Toggle("Photo updates", isOn: $notifyPhotos)
                     }
-                }
+                    .tint(Color.toggleTint)
+                    .font(.bouba(.callout, .semibold))
 
-                Section {
-                    Button("Replay onboarding", systemImage: "arrow.counterclockwise") {
-                        store.hasOnboarded = false
+                    section("Pets") {
+                        ForEach(store.isOwner ? store.pets : [store.pets[0]]) { pet in
+                            Button {
+                                store.selectedPetID = pet.id
+                            } label: {
+                                HStack(spacing: InfoCardMetrics.gap) {
+                                    PetAvatar(pet: pet, size: InfoCardMetrics.iconColumn)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(pet.name).font(.bouba(.callout, .semibold))
+                                        Text(pet.subtitle).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                                    }
+                                    Spacer()
+                                    Image("check")
+                                        .foregroundStyle(Color.boubaOrange)
+                                        .opacity(pet.id == store.selectedPetID ? 1 : 0)
+                                        .instantSelection()
+                                        .accessibilityHidden(pet.id != store.selectedPetID)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .boubaFeedback(trigger: store.selectedPetID) { _, new in new == pet.id ? .boubaSelect : nil }
+                        }
+                        Hairline()
+                        row("Join a pet with a code", icon: "link") { showJoin = true }
                     }
-                    Button(role: .destructive) {
-                        store.role = .owner
-                        store.hasOnboarded = false
-                    } label: {
-                        Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                            .foregroundStyle(Color.red)
+
+                    if store.isOwner {
+                        section("Plan", footer: "You and co-owners are always free. Temporary sitters are part of Bouba Plus.") {
+                            LabeledContent("Bouba Free", value: "1 free sitter left")
+                                .font(.bouba(.callout, .semibold))
+                            Hairline()
+                            row("Refer a friend, get a free sitter", icon: "gift") {}
+                        }
                     }
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        row("Replay onboarding", icon: "replay") {
+                            store.hasOnboarded = false
+                        }
+                        Hairline()
+                        row("Sign out", icon: "sign-out", color: .dangerText) {
+                            store.role = .owner
+                            store.hasOnboarded = false
+                        }
+                    }
+                    .card(padding: 18)
                 }
-              }
-              .listRowBackground(Color.fieldFill)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 40)
             }
-            .scrollContentBackground(.hidden)
-            .background(Color(.systemBackground))
-            .navigationTitle("Me")
+            .background(Color.pageBackground)
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showJoin) {
                 NavigationStack {
                     JoinInviteView(onFinish: { showJoin = false })
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Cancel", systemImage: "xmark") { showJoin = false }
+                                Button("Cancel", icon: "cross") { showJoin = false }
                             }
                         }
                 }
@@ -126,11 +122,34 @@ struct MeView: View {
         }
     }
 
-    private func header(_ text: String) -> some View {
-        Text(text).formHeaderStyle()
+    /// A titled card, matching `InfoCard` on the other screens, with an optional note underneath.
+    private func section<Content: View>(_ title: String, footer: String? = nil,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            InfoCard(title: title, content: content)
+            if let footer {
+                Text(footer)
+                    .font(.boubaSecondary(.footnote))
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, 4)
+            }
+        }
     }
 
-    private func footer(_ text: String) -> some View {
-        Text(text).formFooterStyle()
+    /// A tappable row with an icon in the card's icon column.
+    private func row(_ title: String, icon: String, color: Color = .primary,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: InfoCardMetrics.gap) {
+                Image(icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: InfoCardMetrics.iconColumn)
+                Text(title).font(.bouba(.callout, .semibold))
+                Spacer()
+            }
+            .foregroundStyle(color)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

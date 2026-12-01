@@ -81,19 +81,19 @@ struct OrbitHero: View {
     // Inner ring drifts one way, outer ring the other.
     private let orbiters: [Orbiter] = {
         let inner: [(String, Color)] = [
-            ("cat.fill", .teal),
-            ("tennisball.fill", purple),
-            ("fish.fill", .blue),
-            ("heart.fill", .pink),
+            ("cat", .teal),
+            ("ball", purple),
+            ("fish", .blue),
+            ("heart", .pink),
         ]
         let outer: [(String, Color)] = [
-            ("bird.fill", .yellow),
-            ("pawprint.fill", .boubaOrange),
-            ("hare.fill", .mint),
-            ("carrot.fill", .orange),
-            ("tortoise.fill", .green),
-            ("drop.fill", .cyan),
-            ("leaf.fill", .indigo),
+            ("bird", .yellow),
+            ("paw", .boubaOrange),
+            ("rabbit", .mint),
+            ("carrot", .orange),
+            ("tortoise", .green),
+            ("drop", .cyan),
+            ("leaf", .indigo),
         ]
         return inner.enumerated().map { i, item in
             Orbiter(symbol: item.0, color: item.1, size: 50, radius: 104,
@@ -121,7 +121,7 @@ struct OrbitHero: View {
                         .offset(x: cos(angle) * o.radius, y: sin(angle) * o.radius)
                 }
 
-                Self.bubble("dog.fill", color: .boubaOrange, size: 128)
+                Self.bubble("dog", color: .boubaOrange, size: 128)
             }
         }
         .frame(height: 370)
@@ -129,7 +129,7 @@ struct OrbitHero: View {
     }
 
     static func bubble(_ symbol: String, color: Color, size: CGFloat) -> some View {
-        Image(systemName: symbol)
+        Image(symbol)
             .font(.system(size: size * 0.44, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
@@ -153,9 +153,9 @@ struct RoleChoiceView: View {
                 .boubaFont(.largeTitle)
                 .padding(.bottom, 8)
 
-            choice(.owner, symbol: "house.fill", title: "I have a pet",
+            choice(.owner, symbol: "house", title: "I have a pet",
                    detail: "Set up a profile and then invite people to help.")
-            choice(.caretaker, symbol: "heart.fill", title: "I'm caring for a pet",
+            choice(.caretaker, symbol: "heart", title: "I'm caring for a pet",
                    detail: "Join with the invite link or code an owner sent you.")
 
             Spacer()
@@ -187,14 +187,12 @@ struct RoleChoiceView: View {
     }
 
     private func choice(_ value: Role, symbol: String, title: String, detail: String) -> some View {
-        let isSelected = role == value
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        return Button {
+        SelectionCard(isSelected: role == value) {
             role = value
-        } label: {
+        } content: {
             // Icon, text and checkmark share one vertical center line.
             HStack(alignment: .center, spacing: 16) {
-                Image(systemName: symbol)
+                Image(symbol)
                     .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(Color.boubaOrange)
                     .frame(width: 36)
@@ -203,23 +201,7 @@ struct RoleChoiceView: View {
                     Text(detail).font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.leading)
                 }
-                Spacer(minLength: 0)
-                // Space is kept for the checkmark so the text doesn't reflow when it appears.
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Color.boubaOrange)
-                    .opacity(isSelected ? 1 : 0)
-                    .instantSelection()
             }
-            .padding(16)
-            .background(Color(.systemBackground), in: shape)
-            .overlay {
-                shape.strokeBorder(isSelected ? Color.boubaOrange : Color(.systemGray5),
-                                   lineWidth: isSelected ? 2 : 1)
-            }
-            .contentShape(shape)
         }
-        .buttonStyle(CardPressStyle())
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

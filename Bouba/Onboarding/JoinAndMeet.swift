@@ -36,7 +36,7 @@ struct JoinInviteView: View {
                 )
 
             HStack(spacing: 10) {
-                Button("Paste", systemImage: "doc.on.clipboard") {
+                Button("Paste", icon: "paste") {
                     code = UIPasteboard.general.string ?? ""
                 }
                 .font(.bouba(.subhead, .semibold))
@@ -257,7 +257,7 @@ struct MeetThePetView: View {
             if !pet.mustNotEat.isEmpty {
                 Text("Never feed me").font(.bouba(.subhead, .semibold)).padding(.top, 4)
                 FlowLayout {
-                    ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "xmark") }
+                    ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
                 }
             }
         }
@@ -265,9 +265,9 @@ struct MeetThePetView: View {
 
     private func homeCard(_ pet: Pet) -> some View {
         MeetCard(title: "Where I live") {
-            KeyValueRow(symbol: "mappin.and.ellipse", label: "Address", value: pet.home.address, copyable: true)
-            KeyValueRow(symbol: "door.left.hand.closed", label: "Entry", value: pet.home.entry)
-            KeyValueRow(symbol: "lock.fill", label: "Lockbox code", value: pet.home.code, secret: true)
+            KeyValueRow(symbol: "map-pin", label: "Address", value: pet.home.address, copyable: true)
+            KeyValueRow(symbol: "door-closed", label: "Entry", value: pet.home.entry)
+            KeyValueRow(symbol: "lock", label: "Lockbox code", value: pet.home.code, secret: true)
             if !pet.home.wifiName.isEmpty {
                 KeyValueRow(symbol: "wifi", label: "Wi-Fi · \(pet.home.wifiName)", value: pet.home.wifiPassword, secret: true, copyable: true)
             }
@@ -276,9 +276,9 @@ struct MeetThePetView: View {
 
     private func emergencyCard(_ pet: Pet) -> some View {
         MeetCard(title: "If something's wrong") {
-            KeyValueRow(symbol: "stethoscope", label: "Vet", value: "\(pet.vet.clinic)\n\(pet.vet.phone)")
+            KeyValueRow(symbol: "cross-box", label: "Vet", value: "\(pet.vet.clinic)\n\(pet.vet.phone)")
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: pet.vet.permission.symbol)
+                Image(pet.vet.permission.symbol)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Color.onGreenTint)
                 VStack(alignment: .leading, spacing: 2) {

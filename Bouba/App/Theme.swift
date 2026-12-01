@@ -171,10 +171,10 @@ extension Font {
 extension ShapeStyle where Self == Color {
     /// The original orange, kept as the Food category color. Not the accent.
     static var petOrange: Color { Color(red: 1.0, green: 0.498, blue: 0.227) }
-    /// Brand orange, #F86210: bright and saturated, and the brightest that keeps 3:1 on white,
-    /// so it can also mark selection (outlines, checkmarks, selected icons).
-    /// Never for text or behind white text: it doesn't reach 4.5:1.
-    static var boubaOrange: Color { Color(red: 248/255, green: 98/255, blue: 16/255) }
+    /// Brand orange, #FF7F3A: matches the Food orange (`petOrange`). Marks progress, selection
+    /// (outlines, checkmarks, selected icons) and brand moments.
+    /// About 2.5:1 on white, so never for text or behind white text.
+    static var boubaOrange: Color { Color(red: 1.0, green: 0.498, blue: 0.227) }
     static var boubaGreen: Color { Color(red: 0.13, green: 0.62, blue: 0.33) }
 
     // Two accents. Ink is for actions (buttons, focus, emphasis). Brand orange is for progress,
@@ -213,6 +213,9 @@ extension ShapeStyle where Self == Color {
     }
     /// Gray fill for inputs: text fields, photo pickers, the date calendar.
     static var fieldFill: Color { Color(.systemGray6) }
+    /// Page background behind the white cards: a barely-there gray so the cards lift off it.
+    /// Dark mode stays black; the card outlines carry the separation there.
+    static var pageBackground: Color { adaptive(light: (250, 250, 251), dark: (0, 0, 0)) }
 }
 
 // MARK: - Dates

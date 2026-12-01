@@ -20,14 +20,14 @@ struct TaskDetailSheet: View {
                 if let task = store.task(taskID) {
                     content(task)
                 } else {
-                    ContentUnavailableView("Task removed", systemImage: "trash")
+                    ContentUnavailableView("Task removed", image: "trash")
                 }
             }
             .navigationTitle(store.task(taskID)?.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                    Button("Close", icon: "cross") { dismiss() }
                 }
                 if store.isOwner, let task = store.task(taskID) {
                     ToolbarItem(placement: .primaryAction) {
@@ -75,7 +75,7 @@ struct TaskDetailSheet: View {
                         Text("Daily at \(task.timeString)")
                             .font(.bouba(.body, .semibold))
                         Label(task.isTimeSensitive ? "Time sensitive" : "Flexible timing",
-                              systemImage: task.isTimeSensitive ? "clock.badge.exclamationmark.fill" : "clock.fill")
+                              image: task.isTimeSensitive ? "clock-alert" : "clock")
                             .font(.boubaSecondary(.subhead))
                             .foregroundStyle(task.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
                     }
@@ -84,10 +84,10 @@ struct TaskDetailSheet: View {
                 if !task.amount.isEmpty || !task.instructions.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         if !task.amount.isEmpty {
-                            KeyValueRow(symbol: "scalemass.fill", label: "Amount", value: task.amount)
+                            KeyValueRow(symbol: "weight", label: "Amount", value: task.amount)
                         }
                         if !task.instructions.isEmpty {
-                            KeyValueRow(symbol: "text.quote", label: "How to", value: task.instructions)
+                            KeyValueRow(symbol: "quote", label: "How to", value: task.instructions)
                         }
                     }
                     .staticCard()
@@ -95,7 +95,7 @@ struct TaskDetailSheet: View {
 
                 if let done {
                     HStack(spacing: 10) {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.boubaGreen)
+                        Image("check-circle").foregroundStyle(Color.boubaGreen)
                         Text("Done by \(done.by) at \(done.date.timeString)")
                             .font(.bouba(.subhead, .semibold))
                             .foregroundStyle(Color.onGreenTint)
@@ -109,7 +109,7 @@ struct TaskDetailSheet: View {
                     .padding(14)
                     .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 } else if !isFuture {
-                    PrimaryButton(title: "Mark complete", systemImage: "checkmark") {
+                    PrimaryButton(title: "Mark complete", icon: "check") {
                         withAnimation {
                             if let id = store.complete(task.id) {
                                 detailsFor = CompletionToast(taskID: task.id, completionID: id, title: task.title)
@@ -124,7 +124,7 @@ struct TaskDetailSheet: View {
                     // Laid out like the notifications list: plain rows split by hairlines, no card.
                     VStack(spacing: 0) {
                         ForEach(Array(history)) { c in
-                            if c.id != history.first?.id { Divider() }
+                            if c.id != history.first?.id { Hairline() }
                             CompletionRow(completion: c)
                                 .padding(.vertical, 12)
                         }
@@ -202,8 +202,8 @@ struct TaskEditorSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section(styledHeader: "What kind of task?") {
+            SheetForm {
+                FormCard("What kind of task?") {
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(TaskKind.allCases) { kind in
                             Button {
@@ -225,30 +225,43 @@ struct TaskEditorSheet: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 6)
+                    .padding(14)
                     .boubaFeedback(.boubaSelect, trigger: task.kind)
                 }
 
-                Section(styledHeader: "Details") {
-                    TextField("Name", text: $task.title).font(.alloInput)
-                    DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
-                    TextField("Amount (e.g. 1 cup, 30 min)", text: $task.amount).font(.alloInput)
-                    Toggle(isOn: $task.isTimeSensitive) {
-                        Label("Time sensitive", systemImage: "clock.badge.exclamationmark")
+                FormGroup("Details") {
+                    TextField("Walk, Breakfast…", text: $task.title).labeledField("Name")
+                    TextField("1 cup, 30 min…", text: $task.amount).labeledField("Amount")
+                    CardRows {
+                        DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                            .formRow()
+                        FormDivider()
+                        Toggle(isOn: $task.isTimeSensitive) {
+                            Label("Time sensitive", image: "clock-alert")
+                        }
+                        .tint(Color.toggleTint)
+                        .formRow()
                     }
-                    .tint(Color.toggleTint)
                 }
 
-                Section(styledHeader: "Instructions") {
-                    TextField("How should this be done?", text: $task.instructions, axis: .vertical).font(.alloInput)
+                FormGroup("Instructions") {
+                    TextField("How should this be done?", text: $task.instructions, axis: .vertical)
                         .lineLimit(3...8)
+                        .fieldStyle()
                 }
 
                 if !isNew {
-                    Section {
-                        Button("Delete task", role: .destructive) {
+                    CardRows {
+                        Button(role: .destructive) {
                             confirmDelete = true
+                        } label: {
+                            Text("Delete task")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .formRow()
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.red)
                         .confirmationDialog("Delete \u{201C}\(task.title)\u{201D}?", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("Delete task", role: .destructive) {
                                 store.deleteTask(task.id)
@@ -266,10 +279,10 @@ struct TaskEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", icon: "cross") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark") {
+                    Button("Save", icon: "check") {
                         let comps = Calendar.current.dateComponents([.hour, .minute], from: time)
                         task.hour = comps.hour ?? task.hour
                         task.minute = comps.minute ?? task.minute
@@ -328,7 +341,7 @@ struct CompletionDetailsSheet: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                             } else {
                                 VStack(spacing: 8) {
-                                    Image(systemName: "camera.fill").font(.system(size: 28))
+                                    Image("camera").font(.system(size: 28))
                                     Text("Add a photo").font(.bouba(.subhead, .semibold))
                                 }
                                 .foregroundStyle(Color.textSecondary)
@@ -353,10 +366,10 @@ struct CompletionDetailsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", icon: "cross") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark") {
+                    Button("Save", icon: "check") {
                         store.modifyCompletion(taskID: taskID, completionID: completionID) { c in
                             c.option = option
                             c.note = note

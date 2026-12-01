@@ -16,9 +16,9 @@ enum Species: String, CaseIterable, Identifiable {
     var label: String { rawValue.capitalized }
     var symbol: String {
         switch self {
-        case .dog: return "dog.fill"
-        case .cat: return "cat.fill"
-        case .other: return "pawprint.fill"
+        case .dog: return "dog"
+        case .cat: return "cat"
+        case .other: return "paw"
         }
     }
 }
@@ -91,16 +91,16 @@ enum TaskKind: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .food: return "fork.knife"
-        case .water: return "drop.fill"
-        case .medication: return "pills.fill"
-        case .bathroom: return "tree.fill"
-        case .walk: return "figure.walk"
-        case .play: return "tennisball.fill"
+        case .food: return "bowl"
+        case .water: return "drop"
+        case .medication: return "pill"
+        case .bathroom: return "tree"
+        case .walk: return "walk"
+        case .play: return "ball"
         case .litter: return "sparkles"
-        case .treat: return "heart.fill"
-        case .grooming: return "scissors"
-        case .custom: return "star.fill"
+        case .treat: return "bone"
+        case .grooming: return "comb"
+        case .custom: return "star"
         }
     }
 
@@ -202,12 +202,12 @@ struct PetUpdate: Identifiable {
 
     static func moodSymbol(_ mood: String) -> String {
         switch mood {
-        case "Happy": return "face.smiling"
-        case "Sleepy": return "moon.zzz.fill"
-        case "Ate well": return "fork.knife"
-        case "Playful": return "tennisball.fill"
-        case "Missing you": return "heart.fill"
-        case "Seems off": return "thermometer.medium"
+        case "Happy": return "smiley"
+        case "Sleepy": return "moon-zz"
+        case "Ate well": return "bowl"
+        case "Playful": return "ball"
+        case "Missing you": return "heart"
+        case "Seems off": return "thermometer"
         default: return "sparkles"
         }
     }
@@ -234,9 +234,9 @@ enum CaretakerRole: String, CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
-        case .coOwner: return "person.2.fill"
-        case .temporary: return "calendar.badge.clock"
-        case .regular: return "heart.circle.fill"
+        case .coOwner: return "people"
+        case .temporary: return "calendar-clock"
+        case .regular: return "heart"
         }
     }
 }
@@ -349,9 +349,9 @@ enum VetPermission: String, CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
-        case .anytime: return "checkmark.shield.fill"
-        case .callFirst: return "phone.badge.waveform.fill"
-        case .emergencyOnly: return "light.beacon.max.fill"
+        case .anytime: return "shield-check"
+        case .callFirst: return "phone-ringing"
+        case .emergencyOnly: return "siren"
         }
     }
 }
@@ -374,7 +374,7 @@ struct InstructionNote: Identifiable {
     let id = UUID()
     var title: String
     var body: String
-    var symbol: String = "info.circle.fill"
+    var symbol: String = "info"
 }
 
 struct Pet: Identifiable {

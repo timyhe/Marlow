@@ -61,7 +61,7 @@ struct ActivityView: View {
                         .transition(reduceMotion ? .opacity : .push(from: store.dateSlideEdge))
                     }
                     .offset(x: dayDrag)
-                    .animation(.snappy(duration: 0.32), value: store.selectedDate)
+                    .animation(.snappy(duration: 0.25), value: store.selectedDate)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
@@ -100,7 +100,7 @@ struct ActivityView: View {
                     }
                 }))
             .boubaFeedback(trigger: swipeArmed) { _, armed in armed ? .boubaSelect : nil }
-            .background(Color(.systemBackground))
+            .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
             .overlay(alignment: .bottom) {
                 VStack(spacing: 10) {
@@ -110,9 +110,9 @@ struct ActivityView: View {
                     welcomeToast
                 }
                 .padding(.bottom, 10)
-                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0),
+                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.2, bounce: 0),
                            value: Calendar.current.isDateInToday(store.selectedDate))
-                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0),
+                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.2, bounce: 0),
                            value: showsNextTaskPill)
                 .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0),
                            value: welcomePet?.id)
@@ -160,14 +160,14 @@ struct ActivityView: View {
                 Section("Switch pet") {
                     ForEach(store.pets) { p in
                         Button {
-                            withAnimation { store.selectedPetID = p.id }
+                            store.selectedPetID = p.id
                         } label: {
-                            Label(p.name, systemImage: p.id == store.selectedPetID ? "checkmark" : p.species.symbol)
+                            Label(p.name, image: p.id == store.selectedPetID ? "check" : p.species.symbol)
                         }
                     }
                 }
                 if store.isOwner {
-                    Button("Add a pet", systemImage: "plus") { showAddPet = true }
+                    Button("Add a pet", icon: "plus") { showAddPet = true }
                 }
             } label: {
                 HStack(spacing: 12) {
@@ -177,7 +177,7 @@ struct ActivityView: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image("chevron-up-down")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Color.textSecondary)
                 }
@@ -188,9 +188,9 @@ struct ActivityView: View {
 
             HStack(spacing: 0) {
                 if !store.isOwner {
-                    headerButton("paperplane", label: "Post update") { showPostUpdate = true }
+                    headerButton("paper-plane", label: "Post update") { showPostUpdate = true }
                 }
-                headerButton("exclamationmark.triangle", label: "Emergency info") { showEmergency = true }
+                headerButton("warning", label: "Emergency info") { showEmergency = true }
                 headerButton("bell", label: "Notifications", badge: store.hasUnreadNotifications) { showNotifications = true }
             }
             .padding(.horizontal, 4)
@@ -202,7 +202,7 @@ struct ActivityView: View {
     private func headerButton(_ symbol: String, label: String, badge: Bool = false,
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            Image(symbol)
                 .font(.system(size: 19, weight: .medium))
                 .foregroundStyle(.primary)
                 .frame(width: 46, height: 46)
@@ -295,7 +295,7 @@ struct ActivityView: View {
             .frame(maxWidth: .infinity)
             .padding(12)
             .overlay {
-                Label("Add a task", systemImage: "plus")
+                Label("Add a task", image: "plus")
                     .font(.bouba(.callout, .semibold))
                     .foregroundStyle(Color.textSecondary)
             }
@@ -310,7 +310,7 @@ struct ActivityView: View {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("No tasks yet", systemImage: "checklist")
+            Label("No tasks yet", image: "clipboard")
         } description: {
             Text("Add feeding, walks, meds and anything else \(store.pet.name) needs.")
                 .font(.boubaSecondary(.body))
@@ -348,7 +348,7 @@ struct ActivityView: View {
                     proxy.scrollTo(next.id, anchor: .center)
                 }
             } label: {
-                Label("Next task", systemImage: index > lastVisible ? "arrow.down" : "arrow.up")
+                Label("Next task", image: index > lastVisible ? "arrow-down" : "arrow-up")
                     .font(.bouba(.subhead, .semibold))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 16)
@@ -358,7 +358,7 @@ struct ActivityView: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .capsule)
             .accessibilityLabel("Next task: \(next.title)")
-            .transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+            .transition(.opacity)
         }
     }
 
@@ -382,7 +382,7 @@ struct ActivityView: View {
                 todayTaps += 1
                 store.selectDate(Date().startOfDay)
             } label: {
-                Label("Back to today", systemImage: "arrow.uturn.backward")
+                Label("Back to today", image: "arrow-return")
                     .font(.bouba(.subhead, .semibold))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 16)
@@ -392,7 +392,7 @@ struct ActivityView: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .capsule)
             .boubaFeedback(.boubaSelect, trigger: todayTaps)
-            .transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+            .transition(.opacity)
         }
     }
 
@@ -401,7 +401,7 @@ struct ActivityView: View {
     @ViewBuilder private var toastOverlay: some View {
         if let toast {
             HStack(spacing: 10) {
-                Image(systemName: "checkmark.circle.fill")
+                Image("check-circle")
                     .font(.system(size: 22))
                     .foregroundStyle(Color.boubaGreen)
                 Text("Done!")
@@ -412,14 +412,14 @@ struct ActivityView: View {
                     detailsFor = toast
                     withAnimation(.snappy) { self.toast = nil }
                 } label: {
-                    Label("Add photo or note", systemImage: "camera.fill")
+                    Label("Add photo or note", image: "camera")
                         .font(.bouba(.footnote, .semibold))
                 }
                 .buttonStyle(.glassProminent)
                 Button {
                     withAnimation(.snappy) { self.toast = nil }
                 } label: {
-                    Image(systemName: "xmark")
+                    Image("cross")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.textSecondary)
                         .frame(width: 44, height: 44)
@@ -463,7 +463,7 @@ extension ActivityView {
                 Button {
                     store.newlyAddedPetID = nil
                 } label: {
-                    Image(systemName: "xmark")
+                    Image("cross")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.textSecondary)
                         .frame(width: 44, height: 44)
@@ -571,8 +571,9 @@ struct TaskCard: View {
                 IconTile(kind: task.kind, size: 40)
                 Spacer(minLength: 4)
                 Button(action: tap(onOpen)) {
-                    Image(systemName: "info.circle.fill")
-                        .font(.system(size: 18))
+                    // Small and quiet: the whole card already opens the task; this is a secondary way in.
+                    Image("info")
+                        .font(.system(size: 14))
                         .foregroundStyle(Color(.systemGray4))
                         .frame(width: 44, height: 44, alignment: .topTrailing)
                         .contentShape(Rectangle())
@@ -613,7 +614,7 @@ struct TaskCard: View {
     @ViewBuilder private var actionButton: some View {
         if completion != nil {
             Button(action: tap { confirmUndo = true }) {
-                Label("Completed", systemImage: "checkmark.circle.fill")
+                Label("Completed", image: "check-circle")
             }
             .buttonStyle(CardButtonStyle(isDone: true))
             .accessibilityLabel("Completed. Tap to undo")
@@ -711,7 +712,7 @@ struct WeekStrip: View {
             // half-updated day on device when changes overlapped).
             .background(alignment: .topLeading) {
                 selectionTile
-                    .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0), value: store.selectedDate)
+                    .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0), value: store.selectedDate)
             }
             .scrollTargetLayout()
             .padding(.vertical, 6)

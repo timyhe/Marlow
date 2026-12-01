@@ -130,7 +130,7 @@ final class AppStore {
         if !isOwner {
             let count = update.photos.count
             notifications.insert(
-                AppNotification(date: Date(), symbol: "paperplane.fill", color: .pink,
+                AppNotification(date: Date(), symbol: "paper-plane", color: .pink,
                                 title: count > 0 ? "\(sitterName) shared \(count) photo\(count == 1 ? "" : "s")" : "\(sitterName) shared an update",
                                 body: update.text,
                                 actor: sitterName,
@@ -260,9 +260,9 @@ extension AppStore {
             color: .boubaOrange,
             tasks: tasks.byTime,
             notes: [
-                InstructionNote(title: "Personality", body: "Easy-going and loves everyone. A little shy around big dogs at first.", symbol: "face.smiling.inverse"),
-                InstructionNote(title: "Bedtime", body: "Sleeps in his bed in the living room. Lights out around 10 PM.", symbol: "moon.fill"),
-                InstructionNote(title: "Leash & walks", body: "Harness on the hook by the door. Keep him leashed except in the dog run.", symbol: "figure.walk"),
+                InstructionNote(title: "Personality", body: "Easy-going and loves everyone. A little shy around big dogs at first.", symbol: "smiley"),
+                InstructionNote(title: "Bedtime", body: "Sleeps in his bed in the living room. Lights out around 10 PM.", symbol: "moon"),
+                InstructionNote(title: "Leash & walks", body: "Harness on the hook by the door. Keep him leashed except in the dog run.", symbol: "walk"),
             ],
             mustNotEat: ["Chocolate", "Grapes & raisins", "Cooked bones", "Onions & garlic"],
             medical: "Mild arthritis in his back legs — joint supplement every morning. No allergies.",
@@ -301,7 +301,7 @@ extension AppStore {
             name: "Mochi", species: .cat, breed: "Tabby", age: 4, size: .small,
             color: .teal,
             tasks: tasks.byTime,
-            notes: [InstructionNote(title: "Feeding", body: "Automatic feeder dispenses at 7 AM and 6 PM. Just make sure it isn't jammed.", symbol: "fork.knife")],
+            notes: [InstructionNote(title: "Feeding", body: "Automatic feeder dispenses at 7 AM and 6 PM. Just make sure it isn't jammed.", symbol: "bowl")],
             mustNotEat: ["Lilies (toxic!)", "Milk"],
             home: HomeAccess(address: "27-14 Jackson Ave, Apt 5C\nLong Island City, NY", entry: "Lockbox on the front gate", code: "4821"),
             vet: VetInfo(clinic: "LIC Animal Hospital", phone: "(718) 555-0142", permission: .callFirst),
@@ -313,12 +313,12 @@ extension AppStore {
     static func makeNotifications() -> [AppNotification] {
         let now = Date()
         return [
-            AppNotification(date: now.adding(minutes: -35), symbol: "fork.knife", color: .petOrange,
+            AppNotification(date: now.adding(minutes: -35), symbol: "bowl", color: .petOrange,
                             title: "Andrew completed Breakfast", body: "Felix ate it all.", actor: "Andrew", actorColor: .purple),
-            AppNotification(date: now.adding(minutes: -60 * 18), symbol: "paperplane.fill", color: .pink,
+            AppNotification(date: now.adding(minutes: -60 * 18), symbol: "paper-plane", color: .pink,
                             title: "Andrew shared 2 photos", body: "Felix made a new best friend at the dog run!", actor: "Andrew", actorColor: .purple,
                             mood: "Playful", photos: [Photo(sample: 0), Photo(sample: 1)]),
-            AppNotification(date: now.adding(minutes: -60 * 26), symbol: "person.badge.plus", color: .blue,
+            AppNotification(date: now.adding(minutes: -60 * 26), symbol: "person-plus", color: .blue,
                             title: "Andrew joined Felix's care team", body: "Access through \(Date().adding(days: 3).shortDay).", actor: "Andrew", actorColor: .purple),
         ]
     }
