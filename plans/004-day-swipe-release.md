@@ -1,7 +1,7 @@
 # 004 — Make the day-swipe release match the slide and carry the finger's speed
 
 - **Status**: TODO
-- **Commit**: 746f2b6 (plus uncommitted working-tree changes at the time of writing; code excerpts below are the source of truth)
+- **Commit**: 6386969 (branch `custom-icons-and-motion`; code excerpts below are the source of truth)
 - **Severity**: MEDIUM
 - **Category**: Physicality / interruptibility
 - **Estimated scope**: 1 file, ~12 lines

@@ -1,6 +1,6 @@
 # Animation plans
 
-Written from an animation audit of the Bouba iOS prototype (SwiftUI, iOS 26) on 2026-12-01, against commit `746f2b6` plus uncommitted working-tree changes. **Commit the working tree before handing these off.** Each plan quotes the code as it was when written, and tells the executor to stop if the code no longer matches.
+Written from an animation audit of the Bouba iOS prototype (SwiftUI, iOS 26) on 2026-12-01, against commit `6386969` on branch `custom-icons-and-motion`. Start executors from that branch. Each plan quotes the code as it was at that commit, and tells the executor to stop if the code no longer matches.
 
 Each plan is self-contained: give one file to any agent and it has everything it needs. When a plan lands, change its status here and in the plan file to DONE.
 
