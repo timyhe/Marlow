@@ -48,7 +48,7 @@ struct JoinInviteView: View {
                 }
 
             HStack(spacing: 10) {
-                Button("Paste", icon: "paste") {
+                Button("Paste", icon: "paste-line") {
                     code = UIPasteboard.general.string ?? ""
                 }
                 .font(.bouba(.subhead, .semibold))
@@ -77,7 +77,7 @@ struct JoinInviteView: View {
                     // another pet later pushes it inside the join sheet.
                     if store.hasOnboarded { showMeet = true } else { store.showingMeet = true }
                 } else {
-                    withAnimation { invalid = true }
+                    invalid = true
                 }
             }
             .disabled(code.isEmpty)
@@ -133,17 +133,22 @@ struct MeetThePetView: View {
                     }
                 }
             }
+            // The two cards peeking below add 28pt. Keep that room inside the layout (rather than
+            // nudging the stack with an offset) so the peeking cards never slide under the button.
+            .padding(.bottom, 28)
             .padding(.horizontal, 32)
-            // The two cards peeking below add 28pt; lift by half so the whole stack sits centered.
-            .offset(y: -14)
+            .padding(.vertical, 12)
             .frame(maxHeight: .infinity)
 
-            PrimaryButton(title: page == pageCount - 1 ? "Start caring for \(pet.name)" : "Next") {
-                if page < pageCount - 1 {
-                    withAnimation(flip) { page += 1 }
-                } else {
-                    store.joinAsCaretaker()
-                    onFinish()
+            HStack(spacing: 12) {
+                backButton
+                PrimaryButton(title: page == pageCount - 1 ? "Done" : "Next") {
+                    if page < pageCount - 1 {
+                        withAnimation(flip) { page += 1 }
+                    } else {
+                        store.joinAsCaretaker()
+                        onFinish()
+                    }
                 }
             }
             .padding(.horizontal, 24)
@@ -163,15 +168,51 @@ struct MeetThePetView: View {
         .boubaFeedback(trigger: pastThreshold) { _, crossed in crossed ? .boubaSelect : nil }
     }
 
+    /// Back one card. Stays in place on the first card (dimmed) so the Next button never changes width.
+    private var backButton: some View {
+        Button {
+            withAnimation(flip) { page -= 1 }
+        } label: {
+            Image("chevron-left")
+                .font(.bouba(.title3))
+                .fontWeight(.semibold)
+                .foregroundStyle(.primary)
+                .frame(width: 30)
+                .padding(.vertical, 6)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .disabled(page == 0)
+        .accessibilityLabel("Previous card")
+    }
+
+    /// Where this card sits in the stack, e.g. "2/5".
+    private func progressPill(_ index: Int) -> some View {
+        Text("\(index + 1)/\(pageCount)")
+            .font(.bouba(.footnote, .semibold))
+            .monospacedDigit()
+            .foregroundStyle(Color.textSecondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.fieldFill, in: Capsule())
+            .padding(16)
+            .accessibilityLabel("Card \(index + 1) of \(pageCount)")
+    }
+
     // MARK: Stack
 
     @ViewBuilder
     private func card(_ index: Int, pet: Pet) -> some View {
-        let depth = CGFloat(index - page)
         let isTop = index == page
         let isGone = index < page
+        // As the top card is dragged away, the cards beneath rise toward its place, so the next
+        // card is already settling in when the flip lands.
+        let progress = min(abs(drag) / threshold, 1)
+        let depth = max(CGFloat(index - page) - (isTop || isGone ? 0 : progress), 0)
 
         cardContent(index, pet: pet)
+        .overlay(alignment: .bottomTrailing) { progressPill(index) }
         // Cards underneath sit a little smaller and peek out below the top one.
         .scaleEffect(isGone || isTop ? 1 : 1 - 0.05 * depth, anchor: .bottom)
         .offset(y: isGone || isTop ? 0 : 14 * depth)
@@ -228,7 +269,24 @@ struct MeetThePetView: View {
 
     private func introCard(_ pet: Pet) -> some View {
         MeetCard(title: "Hi, I'm \(pet.name)!") {
-            PetAvatar(pet: pet, size: 120)
+            // A tall photo across the card's full width.
+            Color.clear
+                .frame(height: 280)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    if let photo = pet.photo {
+                        Image(uiImage: photo).resizable().scaledToFill()
+                    } else {
+                        pet.color
+                            .overlay {
+                                Image(pet.species.symbol)
+                                    .font(.system(size: 64, weight: .semibold))
+                                    .foregroundStyle(.white)
+                            }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .accessibilityLabel("Photo of \(pet.name)")
                 .padding(.vertical, 4)
             Text(pet.subtitle)
                 .font(.bouba(.body, .semibold))
@@ -276,19 +334,19 @@ struct MeetThePetView: View {
     }
 
     private func homeCard(_ pet: Pet) -> some View {
-        MeetCard(title: "Where I live") {
-            KeyValueRow(symbol: "map-pin", label: "Address", value: pet.home.address, copyable: true)
-            KeyValueRow(symbol: "door-closed", label: "Entry", value: pet.home.entry)
-            KeyValueRow(symbol: "lock", label: "Lockbox code", value: pet.home.code, secret: true)
-            if !pet.home.wifiName.isEmpty {
-                KeyValueRow(symbol: "wifi", label: "Wi-Fi · \(pet.home.wifiName)", value: pet.home.wifiPassword, secret: true, copyable: true)
+        let home = store.home(for: pet)
+        return MeetCard(title: "Where I live") {
+            KeyValueRow(symbol: "map-pin", label: "Address", value: home.address, copyable: true)
+            KeyValueRow(symbol: "door-closed", label: "Entry", value: home.entry)
+            KeyValueRow(symbol: "lock", label: "Lockbox code", value: home.code, secret: true)
+            if !home.wifiName.isEmpty {
+                KeyValueRow(symbol: "wifi", label: "Wi-Fi · \(home.wifiName)", value: home.wifiPassword, secret: true, copyable: true)
             }
         }
     }
 
     private func emergencyCard(_ pet: Pet) -> some View {
         MeetCard(title: "If something's wrong") {
-            KeyValueRow(symbol: "cross-box", label: "Vet", value: "\(pet.vet.clinic)\n\(pet.vet.phone)")
             HStack(alignment: .top, spacing: 12) {
                 Image(pet.vet.permission.symbol)
                     .font(.system(size: 18, weight: .semibold))
@@ -302,6 +360,7 @@ struct MeetThePetView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            KeyValueRow(symbol: "cross-box", label: "Vet", value: "\(pet.vet.clinic)\n\(pet.vet.phone)")
         }
     }
 }
@@ -323,6 +382,8 @@ private struct MeetCard<Content: View>: View {
             content
         }
         .padding(22)
+        // Room at the bottom for the progress pill in the corner.
+        .padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
 
         if measuring {
@@ -340,6 +401,7 @@ private struct MeetCard<Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
         .clipShape(shape)
-        .cardOutline(shape)
+        // The same lifted look as the Activity task cards.
+        .layeredShadow(shape)
     }
 }

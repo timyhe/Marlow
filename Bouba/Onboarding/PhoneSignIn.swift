@@ -84,7 +84,12 @@ struct PhoneEntryView: View {
         .padding(24)
         .background(OnboardingBackground())
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { focused = true }
+        .task {
+            // Raise the keyboard once the push has landed. Bringing it up mid-transition
+            // stalls the push, badly on first launch when the keyboard has to load.
+            try? await Task.sleep(for: .milliseconds(400))
+            focused = true
+        }
     }
 }
 
@@ -99,6 +104,8 @@ struct VerifyCodeView: View {
     @State private var secondsLeft = 30
     @State private var resent = false
     @FocusState private var focused: Bool
+    @Namespace private var cursor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let length = 6
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -130,6 +137,8 @@ struct VerifyCodeView: View {
                         digitBox(index)
                     }
                 }
+                // The outline slides to the next box as each digit lands.
+                .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0), value: code.count)
                 .contentShape(Rectangle())
                 .onTapGesture { focused = true }
             }
@@ -146,6 +155,7 @@ struct VerifyCodeView: View {
                         code = ""
                     }
                     .font(.bouba(.subhead, .semibold))
+                    .foregroundStyle(Color.boubaOrangeText)
                 }
             }
             .font(.boubaSecondary(.body))
@@ -174,15 +184,28 @@ struct VerifyCodeView: View {
         let chars = Array(code)
         let char = index < chars.count ? String(chars[index]) : ""
         let isCurrent = focused && index == min(chars.count, length - 1) && !verifying
-        return Text(char)
-            .boubaFont(.title)
-            .frame(maxWidth: .infinity)
-            .frame(height: 64)
-            .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(isCurrent ? Color.ink : Color.clear, lineWidth: 2)
-            )
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return ZStack {
+            if !char.isEmpty {
+                // Each digit flicks in: up from a little below, from small to full size, with a touch of overshoot.
+                Text(char)
+                    .boubaFont(.title)
+                    .transition(reduceMotion ? .opacity : .asymmetric(
+                        insertion: .scale(scale: 0.4).combined(with: .offset(y: 10)).combined(with: .opacity),
+                        removal: .identity))
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(duration: 0.28, bounce: 0.35), value: char)
+        .frame(maxWidth: .infinity)
+        .frame(height: 64)
+        .background(Color.fieldFill, in: shape)
+        .overlay {
+            // One outline shared by all the boxes, so it slides between them instead of jumping.
+            if isCurrent {
+                shape.strokeBorder(Color.boubaOrange, lineWidth: 2)
+                    .matchedGeometryEffect(id: "cursor", in: cursor)
+            }
+        }
     }
 
     private func verify() {
@@ -191,7 +214,55 @@ struct VerifyCodeView: View {
         Task {
             try? await Task.sleep(for: .seconds(0.8))
             verifying = false
-            path.append(.choice)
+            path.append(.name)
         }
+    }
+}
+
+// MARK: - Your name
+
+/// Asked right after sign-in, before anything about the pet, so the app can greet and credit them.
+struct NameEntryView: View {
+    @Binding var path: [OnboardingRoute]
+
+    @State private var name = ""
+    @FocusState private var focused: Bool
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("What's your name?").boubaFont(.largeTitle)
+                Text("It's how owners and sitters will see you.")
+                    .font(.boubaSecondary(.body))
+                    .foregroundStyle(Color.textSecondary)
+            }
+
+            TextField("Your name", text: $name)
+                .textContentType(.givenName)
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .focused($focused)
+                .submitLabel(.continue)
+                .onSubmit(next)
+                .font(.bouba(.title3))
+                .fieldStyle()
+
+            Spacer()
+
+            PrimaryButton(title: "Continue", action: next)
+                .disabled(trimmed.isEmpty)
+        }
+        .padding(24)
+        .background(OnboardingBackground())
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { focused = true }
+    }
+
+    private func next() {
+        guard !trimmed.isEmpty else { return }
+        // Not saved yet: the next step decides whether this is the owner's or the sitter's name.
+        path.append(.choice(name: trimmed))
     }
 }

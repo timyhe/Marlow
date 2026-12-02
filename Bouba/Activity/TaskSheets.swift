@@ -112,7 +112,7 @@ struct TaskDetailSheet: View {
                     .padding(14)
                     .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 } else if !isFuture {
-                    PrimaryButton(title: "Mark complete", icon: "check") {
+                    PrimaryButton(title: "Mark complete", icon: "check-circle") {
                         withAnimation {
                             if let id = store.complete(task.id) {
                                 detailsFor = CompletionToast(taskID: task.id, completionID: id, title: task.title)
@@ -138,9 +138,12 @@ struct TaskDetailSheet: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // The content's own 20pt bottom padding is the margin; adding the bottom safe area on top
+        // of it left a band of empty space under short content (e.g. just "Mark complete").
+        .ignoresSafeArea(.container, edges: .bottom)
         // Measure the content so short tasks can open at exactly their height.
         .onScrollGeometryChange(for: CGFloat.self) { geo in
-            geo.contentSize.height + geo.contentInsets.top + geo.contentInsets.bottom
+            geo.contentSize.height + geo.contentInsets.top
         } action: { _, height in
             let height = height.rounded()
             guard height != fittedHeight else { return }
@@ -201,41 +204,64 @@ struct TaskEditorSheet: View {
         self.onDelete = onDelete
     }
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
-
     var body: some View {
         NavigationStack {
             SheetForm {
                 FormCard("What kind of task?") {
-                    LazyVGrid(columns: columns, spacing: 14) {
-                        ForEach(TaskKind.allCases) { kind in
-                            Button {
-                                if task.title.isEmpty || task.title == task.kind.defaultTitle {
-                                    task.title = kind.defaultTitle
-                                }
-                                task.kind = kind
-                            } label: {
-                                VStack(spacing: 6) {
-                                    IconTile(kind: kind, size: 44)
-                                        .opacity(task.kind == kind ? 1 : 0.35)
-                                        .scaleEffect(task.kind == kind ? 1.08 : 1)
-                                    Text(kind.label)
-                                        .font(.bouba(.caption))
-                                        .foregroundStyle(task.kind == kind ? Color.primary : Color.secondary)
-                                        .lineLimit(1)
+                    // Rows of five with the outer icons on the card's edges, so the side inset
+                    // matches the 14pt above and below (grid columns centered them further in).
+                    VStack(spacing: 14) {
+                        ForEach(Array(stride(from: 0, to: TaskKind.allCases.count, by: 5)), id: \.self) { start in
+                            HStack(spacing: 0) {
+                                ForEach(Array(TaskKind.allCases[start..<min(start + 5, TaskKind.allCases.count)].enumerated()), id: \.element) { offset, kind in
+                                    if offset > 0 { Spacer(minLength: 4) }
+                                    Button {
+                                        if task.title.isEmpty || task.title == task.kind.defaultTitle {
+                                            task.title = kind.defaultTitle
+                                        }
+                                        task.kind = kind
+                                    } label: {
+                                        VStack(spacing: 6) {
+                                            IconTile(kind: kind, size: 44)
+                                                .opacity(task.kind == kind ? 1 : 0.35)
+                                                // The selected type gets a small black check, ringed in white
+                                                // so it stands off the colored tile.
+                                                .overlay(alignment: .bottomTrailing) {
+                                                    if task.kind == kind {
+                                                        Image("check-circle")
+                                                            .font(.system(size: 13))
+                                                            .foregroundStyle(Color.ink)
+                                                            .padding(1.5)
+                                                            .background(Color(.systemBackground), in: Circle())
+                                                            .offset(x: 5, y: 5)
+                                                            .instantSelection()
+                                                    }
+                                                }
+                                                .scaleEffect(task.kind == kind ? 1.08 : 1)
+                                            Text(kind.label)
+                                                .font(.bouba(.caption))
+                                                .foregroundStyle(task.kind == kind ? Color.primary : Color.secondary)
+                                                .lineLimit(1)
+                                                .fixedSize()
+                                        }
+                                        // Every item is the icon's width, so the two rows line up in columns.
+                                        .frame(width: 44)
+                                    }
+                                    .buttonStyle(InstantSelectStyle())
                                 }
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                     .padding(14)
                     .boubaFeedback(.boubaSelect, trigger: task.kind)
                 }
 
-                FormGroup("Details") {
+                FormGroup("") {
                     TextField("Walk, Breakfast…", text: $task.title).labeledField("Name")
                     TextField("1 cup, 30 min…", text: $task.amount).labeledField("Amount")
-                    CardRows {
+                }
+
+                FormCard("Time controls") {
                         DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
                             .formRow()
                         FormDivider()
@@ -244,7 +270,6 @@ struct TaskEditorSheet: View {
                         }
                         .tint(Color.toggleTint)
                         .formRow()
-                    }
                 }
 
                 FormGroup("Instructions") {
@@ -263,7 +288,7 @@ struct TaskEditorSheet: View {
                                 .formRow()
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(CardPressStyle())
                         .foregroundStyle(.red)
                         .confirmationDialog("Delete \u{201C}\(task.title)\u{201D}?", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("Delete task", role: .destructive) {
@@ -293,6 +318,8 @@ struct TaskEditorSheet: View {
                         dismiss()
                     }
                     .disabled(task.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    // A sheet's primary action is brand orange, like PrimaryButton.
+                    .tint(Color.boubaOrange)
                 }
             }
         }
@@ -336,11 +363,11 @@ struct CompletionDetailsSheet: View {
                         Text("Photo").font(.bouba(.body, .semibold))
                         PhotosPicker(selection: $pickerItem, matching: .images) {
                             if let image {
-                                Image(uiImage: image)
-                                    .resizable()
-                                    .scaledToFill()
+                                // A fixed frame the photo fills, so a wide photo can't widen the layout.
+                                Color.clear
                                     .frame(height: 220)
                                     .frame(maxWidth: .infinity)
+                                    .overlay { Image(uiImage: image).resizable().scaledToFill() }
                                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                             } else {
                                 VStack(spacing: 8) {
@@ -354,6 +381,7 @@ struct CompletionDetailsSheet: View {
                             }
                         }
                         .buttonStyle(PressableStyle())
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -380,6 +408,7 @@ struct CompletionDetailsSheet: View {
                         }
                         dismiss()
                     }
+                    .tint(Color.boubaOrange)
                 }
             }
             .onChange(of: pickerItem) { _, item in
@@ -387,7 +416,7 @@ struct CompletionDetailsSheet: View {
                 Task {
                     if let data = try? await item.loadTransferable(type: Data.self),
                        let ui = UIImage(data: data) {
-                        withAnimation { image = ui }
+                        image = ui
                     }
                 }
             }

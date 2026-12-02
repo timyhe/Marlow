@@ -9,6 +9,7 @@ struct PetProfileView: View {
     @State private var showInvite = false
     @State private var editingCaretaker: Caretaker?
     @State private var showMeet = false
+    @State private var removal: PetRemoval?
 
     var body: some View {
         let pet = store.pet
@@ -36,26 +37,10 @@ struct PetProfileView: View {
                         }
                     }
 
-                    if (store.isOwner || accessForCaretaker(pet)) && hasHomeInfo(pet.home) {
+                    let home = store.home(for: pet)
+                    if (store.isOwner || accessForCaretaker(pet)) && !home.isEmpty {
                         InfoCard(title: "Getting in") {
-                            if !pet.home.address.isEmpty {
-                                KeyValueRow(symbol: "map-pin", label: "Address", value: pet.home.address, copyable: true)
-                            }
-                            if !pet.home.entry.isEmpty {
-                                KeyValueRow(symbol: "door-closed", label: "Entry", value: pet.home.entry)
-                            }
-                            if !pet.home.code.isEmpty {
-                                KeyValueRow(symbol: "lock", label: "Lockbox code", value: pet.home.code, secret: true)
-                            }
-                            if !pet.home.wifiName.isEmpty {
-                                KeyValueRow(symbol: "wifi", label: "Wi-Fi", value: pet.home.wifiName)
-                            }
-                            if !pet.home.wifiPassword.isEmpty {
-                                KeyValueRow(symbol: "key", label: "Wi-Fi password", value: pet.home.wifiPassword, secret: true, copyable: true)
-                            }
-                            if !pet.home.notes.isEmpty {
-                                KeyValueRow(symbol: "note", label: "Notes", value: pet.home.notes)
-                            }
+                            HomeAccessRows(home: home)
                         }
                     }
 
@@ -78,7 +63,11 @@ struct PetProfileView: View {
                         Button { showMeet = true } label: {
                             Label("Replay \u{201C}Meet \(pet.name)\u{201D}", image: "card-stack")
                         }
-                        .buttonStyle(CardButtonStyle())
+                        .buttonStyle(CardButtonStyle(minHeight: 56))
+                    }
+
+                    if store.isOwner {
+                        deleteButton(pet)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -87,7 +76,9 @@ struct PetProfileView: View {
             }
             .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showEdit) { EditPetSheet(pet: pet).solidSheet() }
+            .tabBarInset()
+            .petRemovalConfirmation($removal)
+            .sheet(isPresented: $showEdit) { EditPetSheet(pet: pet, sharedHome: store.sharedHome).solidSheet() }
             .sheet(isPresented: $showInvite) { InviteCaretakerSheet().solidSheet() }
             .sheet(item: $editingCaretaker) { c in InviteCaretakerSheet(existing: c).solidSheet() }
             .fullScreenCover(isPresented: $showMeet) {
@@ -96,9 +87,28 @@ struct PetProfileView: View {
         }
     }
 
-    /// Hides the Getting in card when none of its fields are filled in.
-    private func hasHomeInfo(_ home: HomeAccess) -> Bool {
-        ![home.address, home.entry, home.code, home.wifiName, home.wifiPassword, home.notes].allSatisfy(\.isEmpty)
+    /// The owner's Delete button. The only pet can't be deleted, and the note under it says so.
+    private func deleteButton(_ pet: Pet) -> some View {
+        let isOnlyPet = store.pets.count < 2
+        return VStack(spacing: 8) {
+            Button { removal = .delete(pet) } label: {
+                // Colored inside the label so the card style's black icon tint doesn't win.
+                Label {
+                    Text("Delete \(pet.name)")
+                } icon: {
+                    Image("trash").foregroundStyle(Color.dangerText)
+                }
+                .foregroundStyle(Color.dangerText)
+            }
+            .buttonStyle(CardButtonStyle(minHeight: 56))
+            .disabled(isOnlyPet)
+            .opacity(isOnlyPet ? 0.5 : 1)
+            if isOnlyPet {
+                Text("Your only pet can’t be deleted.")
+                    .font(.boubaSecondary(.footnote))
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
     }
 
     private func accessForCaretaker(_ pet: Pet) -> Bool {
@@ -150,7 +160,7 @@ struct PetProfileView: View {
                             .frame(width: 44, height: 44)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .offset(x: 10, y: 8)
                     .accessibilityLabel("Edit \(pet.name)'s photo and details")
                 }
@@ -175,7 +185,8 @@ struct PetProfileView: View {
     private func caretakersCard(_ pet: Pet) -> some View {
         InfoCard(title: "Care team") {
             HStack(spacing: InfoCardMetrics.gap) {
-                InitialsAvatar(name: store.ownerName, color: .boubaOrange, size: InfoCardMetrics.iconColumn)
+                InitialsAvatar(name: store.ownerName, color: .boubaOrange, size: InfoCardMetrics.iconColumn,
+                               photo: store.ownerPhoto, customImage: store.ownerImage)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(store.ownerName) (you)").font(.bouba(.callout, .semibold))
                     Text("Owner").font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
@@ -200,7 +211,7 @@ struct PetProfileView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CardPressStyle())
             }
             Hairline()
             Button { showInvite = true } label: {
@@ -215,7 +226,7 @@ struct PetProfileView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CardPressStyle())
         }
     }
 }
@@ -229,8 +240,12 @@ struct EditPetSheet: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var newAvoid = ""
 
-    init(pet: Pet) {
-        _draft = State(initialValue: pet)
+    /// The draft starts with the pet's Getting in details filled from the shared ones, so the
+    /// form shows what caretakers see; Save keeps only the fields that differ.
+    init(pet: Pet, sharedHome: HomeAccess) {
+        var draft = pet
+        draft.home = pet.home.filled(from: sharedHome)
+        _draft = State(initialValue: draft)
     }
 
     var body: some View {
@@ -242,7 +257,7 @@ struct EditPetSheet: View {
                         Text("Change photo").font(.bouba(.footnote, .semibold))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CardPressStyle())
                 .frame(maxWidth: .infinity)
 
                 FormGroup("Basics") {
@@ -283,6 +298,7 @@ struct EditPetSheet: View {
                             TextField("Details", text: $note.body, axis: .vertical).fieldStyle()
                         }
                         .padding(.bottom, 6)
+                        .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
                     }
                     Button {
                         withAnimation { draft.notes.append(InstructionNote(title: "", body: "")) }
@@ -293,7 +309,7 @@ struct EditPetSheet: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 6)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                 }
 
                 FormGroup("Must not eat") {
@@ -303,6 +319,7 @@ struct EditPetSheet: View {
                                 Chip(label: item, symbol: "cross", isSelected: true, tint: .dangerText, selectedText: .dangerText) {
                                     withAnimation { draft.mustNotEat.removeAll { $0 == item } }
                                 }
+                                .transition(.scale(scale: 0.6).combined(with: .opacity))
                             }
                         }
                     }
@@ -318,17 +335,13 @@ struct EditPetSheet: View {
                     }
                 }
 
-                FormGroup("Home access") {
-                    TextField("Street, apartment", text: $draft.home.address, axis: .vertical).labeledField("Address")
-                    TextField("Buzzer, side door…", text: $draft.home.entry).labeledField("How to get in")
-                    TextField("Code", text: $draft.home.code).labeledField("Door or lockbox code")
-                    TextField("Network", text: $draft.home.wifiName).labeledField("Wi-Fi name")
-                    TextField("Password", text: $draft.home.wifiPassword).labeledField("Wi-Fi password")
-                    TextField("Anything else", text: $draft.home.notes, axis: .vertical).labeledField("Other notes")
+                FormGroup("Getting in",
+                          footer: Text("Starts from the shared details on the Me tab. Change a field to set it for \(draft.name) only, or clear it to go back to the shared one.")) {
+                    HomeAccessFields(home: $draft.home)
                 }
 
                 FormGroup("Vet & emergency",
-                          footer: Text("Caretakers see this from the \(Image("warning")) button on the Activity screen.")) {
+                          footer: Text("Caretakers find this under Emergency info when they tap \(store.pet.name)'s photo on the Activity screen.")) {
                     TextField("Clinic name", text: $draft.vet.clinic).labeledField("Vet clinic")
                     TextField("(555) 555-5555", text: $draft.vet.phone)
                         .keyboardType(.phonePad)
@@ -350,10 +363,13 @@ struct EditPetSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", icon: "check") {
-                        store.pet = draft
+                        var saved = draft
+                        saved.home = draft.home.overrides(relativeTo: store.sharedHome)
+                        store.pet = saved
                         dismiss()
                     }
                     .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .tint(Color.boubaOrange)
                 }
             }
             .onChange(of: photoItem) { _, item in
@@ -373,5 +389,58 @@ struct EditPetSheet: View {
         guard !trimmed.isEmpty else { return }
         withAnimation { draft.mustNotEat.append(trimmed) }
         newAvoid = ""
+    }
+}
+
+// MARK: - Getting in
+
+/// The filled-in Getting in details as rows, for a pet's profile or the shared set on the Me tab.
+struct HomeAccessRows: View {
+    let home: HomeAccess
+
+    var body: some View {
+        if !home.address.isEmpty {
+            KeyValueRow(symbol: "map-pin", label: "Address", value: home.address, copyable: true)
+        }
+        if !home.entry.isEmpty {
+            KeyValueRow(symbol: "door-closed", label: "Entry", value: home.entry)
+        }
+        if !home.code.isEmpty {
+            KeyValueRow(symbol: "lock", label: "Lockbox code", value: home.code, secret: true)
+        }
+        if !home.wifiName.isEmpty {
+            KeyValueRow(symbol: "wifi", label: "Wi-Fi", value: home.wifiName)
+        }
+        if !home.wifiPassword.isEmpty {
+            KeyValueRow(symbol: "key", label: "Wi-Fi password", value: home.wifiPassword, secret: true, copyable: true)
+        }
+        if !home.notes.isEmpty {
+            KeyValueRow(symbol: "note", label: "Notes", value: home.notes)
+        }
+    }
+}
+
+/// The Getting in form fields, shared by a pet's edit sheet and the Me tab's shared details.
+struct HomeAccessFields: View {
+    @Binding var home: HomeAccess
+
+    var body: some View {
+        TextField("Street, apartment", text: $home.address, axis: .vertical)
+            .textContentType(.fullStreetAddress)
+            .labeledField("Address")
+        TextField("Buzzer, side door…", text: $home.entry, axis: .vertical).labeledField("How to get in")
+        TextField("Code", text: $home.code)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .labeledField("Door or lockbox code")
+        TextField("Network", text: $home.wifiName)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .labeledField("Wi-Fi name")
+        TextField("Password", text: $home.wifiPassword)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .labeledField("Wi-Fi password")
+        TextField("Alarm, parking, trash day…", text: $home.notes, axis: .vertical).labeledField("Other notes")
     }
 }

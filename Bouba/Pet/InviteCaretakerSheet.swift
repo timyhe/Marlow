@@ -26,8 +26,10 @@ struct InviteCaretakerSheet: View {
             Group {
                 if created {
                     InviteReadyView(caretaker: draft, petName: store.pet.name, ownerName: store.ownerName) { dismiss() }
+                        .transition(.push(from: .trailing))
                 } else {
                     form
+                        .transition(.push(from: .trailing))
                 }
             }
             .navigationTitle(created ? "" : (isNew ? "Invite a caretaker" : draft.name))
@@ -41,12 +43,13 @@ struct InviteCaretakerSheet: View {
                         Button(isNew ? "Create link" : "Save") {
                             store.saveCaretaker(draft)
                             if isNew {
-                                withAnimation { created = true }
+                                withAnimation(.boubaMove) { created = true }
                             } else {
                                 dismiss()
                             }
                         }
                         .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .tint(Color.boubaOrange)
                     }
                 }
             }
@@ -61,7 +64,7 @@ struct InviteCaretakerSheet: View {
                     TextField("Their name", text: $draft.name)
                         .textContentType(.name)
                         .textInputAutocapitalization(.words)
-                        .labeledField("Name")
+                        .fieldStyle()
                 }
 
                 FormCard("Role") {
@@ -84,7 +87,7 @@ struct InviteCaretakerSheet: View {
                     }
                 }
 
-                FormCard("Updates you'd like", footer: Text("We'll let \(draft.name.isEmpty ? "them" : draft.name) know what you're hoping for, so nobody has to ask.")) {
+                FormCard("Updates you'd like") {
                     Toggle("Notify me when tasks are done", isOn: $draft.notifyOnComplete)
                         .tint(Color.toggleTint).formRow()
                     FormDivider()
@@ -115,11 +118,11 @@ struct InviteCaretakerSheet: View {
                         }
                         FormDivider()
                         Button(role: .destructive) { confirmRemove = true } label: {
-                            Text("Remove access")
+                            Label("Remove access", image: "cross-circle")
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .formRow()
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(CardPressStyle())
                         .foregroundStyle(.red)
                     }
                 }
@@ -161,7 +164,7 @@ struct InviteCaretakerSheet: View {
             .formRow()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InstantSelectStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         // Only the row that becomes selected plays it, so a change gives one haptic.
         .boubaFeedback(trigger: draft.role) { _, new in new == role ? .boubaSelect : nil }
@@ -215,10 +218,10 @@ struct InviteReadyView: View {
                     UIPasteboard.general.string = caretaker.inviteURL.absoluteString
                     withAnimation { copied = true }
                 } label: {
-                    Image(copied ? "check" : "copy")
+                    Image(copied ? "check-circle-line" : "copy-line")
                         .font(.system(size: 16, weight: .semibold))
                         // The copy icon swaps to a check as one symbol, not two overlapping images.
-                        .contentTransition(.symbolEffect(.replace))
+                        .contentTransition(.symbolEffect(.replace, options: .speed(2)))
                         .frame(width: 40, height: 40)
                 }
                 .buttonStyle(.glass)
@@ -233,14 +236,14 @@ struct InviteReadyView: View {
                 ShareLink(item: caretaker.inviteURL,
                           subject: Text("Help care for \(petName)"),
                           message: Text(message)) {
-                    Label("Share invite", image: "share")
+                    Label("Share invite", image: "share-line")
                         .font(.bouba(.title3))
-                        .foregroundStyle(Color.onInk)
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(Color.ink)
+                .tint(Color.boubaOrange)
                 .controlSize(.large)
 
                 Button("Done", action: onDone)

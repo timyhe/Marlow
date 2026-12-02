@@ -119,7 +119,7 @@ struct HistoryView: View {
             .navigationTitle("History")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Post update", icon: "camera") { showPost = true }
+                    Button("Post update", icon: "camera-line") { showPost = true }
                 }
             }
             .sheet(isPresented: $showPost) { PostUpdateSheet().solidSheet() }
@@ -255,17 +255,21 @@ struct PostUpdateSheet: View {
                         } else {
                             LazyVGrid(columns: grid, spacing: 8) {
                                 ForEach(images.indices, id: \.self) { i in
-                                    Image(uiImage: images[i])
-                                        .resizable()
-                                        .scaledToFill()
+                                    // Fill a fixed cell rather than sizing the image: a wide photo set to
+                                    // fill 110pt tall overflowed its column and pushed the grid off the edge.
+                                    Color.clear
                                         .frame(height: 110)
                                         .frame(maxWidth: .infinity)
+                                        .overlay { Image(uiImage: images[i]).resizable().scaledToFill() }
                                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 }
                             }
                         }
                     }
                     .buttonStyle(PressableStyle())
+                    // The picker sizes to its label, so pin it to the full width and the leading edge,
+                    // in line with the mood chips and note below.
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("How's \(store.pet.name) doing?").font(.bouba(.body, .semibold))
@@ -281,6 +285,7 @@ struct PostUpdateSheet: View {
                         .fieldStyle()
                 }
                 .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .navigationTitle("New update")
             .navigationBarTitleDisplayMode(.inline)
@@ -295,6 +300,7 @@ struct PostUpdateSheet: View {
                         dismiss()
                     }
                     .disabled(images.isEmpty && text.isEmpty && mood == nil)
+                    .tint(Color.boubaOrange)
                 }
             }
             .onChange(of: items) { _, newItems in
@@ -306,7 +312,7 @@ struct PostUpdateSheet: View {
                             loaded.append(image)
                         }
                     }
-                    withAnimation { images = loaded }
+                    images = loaded
                 }
             }
         }

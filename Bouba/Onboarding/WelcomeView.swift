@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum OnboardingRoute: Hashable {
-    case phone, verify(String), choice, createPet, join
+    case phone, verify(String), name, choice(name: String), createPet, join
 }
 
 struct OnboardingBackground: View {
@@ -48,16 +48,21 @@ struct WelcomeView: View {
                 .padding(.bottom, 12)
             }
             .background(OnboardingBackground())
+            // Warm the haptic engine so the first tap doesn't pay for starting it.
+            .onAppear { Haptics.prepare() }
             .navigationDestination(for: OnboardingRoute.self) { route in
                 switch route {
                 case .phone: PhoneEntryView(path: $path)
                 case .verify(let phone): VerifyCodeView(phone: phone, path: $path)
-                case .choice: RoleChoiceView(path: $path)
+                case .name: NameEntryView(path: $path)
+                case .choice(let name): RoleChoiceView(name: name, path: $path)
                 case .createPet: CreatePetFlow()
                 case .join: JoinInviteView(onFinish: {})
                 }
             }
         }
+        // Onboarding cards don't need shadows.
+        .environment(\.flatCards, true)
     }
 
 }
@@ -142,6 +147,8 @@ struct OrbitHero: View {
 
 struct RoleChoiceView: View {
     @Environment(AppStore.self) private var store
+    /// Entered on the step before. Applied only to the role picked here.
+    let name: String
     @Binding var path: [OnboardingRoute]
 
     private enum Role { case owner, caretaker }
@@ -162,14 +169,20 @@ struct RoleChoiceView: View {
 
             PrimaryButton(title: "Continue") {
                 switch role {
-                case .owner: path.append(.createPet)
-                case .caretaker: path.append(.join)
+                case .owner:
+                    store.setOwnerName(name)
+                    path.append(.createPet)
+                case .caretaker:
+                    store.setSitterName(name)
+                    path.append(.join)
                 case nil: break
                 }
             }
             .disabled(role == nil)
 
             Button {
+                // The sample pet opens as its owner.
+                store.setOwnerName(name)
                 store.startAsOwner()
             } label: {
                 Text("Just exploring? Try a sample pet")
@@ -178,7 +191,7 @@ struct RoleChoiceView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(PressableStyle())
         }
         .padding(24)
         .background(OnboardingBackground())
