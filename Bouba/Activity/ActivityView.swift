@@ -14,7 +14,6 @@ struct ActivityView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showEmergency = false
-    @State private var showAddPet = false
     @State private var detailTask: CareTask?
     @State private var showNewTask = false
     @State private var toast: CompletionToast?
@@ -23,57 +22,127 @@ struct ActivityView: View {
     @State private var noteFor: CompletionToast?
     /// Task cards currently on screen, so the Next task pill knows when the next one is out of view.
     @State private var visibleTasks: Set<TaskID> = []
+    /// The pill's state from just before the page was pulled past its top or bottom edge. Rubber-banding
+    /// pushes cards off screen for a moment; the pill holds still instead of popping up.
+    @State private var pillWhileOverscrolled: Bool?
+    /// The pill's state from when the user left this tab. While the tab is hidden its cards report
+    /// themselves off screen, and coming back they report in again a moment later; without this the
+    /// pill popped in and out on every tab switch.
+    @State private var pillWhileAway: Bool?
+    @Environment(\.isSelectedTab) private var isSelectedTab
     /// How far the day has been dragged sideways; the content follows the finger.
     @State private var dayDrag: CGFloat = 0
+    /// How the next date change swaps the day's content. See `DayChange`.
+    @State private var dayChange: DayChange = .slide
+    /// The day's content width; days sit one page (this plus the page margins) apart on a single plane.
+    @State private var contentWidth: CGFloat = 0
+    /// The day a released swipe is gliding onto; it becomes the selected date when the glide lands.
+    @State private var swipeLanding: Date?
     /// True once a drag passes the point where letting go changes the date.
     @State private var swipeArmed = false
     /// True while a day swipe is under the finger, so the card it started on doesn't also take a tap.
     @State private var swiping = false
     @State private var todayTaps = 0
+    /// True while the new header's date pill is open as a month calendar.
+    /// Kept in the store so the tab bar can dim too.
+    private var calendarOpen: Bool { store.activityCalendarOpen }
+    /// Where the open calendar sits on screen, so the tap-to-close catcher can leave it out.
+    @State private var calendarFrame: CGRect = .zero
+    @Namespace private var headerGlass
 
     var body: some View {
         let pet = store.pet
-        let tasks = store.routine(of: pet, on: store.day)
 
         NavigationStack {
           ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    header
-                    WeekStrip()
-                        .padding(.horizontal, -16)
-                    // The day's content slides sideways when you change dates; the strip itself snaps.
-                    ZStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            if tasks.isEmpty {
-                                emptyState
-                            } else {
-                                taskGrid(tasks)
-                            }
-
-                            if store.isOwner && tasks.isEmpty {
-                                addTaskButton
-                            }
-                        }
-                        .id(store.selectedDate)
-                        .transition(reduceMotion ? .opacity : .push(from: store.dateSlideEdge))
+                    if store.useNewActivityHeader {
+                        glassHeader
+                            // Above the day's content, so the open calendar draws over the cards.
+                            .zIndex(1)
+                    } else {
+                        header
+                        WeekStrip()
+                            .padding(.horizontal, -16)
                     }
+                    // Days sit side by side on one plane, a page apart. A swipe drags the plane, with the
+                    // neighboring day coming in beside this one; other date changes slide it the same way.
+                    ZStack(alignment: .top) {
+                        dayContent(pet, on: store.selectedDate, live: true)
+                            .id(store.selectedDate)
+                            .transition(dayTransition)
+                        if let peek = peekDay {
+                            dayContent(pet, on: peek, live: false)
+                                .offset(x: peek > store.selectedDate ? pageStride : -pageStride)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
                     .offset(x: dayDrag)
-                    .animation(.snappy(duration: 0.32), value: store.selectedDate)
+                    .animation(dayAnimation, value: store.selectedDate)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
+            .scrollDisabled(calendarOpen)
+            // While the calendar is open, a tap anywhere else on the page closes it. Out here rather than in
+            // the scroll content: taps past the content's own bounds (blank space, above the header) never
+            // reached a catcher in there. The calendar itself is cut out so its days still take taps.
+            .overlay {
+                if calendarOpen {
+                    GeometryReader { geo in
+                        let origin = geo.frame(in: .global).origin
+                        Color.clear
+                            .contentShape(CutoutShape(cutout: calendarFrame.offsetBy(dx: -origin.x, dy: -origin.y)),
+                                          eoFill: true)
+                            .onTapGesture { setCalendar(open: false) }
+                            .accessibilityLabel("Close calendar")
+                            .accessibilityAddTraits(.isButton)
+                    }
+                    .ignoresSafeArea()
+                }
+            }
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                let y = geo.contentOffset.y + geo.contentInsets.top
+                let maxY = geo.contentSize.height + geo.contentInsets.top + geo.contentInsets.bottom - geo.containerSize.height
+                return y < -1 || y > max(maxY, 0) + 1
+            } action: { _, overscrolled in
+                pillWhileOverscrolled = overscrolled ? (pillWhileOverscrolled ?? liveNextTaskPill) : nil
+            }
             .environment(\.isSwipingDays, swiping)
+            .onChange(of: isSelectedTab) { _, selected in
+                if !selected {
+                    pillWhileAway = showsNextTaskPill
+                } else {
+                    // Back on the tab: let the cards report in before the pill follows them again.
+                    // Not a `.task`: TabView cancels those as it hides and shows the tab, which left the
+                    // pill frozen on screen.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        if store.selectedTab == 0 { pillWhileAway = nil }
+                    }
+                }
+            }
             // Swipe left or right anywhere on the page, cards and blank space alike, to move to the next or previous date.
             // The day follows the finger; past the threshold it ticks once, and letting go
             // there (or flicking) changes the date, otherwise it springs back.
             // A UIKit pan that only starts on a horizontal swipe, so vertical swipes still
             // scroll the page (a SwiftUI DragGesture here swallowed them).
+            // Off while the pets drawer is out, so it can't win a swipe meant to close the drawer.
             .gesture(HorizontalSwipe(
+                isEnabled: !store.showingPetDrawer,
                 onChanged: { dx in
-                    if !swiping { swiping = true }
+                    // With the pets drawer out, a sideways swipe belongs to the drawer.
+                    guard !calendarOpen, !store.showingPetDrawer else { return }
+                    if !swiping {
+                        swiping = true
+                        // A swipe that starts while the last one is still gliding lands that one first.
+                        landSwipe()
+                        // The plane itself carries the day across, so the swap underneath is instant.
+                        dayChange = .instant
+                    }
                     if neighborDay(for: dx) == nil {
                         // No day that way: resist, and never arm.
                         dayDrag = dx * 0.25
@@ -84,21 +153,39 @@ struct ActivityView: View {
                     }
                 },
                 onEnded: { dx, speed in
+                    // Only a swipe this page took up; the drawer's close swipe can end after the
+                    // drawer has already shut.
+                    guard !calendarOpen, swiping else { return }
                     let flick = abs(dx) > 20 && abs(speed) > 600 && (dx < 0) == (speed < 0)
                     let next = neighborDay(for: dx).flatMap { abs(dx) > Self.swipeThreshold || flick ? $0 : nil }
-                    withAnimation(.spring(duration: 0.35, bounce: 0)) { dayDrag = 0 }
+                    if next == nil, abs(dayDrag) >= 1 {
+                        // Springing back: keep the finger's speed so the return feels attached to it.
+                        // Velocity is a fraction of the remaining distance per second; positive heads toward 0.
+                        let onScreenSpeed = neighborDay(for: dx) == nil ? speed * 0.25 : speed
+                        let v = min(8, max(-8, Double(-onScreenSpeed / dayDrag)))
+                        withAnimation(.interpolatingSpring(duration: 0.25, bounce: 0, initialVelocity: v)) { dayDrag = 0 }
+                    } else if let next {
+                        // Committing: glide the plane on until the next day sits where this one was,
+                        // carrying on at the finger's speed, then make it the selected date.
+                        let target = next > store.selectedDate ? -pageStride : pageStride
+                        let remaining = target - dayDrag
+                        let v = remaining == 0 ? 0 : min(8, max(0, Double(speed / remaining)))
+                        swipeLanding = next
+                        withAnimation(.interpolatingSpring(duration: 0.32, bounce: 0, initialVelocity: v)) {
+                            dayDrag = target
+                        } completion: {
+                            if swipeLanding == next { landSwipe() }
+                        }
+                    }
                     swipeArmed = false
-                    // Change the date just after the gesture callback, not inside it. A change made
-                    // mid-callback could reach the day's content but not the week strip until the
-                    // next change, so one swipe looked lost and the next jumped two days.
                     // Taps that land as the finger lifts still see `swiping` and are ignored.
                     DispatchQueue.main.async {
-                        if let next { store.selectDate(next) }
                         swiping = false
+                        if swipeLanding == nil { dayChange = .slide }
                     }
                 }))
             .boubaFeedback(trigger: swipeArmed) { _, armed in armed ? .boubaSelect : nil }
-            .background(Color(.systemBackground))
+            .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
             .overlay(alignment: .bottom) {
                 VStack(spacing: 10) {
@@ -108,16 +195,21 @@ struct ActivityView: View {
                     welcomeToast
                 }
                 .padding(.bottom, 10)
-                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0),
+                // Out of the way under the calendar's dim.
+                .opacity(calendarOpen ? 0 : 1)
+                .allowsHitTesting(!calendarOpen)
+                .animation(reduceMotion ? .boubaFade : .boubaMove,
                            value: Calendar.current.isDateInToday(store.selectedDate))
-                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0),
+                .animation(reduceMotion ? .boubaFade : .boubaMove,
                            value: showsNextTaskPill)
-                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0),
+                .animation(reduceMotion ? .boubaFade : .boubaToast,
                            value: welcomePet?.id)
             }
           }
             // The toast carries an action, so it stays until dismissed or the day changes.
-            .onChange(of: store.selectedDate) { toast = nil }
+            // Animated so it leaves by the bottom edge, like the dismiss button, instead of vanishing.
+            .onChange(of: store.selectedDate) { withAnimation(.snappy) { toast = nil } }
+            .onChange(of: store.useNewActivityHeader) { store.activityCalendarOpen = false }
             // Completing a task is the app's main action. Only on completion, not when the toast goes away.
             .boubaFeedback(trigger: toast) { _, new in new == nil ? nil : .boubaPrimary }
             // A new pet is a big moment: celebrate it once, then let it go on its own.
@@ -135,21 +227,19 @@ struct ActivityView: View {
                 store.newlyAddedPetID = nil
             }
             .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
-            .sheet(isPresented: $showAddPet) {
-                NavigationStack { CreatePetFlow(isSheet: true) }
-                .solidSheet()
-            }
             .sheet(item: $detailTask) { task in TaskDetailSheet(taskID: task.id, day: store.day).solidSheet() }
-            .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: pet.id).solidSheet() }
+            .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: store.pet.id).solidSheet() }
             .sheet(item: $noteFor) { info in
                 CompletionNoteSheet(taskID: info.taskID, day: info.day)
                 .solidSheet()
             }
-            // A task removed elsewhere closes its sheet instead of showing a stale copy.
+            // Another pet's toast or task sheet would be about the wrong pet.
             .onChange(of: store.pet.id) {
                 toast = nil
                 detailTask = nil
             }
+            // Outside the bottom overlay, so its pills and toasts sit above the custom tab bar.
+            .tabBarInset()
         }
     }
 
@@ -157,46 +247,167 @@ struct ActivityView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Menu {
-                Section("Switch pet") {
-                    ForEach(store.pets) { p in
-                        Button {
-                            withAnimation { store.selectedPetID = p.id }
-                        } label: {
-                            Label(p.name, systemImage: p.id == store.selectedPetID ? "checkmark" : p.species.symbol)
-                        }
-                    }
-                }
-                Button("Add a pet", systemImage: "plus") { showAddPet = true }
-            } label: {
+            Button(action: openDrawer) {
                 HStack(spacing: 12) {
-                    PetAvatar(pet: store.pet, size: 46)  // matches the 46pt header buttons
+                    // The photo sits in a 46pt glass circle, like the glass header's and the buttons on the right.
+                    PetAvatar(pet: store.pet, size: Self.headerHeight - 8)
+                        .frame(width: Self.headerHeight, height: Self.headerHeight)
+                        .glassEffect(.regular.interactive(), in: .circle)
                     Text(store.pet.name)
                         .boubaFont(.title)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.textSecondary)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CardPressStyle())
+            .accessibilityHint("Shows your pets")
 
             Spacer(minLength: 8)
 
-            headerButton("exclamationmark.triangle", label: "Emergency info") { showEmergency = true }
-                .glassEffect(.regular.interactive(), in: .circle)
+            // Each button is its own 46pt glass circle, matching the pet photo on the left.
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    headerButton("warning", label: "Emergency info") { showEmergency = true }
+                        .glassEffect(.regular.interactive(), in: .circle)
+                }
+            }
         }
         .padding(.top, 8)
     }
 
-    private func headerButton(_ symbol: String, label: String, badge: Bool = false,
+    // MARK: Glass header
+
+    /// Pet photo (switch pet) on the left, the date in the middle, emergency info on the right.
+    /// All three are 46pt glass. The date pill opens into a month calendar over the top of the page.
+    private var glassHeader: some View {
+        GlassEffectContainer(spacing: 12) {
+            // While the calendar is open all three give way to it; their glass melts into the card.
+            HStack(spacing: 0) {
+                if calendarOpen {
+                    Color.clear.frame(width: Self.headerHeight)
+                } else {
+                    petMenu
+                        .glassEffectID("pet", in: headerGlass)
+                }
+                Spacer(minLength: 8)
+                if !calendarOpen {
+                    datePill
+                }
+                Spacer(minLength: 8)
+                if calendarOpen {
+                    Color.clear.frame(width: Self.headerHeight)
+                } else {
+                    headerButton("warning", label: "Emergency info") { showEmergency = true }
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .glassEffectID("emergency", in: headerGlass)
+                }
+            }
+            .frame(height: Self.headerHeight)
+            // A light dim over the whole page behind the open calendar. It reaches far past the header in
+            // every direction so it covers the page wherever it's scrolled. Taps go to the catcher below.
+            .overlay {
+                if calendarOpen {
+                    Color.black.opacity(0.12)
+                        .padding(.horizontal, -400)
+                        .padding(.vertical, -3000)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
+                }
+            }
+            .overlay(alignment: .top) {
+                if calendarOpen {
+                    HeaderCalendar(onPick: pickFromCalendar, onClose: { setCalendar(open: false) })
+                    .fixedSize(horizontal: false, vertical: true)
+                    // Tinted toward the page so the task cards underneath don't show through as color.
+                    .glassEffect(.regular.tint(Color(.systemBackground).opacity(0.7)),
+                                 in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+                    .glassEffectID("date", in: headerGlass)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { calendarFrame = $0 }
+                }
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    static let headerHeight: CGFloat = 46
+
+    private func setCalendar(open: Bool) {
+        // Closing is quicker and doesn't bounce, so it settles out of the way fast.
+        let spring: Animation = open ? .spring(duration: 0.4, bounce: 0.12) : .spring(duration: 0.28, bounce: 0)
+        withAnimation(reduceMotion ? .boubaFade : spring) { store.activityCalendarOpen = open }
+    }
+
+    private func pickFromCalendar(_ day: Date) {
+        // The leaving day picks up its transition from the update before the date changes, so switch
+        // to the crossfade first and change the date on the next pass.
+        dayChange = .fade
+        Task { @MainActor in
+            store.selectDate(day)
+            setCalendar(open: false)
+            try? await Task.sleep(for: .seconds(0.35))
+            if dayChange == .fade { dayChange = .slide }
+        }
+    }
+
+    private var datePill: some View {
+        Button { setCalendar(open: true) } label: {
+            HStack(spacing: 8) {
+                Image("calendar-line")
+                    .font(.system(size: 16, weight: .medium))
+                Text(Self.pillDate(store.selectedDate))
+                    .font(.bouba(.callout, .semibold))
+                    .lineLimit(1)
+                    .contentTransition(.identity)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 18)
+            .frame(height: Self.headerHeight)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.glassLabel)
+        // A capsule-shaped rounded rectangle rather than `.capsule`: it morphs into the calendar's rounded
+        // rectangle, and glass can only animate between shapes of the same type. With `.capsule` the
+        // in-between frames lose their rounding and the pill's ends look cut off.
+        .glassEffect(.regular.interactive(),
+                     in: RoundedRectangle(cornerRadius: Self.headerHeight / 2, style: .continuous))
+        .glassEffectID("date", in: headerGlass)
+        .accessibilityLabel(store.selectedDate.formatted(date: .complete, time: .omitted))
+        .accessibilityHint("Opens a calendar")
+    }
+
+    /// "Tue Dec 1".
+    static func pillDate(_ day: Date) -> String {
+        [day.formatted(.dateTime.weekday(.abbreviated)),
+         day.formatted(.dateTime.month(.abbreviated)),
+         day.formatted(.dateTime.day())].joined(separator: " ")
+    }
+
+    /// The pet's photo in glass. Opens the pets drawer.
+    private var petMenu: some View {
+        Button(action: openDrawer) {
+            PetAvatar(pet: store.pet, size: Self.headerHeight - 8)
+                .frame(width: Self.headerHeight, height: Self.headerHeight)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.glassLabel)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel(store.pet.name)
+        .accessibilityHint("Shows your pets")
+    }
+
+    private func openDrawer() {
+        withAnimation(reduceMotion ? .boubaFade : .boubaMove) { store.showingPetDrawer = true }
+    }
+
+    private func headerButton(_ symbol: String, label: String, badge: Bool = false, color: Color = .primary,
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            // The outline twin: every header button sits on glass.
+            Image(symbol + "-line")
                 .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(.primary)
+                .foregroundStyle(color)
                 .frame(width: 46, height: 46)
                 // The unread dot sits in a gap cut out of the icon, so whatever is behind it
                 // (the glass) shows through, instead of a painted ring that never quite matches.
@@ -222,40 +433,40 @@ struct ActivityView: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .accessibilityLabel(label)
     }
 
     // MARK: Tasks
 
     /// Tasks two to a row, in the owner's order.
-    private func taskGrid(_ tasks: [CareTask]) -> some View {
+    private func taskGrid(_ tasks: [CareTask], on date: Date, live: Bool) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             ForEach(tasks) { task in
-                trackedCard(task)
+                if live { trackedCard(task) } else { taskCard(task, on: date) }
             }
             if store.isOwner {
-                addTaskButton
+                addTaskButton(on: date)
             }
         }
     }
 
     /// Tracks which cards are on screen for the Next task pill.
     private func trackedCard(_ task: CareTask) -> some View {
-        taskCard(task)
+        taskCard(task, on: store.selectedDate)
             .id(task.id)
             .onScrollVisibilityChange(threshold: 0.5) { visible in
                 if visible { visibleTasks.insert(task.id) } else { visibleTasks.remove(task.id) }
             }
     }
 
-    private func taskCard(_ task: CareTask) -> some View {
-        let day = store.day
+    private func taskCard(_ task: CareTask, on date: Date) -> some View {
+        let day = Pet.day(for: date)
         return TaskCard(
             task: task,
             pet: store.pet,
             day: day,
-            onComplete: { complete(task) },
+            onComplete: { complete(task, on: day) },
             onUndo: {
                 withAnimation(.snappy) {
                     if toast?.taskID == task.id { toast = nil }
@@ -266,14 +477,13 @@ struct ActivityView: View {
         )
     }
 
-    private func complete(_ task: CareTask) {
-        let day = store.day
+    private func complete(_ task: CareTask, on day: LocalDate) {
         withAnimation(.snappy) {
             toast = CompletionToast(taskID: task.id, day: day)
         }
         Task {
             await store.complete(task.id, on: day)
-            // The toast offers a note on a completion that didn't happen if it was refused.
+            // Refused (the reason is shown): the toast would offer a note on nothing.
             if store.occurrence(task.id, on: day)?.completedBy != store.me?.id, toast?.taskID == task.id {
                 withAnimation(.snappy) { toast = nil }
             }
@@ -282,7 +492,7 @@ struct ActivityView: View {
 
     /// Sits in the grid as one more card: same corner, and sized by an invisible copy of a
     /// task card's layout so it always matches its neighbours, with or without an action button.
-    private var addTaskButton: some View {
+    private func addTaskButton(on date: Date) -> some View {
         Button { showNewTask = true } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: 44)
@@ -291,7 +501,7 @@ struct ActivityView: View {
                     Text(" ").font(.bouba(.callout, .semibold))
                     Text(" ").font(.boubaSecondary(.subhead))
                 }
-                if !store.isFuture(store.day, for: store.pet) {
+                if !store.isFuture(Pet.day(for: date), for: store.pet) {
                     Spacer(minLength: 12)
                     Color.clear.frame(height: 44)
                 }
@@ -300,7 +510,7 @@ struct ActivityView: View {
             .frame(maxWidth: .infinity)
             .padding(12)
             .overlay {
-                Label("Add a task", systemImage: "plus")
+                Label("Add a task", image: "plus")
                     .font(.bouba(.callout, .semibold))
                     .foregroundStyle(Color.textSecondary)
             }
@@ -315,7 +525,7 @@ struct ActivityView: View {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("No tasks yet", systemImage: "checklist")
+            Label("No tasks yet", image: "clipboard")
         } description: {
             Text(store.isOwner
                  ? "Add feeding, walks, meds and anything else \(store.pet.name) needs."
@@ -335,6 +545,10 @@ struct ActivityView: View {
     }
 
     private var showsNextTaskPill: Bool {
+        pillWhileAway ?? pillWhileOverscrolled ?? liveNextTaskPill
+    }
+
+    private var liveNextTaskPill: Bool {
         guard let next = nextTask else { return false }
         return !visibleTasks.contains(next.id)
     }
@@ -350,26 +564,100 @@ struct ActivityView: View {
                     proxy.scrollTo(next.id, anchor: .center)
                 }
             } label: {
-                Label("Next task", systemImage: index > lastVisible ? "arrow.down" : "arrow.up")
+                Label("Next task", image: index > lastVisible ? "arrow-down" : "arrow-up")
                     .font(.bouba(.subhead, .semibold))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glassLabel)
             .glassEffect(.regular.interactive(), in: .capsule)
             .accessibilityLabel("Next task: \(next.title)")
-            .transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+            // Pops up from the bottom rather than only fading in.
+            .transition(reduceMotion ? .opacity : .scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
         }
     }
 
     static let swipeThreshold: CGFloat = 80
 
+    /// One day's tasks. `live` is the selected day; the neighbor shown beside it mid-swipe is a
+    /// look-only copy that doesn't track visibility for the Next task pill.
+    @ViewBuilder
+    private func dayContent(_ pet: Pet, on date: Date, live: Bool) -> some View {
+        let tasks = store.routine(of: pet, on: Pet.day(for: date))
+        VStack(alignment: .leading, spacing: 16) {
+            if tasks.isEmpty {
+                emptyState
+            } else {
+                taskGrid(tasks, on: date, live: live)
+            }
+            if store.isOwner && tasks.isEmpty {
+                addTaskButton(on: date)
+            }
+        }
+    }
+
+    /// Distance between neighboring days on the plane: the content plus the page's side margins,
+    /// so the next day comes in from just off screen.
+    private var pageStride: CGFloat { contentWidth + 32 }
+
+    /// The neighboring day shown beside the selected one while a swipe drags or glides the plane.
+    private var peekDay: Date? {
+        if let swipeLanding { return swipeLanding }
+        guard abs(dayDrag) >= 1, !calendarOpen else { return nil }
+        return neighborDay(for: dayDrag)
+    }
+
+    /// Makes the day a swipe glided onto the selected date, with no animation: it's already in place.
+    private func landSwipe() {
+        guard let day = swipeLanding else { return }
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) {
+            store.selectedDate = day
+            dayDrag = 0
+            swipeLanding = nil
+        }
+        // Back to sliding for other date changes, once this swap has gone through untransitioned.
+        DispatchQueue.main.async { if !swiping, swipeLanding == nil { dayChange = .slide } }
+    }
+
+    private enum DayChange {
+        /// Back to today and other jumps: the plane slides a page, no fade.
+        case slide
+        /// A date picked in the calendar: a quick crossfade, so it doesn't move while the calendar folds away.
+        case fade
+        /// A swipe: the plane already carried the day into place, so the swap is invisible.
+        case instant
+    }
+
+    private var dayTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        switch dayChange {
+        case .fade: return .opacity
+        case .instant: return .identity
+        case .slide:
+            let forward = store.dateSlideEdge == .trailing
+            return .asymmetric(insertion: .offset(x: forward ? pageStride : -pageStride),
+                               removal: .offset(x: forward ? -pageStride : pageStride))
+        }
+    }
+
+    private var dayAnimation: Animation? {
+        switch dayChange {
+        case .fade: .easeOut(duration: 0.2)
+        case .instant: nil
+        case .slide: .boubaMove
+        }
+    }
+
     /// The day a horizontal drag of `dx` leads to, or nil past the ends of the week strip.
     private func neighborDay(for dx: CGFloat) -> Date? {
         guard dx != 0 else { return nil }
         let next = store.selectedDate.startOfDay.adding(days: dx < 0 ? 1 : -1)
+        // The calendar reaches any date; only the week strip has ends.
+        if store.useNewActivityHeader { return next }
         guard let first = WeekStrip.days.first, let last = WeekStrip.days.last,
               next >= first, next <= last else { return nil }
         return next
@@ -384,17 +672,18 @@ struct ActivityView: View {
                 todayTaps += 1
                 store.selectDate(Date().startOfDay)
             } label: {
-                Label("Back to today", systemImage: "arrow.uturn.backward")
+                Label("Back to today", image: "arrow-return")
                     .font(.bouba(.subhead, .semibold))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glassLabel)
             .glassEffect(.regular.interactive(), in: .capsule)
             .boubaFeedback(.boubaSelect, trigger: todayTaps)
-            .transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+            // Pops up from the bottom rather than only fading in.
+            .transition(reduceMotion ? .opacity : .scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
         }
     }
 
@@ -403,7 +692,7 @@ struct ActivityView: View {
     @ViewBuilder private var toastOverlay: some View {
         if let toast {
             HStack(spacing: 10) {
-                Image(systemName: "checkmark.circle.fill")
+                Image("check-circle-line")
                     .font(.system(size: 22))
                     .foregroundStyle(Color.boubaGreen)
                 Text("Done!")
@@ -414,14 +703,18 @@ struct ActivityView: View {
                     noteFor = toast
                     withAnimation(.snappy) { self.toast = nil }
                 } label: {
-                    Label("Add a note", systemImage: "square.and.pencil")
+                    Label("Add a note", image: "note-line")
                         .font(.bouba(.footnote, .semibold))
+                        // The inherited tint is Color.primary, which is white in dark mode,
+                        // so pair the fill and label explicitly like PrimaryButton does.
+                        .foregroundStyle(Color.onInk)
                 }
                 .buttonStyle(.glassProminent)
+                .tint(Color.ink)
                 Button {
                     withAnimation(.snappy) { self.toast = nil }
                 } label: {
-                    Image(systemName: "xmark")
+                    Image("cross")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.textSecondary)
                         .frame(width: 44, height: 44)
@@ -465,7 +758,7 @@ extension ActivityView {
                 Button {
                     store.newlyAddedPetID = nil
                 } label: {
-                    Image(systemName: "xmark")
+                    Image("cross")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.textSecondary)
                         .frame(width: 44, height: 44)
@@ -485,10 +778,11 @@ extension ActivityView {
     }
 
     private func welcomeDetail(for pet: Pet) -> String {
-        switch store.routine(of: pet, on: pet.today).count {
-        case 0: "Add a task to start the routine"
-        case 1: "1 task is ready for today"
-        default: "\(store.routine(of: pet, on: pet.today).count) tasks are ready for today"
+        let count = store.routine(of: pet, on: pet.today).count
+        switch count {
+        case 0: return "Add a task to start the routine"
+        case 1: return "1 task is ready for today"
+        default: return "\(count) tasks are ready for today"
         }
     }
 }
@@ -551,6 +845,7 @@ struct TaskCard: View {
 
     private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
     private var isDone: Bool { occurrence?.completedBy != nil }
+    private var isClaimed: Bool { !isDone && occurrence?.claimedBy != nil }
 
     /// Runs a tap unless it's the end of a day swipe that started on this card.
     private func tap(_ action: @escaping () -> Void) -> () -> Void {
@@ -576,13 +871,14 @@ struct TaskCard: View {
                 IconTile(kind: task.kind, size: 40)
                 Spacer(minLength: 4)
                 Button(action: tap(onOpen)) {
-                    Image(systemName: "info.circle.fill")
-                        .font(.system(size: 18))
+                    // Small and quiet: the whole card already opens the task; this is a secondary way in.
+                    Image("info")
+                        .font(.system(size: 14))
                         .foregroundStyle(Color(.systemGray4))
                         .frame(width: 44, height: 44, alignment: .topTrailing)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
                 .accessibilityLabel("\(task.title) details")
             }
 
@@ -599,16 +895,18 @@ struct TaskCard: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contentTransition(.identity)
 
             if hasAction { Spacer(minLength: 12) }
+            // Complete ↔ Completed swaps instantly; no cross-fade between the two labels.
             actionButton
+                .transaction { $0.animation = nil }
         }
         .outlinedCard(padding: 12, radius: 24)
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private var hasAction: Bool { isDone || !isFuture }
-    private var isClaimed: Bool { !isDone && occurrence?.claimedBy != nil }
 
     private var statusText: String {
         if let occurrence, let at = occurrence.completedAt, let by = occurrence.completedBy {
@@ -623,9 +921,10 @@ struct TaskCard: View {
 
     @ViewBuilder private var actionButton: some View {
         if let occurrence, isDone {
+            // Only whoever did it, or an owner, can undo it.
             let canUndo = store.canUndo(occurrence, petID: pet.id)
             Button(action: tap { confirmUndo = true }) {
-                Label("Completed", systemImage: "checkmark.circle.fill")
+                Label("Completed", image: "check-circle")
             }
             .buttonStyle(CardButtonStyle(isDone: true))
             .disabled(!canUndo)
@@ -653,18 +952,19 @@ extension View {
     }
 }
 
-/// Full-width capsule button inside a card: gray to act, pale green once done, or dark for the
+/// Full-width capsule button inside a card: gray to act, pale green once done, or orange for the
 /// main choice of a pair.
 struct CardButtonStyle: ButtonStyle {
     var isDone = false
     var isProminent = false
+    var minHeight: CGFloat = 44
 
     private var foreground: Color {
-        isDone ? .onGreenTint : (isProminent ? .onInk : .primary)
+        isDone ? .onGreenTint : (isProminent ? .white : .primary)
     }
 
     private var fill: Color {
-        isDone ? Color.boubaGreen.opacity(0.12) : (isProminent ? .ink : .fieldFill)
+        isDone ? Color.boubaGreen.opacity(0.12) : (isProminent ? .boubaOrange : .fieldFill)
     }
 
     func makeBody(configuration: Configuration) -> some View {
@@ -675,12 +975,12 @@ struct CardButtonStyle: ButtonStyle {
             .tint(foreground)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: minHeight)
             .padding(.horizontal, 8)
             .background(fill, in: Capsule())
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .animation(.boubaPress, value: configuration.isPressed)
     }
 }
 
@@ -722,7 +1022,7 @@ struct WeekStrip: View {
                             isSelected: isSelected,
                             carers: isSelected ? carers(on: day) : [])
                         .onTapGesture {
-                            if !Calendar.current.isDate(day, inSameDayAs: store.selectedDate) { taps += 1 }
+                            if !isSelected { taps += 1 }
                             store.selectDate(day)
                         }
                         .onScrollVisibilityChange(threshold: 0.9) { visible in
@@ -736,7 +1036,7 @@ struct WeekStrip: View {
             // half-updated day on device when changes overlapped).
             .background(alignment: .topLeading) {
                 selectionTile
-                    .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0), value: store.selectedDate)
+                    .animation(reduceMotion ? nil : .boubaMove, value: store.selectedDate)
             }
             .scrollTargetLayout()
             .padding(.vertical, 6)
@@ -884,11 +1184,15 @@ private struct DayTileShape: InsettableShape {
 extension EnvironmentValues {
     /// True while the Activity page's day swipe is under the finger; cards ignore taps meanwhile.
     @Entry var isSwipingDays = false
+    /// False while the tab holding this view is not the selected one.
+    @Entry var isSelectedTab = true
 }
 
 /// A horizontal swipe that never competes with vertical scrolling: it declines to start unless the
 /// finger is moving mostly sideways, and runs alongside the scroll view's own pan.
 struct HorizontalSwipe: UIGestureRecognizerRepresentable {
+    /// Off, the recognizer doesn't compete for touches at all.
+    var isEnabled = true
     /// The horizontal distance so far; negative is toward the left.
     var onChanged: (CGFloat) -> Void
     /// The final distance and horizontal speed when the finger lifts (or the pan is cancelled).
@@ -897,16 +1201,23 @@ struct HorizontalSwipe: UIGestureRecognizerRepresentable {
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let pan = UIPanGestureRecognizer()
         pan.delegate = context.coordinator
+        pan.isEnabled = isEnabled
         return pan
     }
 
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        let distance = recognizer.translation(in: recognizer.view).x
+        // Measured in the window: the view this sits on may itself move with the swipe (the pet
+        // drawer drifts as it closes), and measuring in its space would feed that back into the drag.
+        let distance = recognizer.translation(in: nil).x
         switch recognizer.state {
         case .began, .changed:
             onChanged(distance)
         case .ended:
-            onEnded(distance, recognizer.velocity(in: recognizer.view).x)
+            onEnded(distance, recognizer.velocity(in: nil).x)
         case .cancelled, .failed:
             onEnded(0, 0)
         default:
@@ -921,6 +1232,8 @@ struct HorizontalSwipe: UIGestureRecognizerRepresentable {
             guard let pan = recognizer as? UIPanGestureRecognizer, let view = pan.view else { return false }
             let velocity = pan.velocity(in: view)
             guard abs(velocity.x) > abs(velocity.y) * 1.5 else { return false }
+            // The screen edges belong to the pet drawer (left) and debug panel (right).
+            if ScreenEdge.began(pan) { return false }
             // Leave sideways scrollers (the week strip) to scroll themselves.
             var hit = view.hitTest(pan.location(in: view), with: nil)
             while let current = hit, current !== view {
@@ -940,5 +1253,16 @@ struct HorizontalSwipe: UIGestureRecognizerRepresentable {
             if other.view is UIScrollView { return other is UIPanGestureRecognizer }
             return other.view?.isDescendant(of: recognizer.view ?? UIView()) == true
         }
+    }
+}
+
+/// A rectangle filling its frame with a hole where `cutout` is. Used with even-odd fill as a hit shape.
+private struct CutoutShape: Shape {
+    var cutout: CGRect
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        path.addRoundedRect(in: cutout, cornerSize: CGSize(width: 30, height: 30), style: .continuous)
+        return path
     }
 }

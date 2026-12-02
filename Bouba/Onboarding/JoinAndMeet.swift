@@ -109,9 +109,8 @@ struct InvitesView: View {
 
 struct MeetThePetView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let petID: PetID
-    /// Called on "Start caring" or close. You've already joined by now, so both just move on.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var onFinish: () -> Void
 
     @State private var page = 0
@@ -119,13 +118,13 @@ struct MeetThePetView: View {
     /// True while the drag is far enough to flip; the haptic fires as it turns on.
     @State private var pastThreshold = false
 
-    private let threshold: CGFloat = 90
-    private let flip = Animation.spring(duration: 0.4, bounce: 0)
-
     private enum Page { case intro, routine, important, emergency }
 
-    /// The cards worth showing: the routine and emergency ones only when there's something on them.
-    private func pages(_ pet: Pet) -> [Page] {
+    private var pet: Pet { store.pets.first { $0.id == petID } ?? store.pet }
+
+    /// The cards worth showing: the routine, important and emergency ones only when there's
+    /// something on them.
+    private var pages: [Page] {
         var pages: [Page] = [.intro]
         if !store.routine(of: pet, on: pet.today).isEmpty { pages.append(.routine) }
         if !pet.mustNotEat.isEmpty || !pet.medical.isEmpty || pet.notes.count > 1 { pages.append(.important) }
@@ -133,16 +132,19 @@ struct MeetThePetView: View {
         return pages
     }
 
+    private var pageCount: Int { pages.count }
+    private let threshold: CGFloat = 90
+    private let flip = Animation.spring(duration: 0.4, bounce: 0)
+
     var body: some View {
-        let pet = store.pets.first { $0.id == petID } ?? store.pet
-        let pages = pages(pet)
-        let pageCount = pages.count
+        // The invite in this prototype always points at the sample pet.
+        let pet = pet
 
         VStack(spacing: 0) {
             // An invisible copy of every card sets the stack's height to the tallest one;
             // the real cards are laid over it.
             ZStack {
-                ForEach(0..<pageCount, id: \.self) { cardContent(pages[$0], pet: pet) }
+                ForEach(0..<pageCount, id: \.self) { cardContent($0, pet: pet) }
             }
             .environment(\.meetCardMeasuring, true)
             .hidden()
@@ -151,21 +153,26 @@ struct MeetThePetView: View {
                 ZStack {
                     // Only the cards near the top of the stack are drawn.
                     ForEach(max(page - 1, 0)..<min(page + 3, pageCount), id: \.self) { index in
-                        card(index, kind: pages[index], pageCount: pageCount, pet: pet)
+                        card(index, pet: pet)
                             .zIndex(Double(pageCount - index))
                     }
                 }
             }
+            // The two cards peeking below add 28pt. Keep that room inside the layout (rather than
+            // nudging the stack with an offset) so the peeking cards never slide under the button.
+            .padding(.bottom, 28)
             .padding(.horizontal, 32)
-            // The two cards peeking below add 28pt; lift by half so the whole stack sits centered.
-            .offset(y: -14)
+            .padding(.vertical, 12)
             .frame(maxHeight: .infinity)
 
-            PrimaryButton(title: page == pageCount - 1 ? "Start caring for \(pet.name)" : "Next") {
-                if page < pageCount - 1 {
-                    withAnimation(flip) { page += 1 }
-                } else {
-                    onFinish()
+            HStack(spacing: 12) {
+                backButton
+                PrimaryButton(title: page == pageCount - 1 ? "Done" : "Next") {
+                    if page < pageCount - 1 {
+                        withAnimation(flip) { page += 1 }
+                    } else {
+                        onFinish()
+                    }
                 }
             }
             .padding(.horizontal, 24)
@@ -176,6 +183,7 @@ struct MeetThePetView: View {
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
+                // You've already joined by now, so closing just moves on.
                 Button(role: .close) { onFinish() }
             }
             ToolbarItem(placement: .principal) {
@@ -185,15 +193,51 @@ struct MeetThePetView: View {
         .boubaFeedback(trigger: pastThreshold) { _, crossed in crossed ? .boubaSelect : nil }
     }
 
+    /// Back one card. Stays in place on the first card (dimmed) so the Next button never changes width.
+    private var backButton: some View {
+        Button {
+            withAnimation(flip) { page -= 1 }
+        } label: {
+            Image("chevron-left")
+                .font(.bouba(.title3))
+                .fontWeight(.semibold)
+                .foregroundStyle(.primary)
+                .frame(width: 30)
+                .padding(.vertical, 6)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .disabled(page == 0)
+        .accessibilityLabel("Previous card")
+    }
+
+    /// Where this card sits in the stack, e.g. "2/5".
+    private func progressPill(_ index: Int) -> some View {
+        Text("\(index + 1)/\(pageCount)")
+            .font(.bouba(.footnote, .semibold))
+            .monospacedDigit()
+            .foregroundStyle(Color.textSecondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.fieldFill, in: Capsule())
+            .padding(16)
+            .accessibilityLabel("Card \(index + 1) of \(pageCount)")
+    }
+
     // MARK: Stack
 
     @ViewBuilder
-    private func card(_ index: Int, kind: Page, pageCount: Int, pet: Pet) -> some View {
-        let depth = CGFloat(index - page)
+    private func card(_ index: Int, pet: Pet) -> some View {
         let isTop = index == page
         let isGone = index < page
+        // As the top card is dragged away, the cards beneath rise toward its place, so the next
+        // card is already settling in when the flip lands.
+        let progress = min(abs(drag) / threshold, 1)
+        let depth = max(CGFloat(index - page) - (isTop || isGone ? 0 : progress), 0)
 
-        cardContent(kind, pet: pet)
+        cardContent(index, pet: pet)
+        .overlay(alignment: .bottomTrailing) { progressPill(index) }
         // Cards underneath sit a little smaller and peek out below the top one.
         .scaleEffect(isGone || isTop ? 1 : 1 - 0.05 * depth, anchor: .bottom)
         .offset(y: isGone || isTop ? 0 : 14 * depth)
@@ -204,7 +248,7 @@ struct MeetThePetView: View {
         .opacity(isGone ? 0 : 1)
         .allowsHitTesting(isTop)
         .accessibilityHidden(!isTop)
-        .simultaneousGesture(isTop ? dragGesture(pageCount: pageCount) : nil)
+        .simultaneousGesture(isTop ? dragGesture : nil)
         .accessibilityAction(named: "Previous card") {
             guard page > 0 else { return }
             withAnimation(flip) { page -= 1 }
@@ -212,8 +256,8 @@ struct MeetThePetView: View {
     }
 
     @ViewBuilder
-    private func cardContent(_ page: Page, pet: Pet) -> some View {
-        switch page {
+    private func cardContent(_ index: Int, pet: Pet) -> some View {
+        switch pages[index] {
         case .intro: introCard(pet)
         case .routine: routineCard(pet)
         case .important: mustKnowCard(pet)
@@ -222,7 +266,7 @@ struct MeetThePetView: View {
     }
 
     /// Swipe left for the next card, right to go back one.
-    private func dragGesture(pageCount: Int) -> some Gesture {
+    private var dragGesture: some Gesture {
         DragGesture(minimumDistance: 12)
             .onChanged { value in
                 guard abs(value.translation.width) > abs(value.translation.height) || drag != 0 else { return }
@@ -249,7 +293,22 @@ struct MeetThePetView: View {
 
     private func introCard(_ pet: Pet) -> some View {
         MeetCard(title: "Hi, I'm \(pet.name)!") {
-            PetAvatar(pet: pet, size: 120)
+            // A tall photo across the card's full width.
+            Color.clear
+                .frame(height: 280)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    StoredPhoto(path: pet.photoPath) {
+                        pet.color
+                            .overlay {
+                                Image(pet.species.symbol)
+                                    .font(.system(size: 64, weight: .semibold))
+                                    .foregroundStyle(.white)
+                            }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .accessibilityLabel("Photo of \(pet.name)")
                 .padding(.vertical, 4)
             Text(pet.subtitle)
                 .font(.bouba(.body, .semibold))
@@ -285,14 +344,14 @@ struct MeetThePetView: View {
             if !pet.mustNotEat.isEmpty {
                 Text("Never feed me").font(.bouba(.subhead, .semibold))
                 FlowLayout {
-                    ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "xmark") }
+                    ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
                 }
             }
             if !pet.medical.isEmpty {
-                KeyValueRow(symbol: "heart.text.square.fill", label: "Medical notes", value: pet.medical)
+                KeyValueRow(symbol: "first-aid", label: "Medical notes", value: pet.medical)
             }
             ForEach(Array(pet.notes.dropFirst().enumerated()), id: \.offset) { _, note in
-                KeyValueRow(symbol: "info.circle.fill", label: note.title, value: note.body)
+                KeyValueRow(symbol: "info", label: note.title, value: note.body)
             }
         }
     }
@@ -300,13 +359,13 @@ struct MeetThePetView: View {
     private func emergencyCard(_ pet: Pet) -> some View {
         MeetCard(title: "If something's wrong") {
             if !pet.vetClinic.isEmpty {
-                KeyValueRow(symbol: "stethoscope", label: "Vet", value: pet.vetClinic)
+                KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
             }
             if !pet.vetPhone.isEmpty {
-                KeyValueRow(symbol: "phone.fill", label: "Vet phone", value: pet.vetPhone, copyable: true)
+                KeyValueRow(symbol: "phone", label: "Vet phone", value: pet.vetPhone, copyable: true)
             }
             if !pet.vetAddress.isEmpty {
-                KeyValueRow(symbol: "mappin.and.ellipse", label: "Address", value: pet.vetAddress, copyable: true)
+                KeyValueRow(symbol: "map-pin", label: "Address", value: pet.vetAddress, copyable: true)
             }
         }
     }
@@ -329,6 +388,8 @@ private struct MeetCard<Content: View>: View {
             content
         }
         .padding(22)
+        // Room at the bottom for the progress pill in the corner.
+        .padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
 
         if measuring {
@@ -346,6 +407,7 @@ private struct MeetCard<Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
         .clipShape(shape)
-        .cardOutline(shape)
+        // The same lifted look as the Activity task cards.
+        .layeredShadow(shape)
     }
 }

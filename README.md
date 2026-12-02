@@ -12,27 +12,30 @@ SwiftUI, iOS 26 (Liquid Glass), backed by the Supabase project `bouba`.
 ## What's in it
 - **Sign-in**: a phone number and a texted code, then your name.
   After that, "I have a pet" (a profile setup that's mostly taps: species, name and photo, age and size, starter routine, vet, and an optional invite) or "I'm caring for a pet" (your invites, then swipe through "Meet <pet>").
-- **Activity**: pet switcher, ⚠️ emergency info, a week strip, then the day's routine sorted by time.
+- **Activity**: the pet's photo (opens the pets drawer), a date pill that opens a month calendar, ⚠️ emergency info, then the day's routine sorted by time.
+  Swipe sideways to change days; swipe in from the left edge for your pets.
   One tap completes a task; a toast then offers a note.
   A task's sheet lets you say "I'll do it" so nobody doubles up, and shows its recent history.
-  Owners add, edit and delete tasks.
+  Owners add, edit and delete tasks, including from the orange + beside the tab bar.
   Everyone's changes show up live.
 - **Pet profile**: about, must-not-eat, vet and medical, and the care team.
   Owners edit all of it, invite people by phone number (then text them), change roles and remove people; anyone can leave.
-- **Me**: your name and photo, your pets, invites, sign out, delete account.
+- **Me**: your name and photo, your pets, invites, light or dark appearance, sign out, delete account.
+- **Debug panel**: swipe in from the right edge to switch between the new and old Activity header and turn the tab bar's + on or off.
 
-Not built yet, and hidden until the backend models them: history posts and check-ins, notifications, photos and quick answers on completions, sitter dates and permissions, home access, emergency contacts, and task amounts and priorities.
+Not built yet, and hidden until the backend models them: history posts and check-ins, notifications, photos and quick answers on completions, sitter dates and permissions, home access, emergency contacts, scanning care notes, and task amounts and priorities.
 
 ## Structure
 ```
 Bouba/App         App entry, root (launch, sign-in or app), tabs, Allo font + colors
 Bouba/Backend     The only code that talks to Supabase: sign-in, reads, one call per write, photos, live changes
 Bouba/Models      AppStore (loaded data, instant changes that roll back if refused) and labels for PetCareCore's types
-Bouba/Activity    Activity screen, task cards, task detail/editor/note sheets
-Bouba/Pet         Pet profile, edit, invite, care team member
+Bouba/Activity    Activity screen, header calendar, task cards, task detail/editor/note sheets
+Bouba/Pet         Pet profile, edit, invite, care team member, pets drawer, leave or delete
 Bouba/Me          Profile, pets, invites, sign out, delete account
 Bouba/Onboarding  Welcome, phone sign-in, name, create pet, invites + meet the pet
-Bouba/Shared      Reusable components, emergency sheet
+Bouba/Shared      Reusable components, emergency sheet, edge swipes, date range calendar
+Bouba/Debug       The debug panel
 Bouba/Fonts       AlloVariable.ttf (registered at launch)
 ```
 

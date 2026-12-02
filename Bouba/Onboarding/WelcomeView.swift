@@ -49,6 +49,8 @@ struct WelcomeView: View {
                 .padding(.bottom, 12)
             }
             .background(OnboardingBackground())
+            // Warm the haptic engine so the first tap doesn't pay for starting it.
+            .onAppear { Haptics.prepare() }
             .navigationDestination(for: OnboardingRoute.self) { route in
                 switch route {
                 case .phone: PhoneEntryView(path: $path)
@@ -60,6 +62,8 @@ struct WelcomeView: View {
                 }
             }
         }
+        // Onboarding cards don't need shadows.
+        .environment(\.flatCards, true)
         // Signed in without a pet (a relaunch mid-signup, or after leaving their last pet):
         // pick up where they are instead of at the welcome screen.
         .onAppear {
@@ -69,87 +73,14 @@ struct WelcomeView: View {
             if !signedIn { path = [] }
         }
     }
+
 }
 
 extension AppStore {
-    /// Where someone signed in but without a pet goes next.
+    /// Where someone signed in but without a pet goes next. The choice comes before any invites,
+    /// so someone invited can still add a pet of their own, or sign out.
     var nextSignUpStep: OnboardingRoute {
-        if myName.isEmpty { return .name }
-        return invites.isEmpty ? .choice : .join
-    }
-}
-
-// MARK: - Your name
-
-struct NameEntryView: View {
-    @Environment(AppStore.self) private var store
-    @Binding var path: [OnboardingRoute]
-
-    @State private var name = ""
-    @State private var saving = false
-    @State private var error: String?
-    @FocusState private var focused: Bool
-
-    private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("What should we call you?").boubaFont(.largeTitle)
-                Text("This is how you'll show up to the people you care for pets with.")
-                    .font(.boubaSecondary(.body))
-                    .foregroundStyle(Color.textSecondary)
-            }
-
-            TextField("Your name", text: $name)
-                .textContentType(.givenName)
-                .textInputAutocapitalization(.words)
-                .focused($focused)
-                .submitLabel(.continue)
-                .onSubmit(save)
-                .font(.bouba(.title3))
-                .fieldStyle()
-
-            if let error {
-                Text(error)
-                    .font(.bouba(.footnote))
-                    .foregroundStyle(Color.dangerText)
-            }
-
-            Spacer()
-
-            PrimaryButton(title: "Continue", isLoading: saving, action: save)
-                .disabled(trimmed.isEmpty)
-        }
-        .padding(24)
-        .background(OnboardingBackground())
-        .navigationBarTitleDisplayMode(.inline)
-        // Signed in by now, so there's no going back to the code.
-        .navigationBarBackButtonHidden()
-        .onAppear {
-            if name.isEmpty { name = store.myName }
-            focused = true
-        }
-    }
-
-    private func save() {
-        guard !trimmed.isEmpty, !saving else { return }
-        saving = true
-        error = nil
-        Task {
-            do {
-                try await store.updateProfile(name: trimmed, photo: nil)
-                focused = false
-                if store.pets.isEmpty {
-                    path.append(store.invites.isEmpty ? .choice : .join)
-                } else {
-                    store.finishedOnboarding = true
-                }
-            } catch {
-                self.error = error.localizedDescription
-            }
-            saving = false
-        }
+        myName.isEmpty ? .name : .choice
     }
 }
 
@@ -172,19 +103,19 @@ struct OrbitHero: View {
     // Inner ring drifts one way, outer ring the other.
     private let orbiters: [Orbiter] = {
         let inner: [(String, Color)] = [
-            ("cat.fill", .teal),
-            ("tennisball.fill", purple),
-            ("fish.fill", .blue),
-            ("heart.fill", .pink),
+            ("cat", .teal),
+            ("ball", purple),
+            ("fish", .blue),
+            ("heart", .pink),
         ]
         let outer: [(String, Color)] = [
-            ("bird.fill", .yellow),
-            ("pawprint.fill", .boubaOrange),
-            ("hare.fill", .mint),
-            ("carrot.fill", .orange),
-            ("tortoise.fill", .green),
-            ("drop.fill", .cyan),
-            ("leaf.fill", .indigo),
+            ("bird", .yellow),
+            ("paw", .boubaOrange),
+            ("rabbit", .mint),
+            ("carrot", .orange),
+            ("tortoise", .green),
+            ("drop", .cyan),
+            ("leaf", .indigo),
         ]
         return inner.enumerated().map { i, item in
             Orbiter(symbol: item.0, color: item.1, size: 50, radius: 104,
@@ -212,7 +143,7 @@ struct OrbitHero: View {
                         .offset(x: cos(angle) * o.radius, y: sin(angle) * o.radius)
                 }
 
-                Self.bubble("dog.fill", color: .boubaOrange, size: 128)
+                Self.bubble("dog", color: .boubaOrange, size: 128)
             }
         }
         .frame(height: 370)
@@ -220,7 +151,7 @@ struct OrbitHero: View {
     }
 
     static func bubble(_ symbol: String, color: Color, size: CGFloat) -> some View {
-        Image(systemName: symbol)
+        Image(symbol)
             .font(.system(size: size * 0.44, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
@@ -244,10 +175,12 @@ struct RoleChoiceView: View {
                 .boubaFont(.largeTitle)
                 .padding(.bottom, 8)
 
-            choice(.owner, symbol: "house.fill", title: "I have a pet",
+            choice(.owner, symbol: "house", title: "I have a pet",
                    detail: "Set up a profile and then invite people to help.")
-            choice(.caretaker, symbol: "heart.fill", title: "I'm caring for a pet",
-                   detail: "Join a pet an owner invited your number to.")
+            choice(.caretaker, symbol: "heart", title: "I'm caring for a pet",
+                   detail: store.invites.isEmpty
+                       ? "Join a pet an owner invited your number to."
+                       : "You're invited to join \(store.invites.map(\.petName).formatted(.list(type: .and))).")
 
             Spacer()
 
@@ -263,6 +196,7 @@ struct RoleChoiceView: View {
         .padding(24)
         .background(OnboardingBackground())
         .navigationBarTitleDisplayMode(.inline)
+        // Signed in by now: there's no going back to the code, only signing out.
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -275,14 +209,12 @@ struct RoleChoiceView: View {
     }
 
     private func choice(_ value: Role, symbol: String, title: String, detail: String) -> some View {
-        let isSelected = role == value
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        return Button {
+        SelectionCard(isSelected: role == value) {
             role = value
-        } label: {
+        } content: {
             // Icon, text and checkmark share one vertical center line.
             HStack(alignment: .center, spacing: 16) {
-                Image(systemName: symbol)
+                Image(symbol)
                     .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(Color.boubaOrange)
                     .frame(width: 36)
@@ -291,23 +223,7 @@ struct RoleChoiceView: View {
                     Text(detail).font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.leading)
                 }
-                Spacer(minLength: 0)
-                // Space is kept for the checkmark so the text doesn't reflow when it appears.
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Color.boubaOrange)
-                    .opacity(isSelected ? 1 : 0)
-                    .instantSelection()
             }
-            .padding(16)
-            .background(Color(.systemBackground), in: shape)
-            .overlay {
-                shape.strokeBorder(isSelected ? Color.boubaOrange : Color(.systemGray5),
-                                   lineWidth: isSelected ? 2 : 1)
-            }
-            .contentShape(shape)
         }
-        .buttonStyle(CardPressStyle())
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

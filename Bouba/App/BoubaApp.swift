@@ -19,9 +19,41 @@ struct BoubaApp: App {
     }
 }
 
+/// The app's light/dark setting, chosen on the Me tab. Stored in UserDefaults so it survives relaunch.
+enum AppAppearance: String, CaseIterable, Identifiable {
+    case light, dark, system
+    var id: String { rawValue }
+    static let storageKey = "appearance"
+
+    var title: String {
+        switch self {
+        case .light: "Light"
+        case .dark: "Dark"
+        case .system: "System"
+        }
+    }
+
+    var interfaceStyle: UIUserInterfaceStyle {
+        switch self {
+        case .light: .light
+        case .dark: .dark
+        case .system: .unspecified
+        }
+    }
+
+    /// Overrides the style on every window, so sheets, full-screen covers and UIKit-drawn colors follow too
+    /// (`.preferredColorScheme(nil)` doesn't reliably hand control back to the system).
+    @MainActor func apply() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.overrideUserInterfaceStyle = interfaceStyle }
+        }
+    }
+}
+
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     private var showsApp: Bool {
@@ -31,22 +63,26 @@ struct RootView: View {
     var body: some View {
         let _ = AlloFont.setContentSize(dynamicTypeSize)
         ZStack {
-            // Finishing onboarding slides it down off the screen, revealing the Activity
-            // screen already in place underneath.
+            // Finishing onboarding slides it down off the screen (a fade with Reduce Motion), revealing the
+            // Activity screen already in place underneath.
             if store.phase == .launching {
                 LaunchView()
             } else if let error = store.loadError, !store.hasLoaded {
                 LoadFailedView(message: error)
             } else if showsApp {
                 MainTabView()
+                    // Swipe in from the left edge, or tap the pet's photo, for the pets drawer.
+                    .petDrawer()
                     .transition(.identity)
             } else {
                 WelcomeView()
-                    .transition(.move(edge: .bottom))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom))
                     .zIndex(1)
             }
         }
-        .animation(.spring(duration: 0.5, bounce: 0), value: showsApp)
+        .animation(.boubaScreen, value: showsApp)
+        // Swipe in from the right edge for the debug switches.
+        .debugPanel()
         // Meeting a pet just joined during onboarding opens over everything, so finishing can
         // reveal the app that's already underneath.
         .fullScreenCover(isPresented: Binding(
@@ -74,6 +110,7 @@ struct RootView: View {
             if new == .active && old == .background { store.becameActive() }
         }
         .font(.bouba(.body))
+        .onChange(of: store.appearance, initial: true) { _, new in new.apply() }
         // Allo is built at a fixed size per text-size setting, so rebuild the tree when it changes.
         .id(dynamicTypeSize)
     }
@@ -84,7 +121,7 @@ private struct LaunchView: View {
     var body: some View {
         ZStack {
             Color(.systemBackground).ignoresSafeArea()
-            OrbitHero.bubble("dog.fill", color: .boubaOrange, size: 128)
+            OrbitHero.bubble("dog", color: .boubaOrange, size: 128)
         }
     }
 }
@@ -96,7 +133,7 @@ private struct LoadFailedView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("Can't reach Bouba", systemImage: "wifi.exclamationmark")
+            Label("Can't reach Bouba", image: "warning")
         } description: {
             Text(message).font(.boubaSecondary(.body))
         } actions: {
@@ -113,35 +150,99 @@ private struct LoadFailedView: View {
 
 struct MainTabView: View {
     @Environment(AppStore.self) private var store
-    @State private var selection = 0
+    /// Kept in the store so the pet drawer can open the pet's profile.
+    private var selection: Binding<Int> { Bindable(store).selectedTab }
+    @State private var showNewTask = false
+
+    /// With the action button on, the system tab bar is swapped for `GlassTabBar`, which leaves room for
+    /// the orange button beside it (the system bar has no slot for one).
+    private var customBar: Bool { store.showTabActionButton }
 
     var body: some View {
-        TabView(selection: $selection) {
-            Tab(value: 0) {
-                ActivityView().tint(Color.primary)
-            } label: { tabIcon("Activity", "list.bullet.clipboard", 0) }
-            Tab(value: 1) {
-                PetProfileView().tint(Color.primary)
-            } label: { tabIcon(store.pet.name, petSymbol, 1) }
-            Tab(value: 2) {
-                MeView().tint(Color.primary)
-            } label: { tabIcon("Me", "person.crop.circle", 2) }
+        GeometryReader { geo in
+            TabView(selection: selection) {
+                Tab(value: 0) {
+                    tabPage(ActivityView(), safeBottom: geo.safeAreaInsets.bottom)
+                        .environment(\.isSelectedTab, store.selectedTab == 0)
+                } label: { tabIcon("Activity", "clipboard", 0) }
+                Tab(value: 1) {
+                    tabPage(PetProfileView(), safeBottom: geo.safeAreaInsets.bottom)
+                } label: { tabIcon(store.pet.name, petSymbol, 1) }
+                Tab(value: 2) {
+                    tabPage(MeView(), safeBottom: geo.safeAreaInsets.bottom)
+                } label: { tabIcon("Me", "person-circle", 2) }
+            }
+            .tabBarMinimizeBehavior(.never)
+            .tint(Color.primary)
+            .overlay(alignment: .bottom) {
+                if customBar {
+                    GlassTabBar(selection: selection, items: [
+                        .init(title: "Activity", symbol: "clipboard", tag: 0),
+                        .init(title: store.pet.name, symbol: petSymbol, tag: 1),
+                        .init(title: "Me", symbol: "person-circle", tag: 2),
+                    ]) {
+                        // Owners add a task from anywhere. Sitters can't change the routine, so they get none.
+                        if store.isOwner {
+                            TabActionButton(onAddTask: addTask)
+                        }
+                    }
+                    .overlay { if store.activityCalendarOpen { calendarDim } }
+                    .padding(.horizontal, TabBarMetrics.inset)
+                    .padding(.bottom, TabBarMetrics.inset)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                }
+            }
         }
-        .tabBarMinimizeBehavior(.never)
-        .tint(Color.primary)
+        // Reaches the screen's bottom edge, so the bar above can sit 21pt from it like the system bar.
+        // The pages inside still see the safe area. Without this the bar's own `ignoresSafeArea` had
+        // nothing to ignore, the bar sat 34pt higher than `tabBarInset` assumes, and the pages' bottom
+        // pills and toasts slid under it.
+        .ignoresSafeArea(.container, edges: .bottom)
+        .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: store.pet.id).solidSheet() }
     }
 
-    /// The pet's species symbol without its fill, e.g. "dog".
-    private var petSymbol: String {
-        store.pet.species.symbol.replacingOccurrences(of: ".fill", with: "")
+    /// A tab's page. Under the custom bar, the system bar is hidden and the page keeps clear of the custom one.
+    private func tabPage(_ page: some View, safeBottom: CGFloat) -> some View {
+        page
+            .tint(Color.primary)
+            .toolbarVisibility(customBar ? .hidden : .automatic, for: .tabBar)
+            // Read by `.tabBarInset()` inside each page's NavigationStack; an inset applied out here
+            // doesn't reach through it.
+            .environment(\.tabBarInset, customBar ? max(0, TabBarMetrics.height + TabBarMetrics.inset - safeBottom) : 0)
     }
 
-    /// Icon-only tab: the filled symbol in black when selected, the outline dimmed when not.
+    /// The same light dim the Activity page gets behind its open calendar, laid over the bar's two shapes.
+    /// A tap on it closes the calendar instead of switching tabs.
+    private var calendarDim: some View {
+        let dim = Color.black.opacity(0.12)
+        return HStack(spacing: 12) {
+            Capsule().fill(dim)
+            Circle().fill(dim).frame(width: TabBarMetrics.height)
+        }
+        .frame(height: TabBarMetrics.height)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            withAnimation(.spring(duration: 0.4, bounce: 0.12)) { store.activityCalendarOpen = false }
+        }
+        .transition(.opacity)
+        .accessibilityLabel("Close calendar")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func addTask() {
+        store.selectedTab = 0
+        showNewTask = true
+    }
+
+    /// The pet's species icon, e.g. "dog".
+    private var petSymbol: String { store.pet.species.symbol }
+
+    /// Icon-only tab: the solid twin ("dog-fill") in black when selected, the line drawing ("dog-line") dimmed when not.
     /// The glass tab bar forces the fill variant and its own tint onto symbol images, so each
     /// icon is drawn into a plain bitmap first; the tab bar then shows it exactly as drawn.
     private func tabIcon(_ title: String, _ symbol: String, _ tag: Int) -> some View {
-        let selected = selection == tag
-        let image = Self.bitmap(symbol: selected ? symbol + ".fill" : symbol,
+        let selected = store.selectedTab == tag
+        let image = Self.bitmap(symbol: selected ? symbol + "-fill" : symbol + "-line",
                                 color: selected ? .label : UIColor.label.withAlphaComponent(0.35))
         return Label { Text(title) } icon: { Image(uiImage: image) }
             .labelStyle(.iconOnly)
@@ -149,11 +250,120 @@ struct MainTabView: View {
 
     private static func bitmap(symbol: String, color: UIColor) -> UIImage {
         let config = UIImage.SymbolConfiguration(pointSize: 21, weight: .medium)
-        guard let symbolImage = UIImage(systemName: symbol, withConfiguration: config)?
+        guard let symbolImage = UIImage(named: symbol, in: nil, with: config)?
             .withTintColor(color, renderingMode: .alwaysOriginal) else { return UIImage() }
         let rendered = UIGraphicsImageRenderer(size: symbolImage.size).image { _ in
             symbolImage.draw(at: .zero)
         }
         return rendered.withRenderingMode(.alwaysOriginal)
+    }
+}
+
+/// The primary action beside the tab bar, in orange glass: an owner adds a task to the routine.
+struct TabActionButton: View {
+    var onAddTask: () -> Void
+
+    static var size: CGFloat { TabBarMetrics.height }
+
+    var body: some View {
+        Button(action: onAddTask) {
+            Image("plus")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: Self.size - 14, height: Self.size - 14)
+                .contentShape(Circle())
+                .accessibilityLabel("Add a task")
+        }
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.circle)
+        .tint(Color.boubaOrange)
+    }
+}
+
+/// A stand-in for the system tab bar, drawn the same way (a glass capsule, icon-only tabs, the selected one
+/// on a sliding gray pill) but with an accessory beside it, as the system bar does for search.
+enum TabBarMetrics {
+    static let height: CGFloat = 62
+    /// Distance from the screen's sides and bottom, as the system bar sits.
+    static let inset: CGFloat = 21
+}
+
+struct TabBarItem: Identifiable {
+    let title: String
+    let symbol: String
+    let tag: Int
+    var id: Int { tag }
+}
+
+struct GlassTabBar<Accessory: View>: View {
+    @Binding var selection: Int
+    let items: [TabBarItem]
+    @ViewBuilder var accessory: Accessory
+
+    @Namespace private var pill
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+
+    var body: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                HStack(spacing: 0) {
+                    ForEach(items) { item in tab(item) }
+                }
+                .padding(4)
+                .frame(height: TabBarMetrics.height)
+                .glassEffect(.regular.interactive(), in: .capsule)
+
+                // Above the tabs: an owner's menu opens out of the button over the capsule, and its
+                // lower item would otherwise lose taps to the tabs underneath.
+                accessory
+                    .zIndex(1)
+            }
+        }
+    }
+
+    private func tab(_ item: TabBarItem) -> some View {
+        let selected = selection == item.tag
+        return Button {
+            withAnimation(reduceMotion ? nil : .boubaMove) { selection = item.tag }
+        } label: {
+            Image(item.symbol + (selected ? "-fill" : "-line"))
+                .font(.system(size: 21, weight: .medium))
+                .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.35))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    if selected {
+                        Capsule()
+                            .fill(Color.primary.opacity(0.08))
+                            .matchedGeometryEffect(id: "pill", in: pill)
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(InstantSelectStyle())
+        .accessibilityLabel(item.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+extension EnvironmentValues {
+    /// Room to leave at the bottom of a tab's page for the custom tab bar; 0 under the system bar.
+    @Entry var tabBarInset: CGFloat = 0
+}
+
+extension View {
+    /// Keeps a tab page's content and bottom overlays clear of the custom tab bar.
+    func tabBarInset() -> some View { modifier(TabBarInsetModifier()) }
+}
+
+private struct TabBarInsetModifier: ViewModifier {
+    @Environment(\.tabBarInset) private var inset
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if inset > 0 {
+                Color.clear.frame(height: inset).allowsHitTesting(false)
+            }
+        }
     }
 }

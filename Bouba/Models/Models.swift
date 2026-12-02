@@ -20,9 +20,9 @@ extension Species {
 
     var symbol: String {
         switch self {
-        case .dog: "dog.fill"
-        case .cat: "cat.fill"
-        case .other, .unknown: "pawprint.fill"
+        case .dog: "dog"
+        case .cat: "cat"
+        case .other, .unknown: "paw"
         }
     }
 }
@@ -128,16 +128,16 @@ extension TaskKind {
 
     var symbol: String {
         switch self {
-        case .food: "fork.knife"
-        case .water: "drop.fill"
-        case .medication: "pills.fill"
-        case .bathroom: "tree.fill"
-        case .walk: "figure.walk"
-        case .play: "tennisball.fill"
+        case .food: "bowl"
+        case .water: "drop"
+        case .medication: "pill"
+        case .bathroom: "tree"
+        case .walk: "walk"
+        case .play: "ball"
         case .litter: "sparkles"
-        case .treat: "heart.fill"
-        case .grooming: "scissors"
-        case .custom, .unknown: "star.fill"
+        case .treat: "bone"
+        case .grooming: "comb"
+        case .custom, .unknown: "star"
         }
     }
 
@@ -212,8 +212,8 @@ extension Role {
 
     var symbol: String {
         switch self {
-        case .owner: "person.2.fill"
-        case .sitter, .unknown: "heart.circle.fill"
+        case .owner: "people"
+        case .sitter, .unknown: "heart"
         }
     }
 }

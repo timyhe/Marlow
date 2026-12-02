@@ -5,112 +5,128 @@ struct MeView: View {
     @Environment(AppStore.self) private var store
     @State private var showInvites = false
     @State private var showEditProfile = false
+    @State private var removal: PetRemoval?
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
     @State private var deleting = false
 
+    /// Your photo, with a small gray pencil badge in the corner (matches the pet namecard).
+    @ViewBuilder private var profileAvatar: some View {
+        if let me = store.me {
+            InitialsAvatar(person: me, size: 58)
+                .overlay(alignment: .bottomTrailing) {
+                    Button { showEditProfile = true } label: {
+                        Image("pencil")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.primary)
+                            .frame(width: 28, height: 28)
+                            .background(Color.fieldFill, in: Circle())
+                            .overlay(Circle().strokeBorder(Color(.systemBackground), lineWidth: 3))
+                            // A 44pt tap target around the 28pt badge.
+                            .frame(width: 44, height: 44)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .offset(x: 14, y: 12)
+                    .accessibilityLabel("Edit your name and photo")
+                }
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-              // White page with gray rows, instead of the default gray page with white rows.
-              Group {
-                Section {
-                    Button { showEditProfile = true } label: {
-                        HStack(spacing: 14) {
-                            if let me = store.me {
-                                InitialsAvatar(person: me, size: 58)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(store.me?.displayName ?? "").font(.bouba(.title2))
-                                if let phone = store.me?.phone {
-                                    Text(phone.formatted)
-                                        .font(.boubaSecondary(.body))
-                                        .foregroundStyle(Color.textSecondary)
-                                }
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.vertical, 4)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Edit your name and photo")
-                }
+            ScrollView {
+                VStack(spacing: 24) {
+                    PageTitle("Me")
 
-                Section {
-                    ForEach(store.pets) { pet in
-                        Button {
-                            store.selectedPetID = pet.id
-                        } label: {
-                            // Avatar matches the list's icon size, and the 16pt gap puts the names on the
-                            // same edge as "Invites" below.
-                            HStack(spacing: 16) {
-                                PetAvatar(pet: pet, size: 24)
+                    // Profile: the same card as the Pet page's namecard, with the same pencil badge.
+                    HStack(spacing: 14) {
+                        profileAvatar
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(store.me?.displayName ?? "").font(.bouba(.title2)).foregroundStyle(.primary)
+                            if let phone = store.me?.phone {
+                                Text(phone.formatted)
+                                    .font(.boubaSecondary(.body))
+                                    .foregroundStyle(Color.textSecondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .card(padding: 20)
+
+                    InfoCard(title: "Pets") {
+                        ForEach(store.pets) { pet in
+                            HStack(spacing: InfoCardMetrics.gap) {
+                                PetAvatar(pet: pet, size: InfoCardMetrics.iconColumn)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(pet.name).font(.bouba(.callout, .semibold))
                                     Text("\(store.isOwner(of: pet.id) ? "Owner" : "Sitter") · \(pet.subtitle)")
                                         .font(.boubaSecondary(.subhead))
                                         .foregroundStyle(Color.textSecondary)
                                 }
-                                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                                 Spacer()
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(Color.boubaOrange)
-                                    .opacity(pet.id == store.pet.id ? 1 : 0)
-                                    .instantSelection()
-                                    .accessibilityHidden(pet.id != store.pet.id)
+                                Menu {
+                                    PetRemovalMenuItem(pet: pet) { removal = $0 }
+                                } label: {
+                                    // The same three dots as the pet drawer's menu.
+                                    HStack(spacing: 3) {
+                                        ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 4, height: 4) }
+                                    }
+                                    .foregroundStyle(.primary)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .padding(.trailing, -12)
+                                .accessibilityLabel("More for \(pet.name)")
                             }
                         }
-                        .tint(Color.primary)
-                        .boubaFeedback(trigger: store.selectedPetID) { _, new in new == pet.id ? .boubaSelect : nil }
-                    }
-                    Button { showInvites = true } label: {
-                        HStack {
-                            Label("Invites", systemImage: "envelope")
-                            Spacer()
-                            if !store.invites.isEmpty {
-                                Text("\(store.invites.count)")
-                                    .font(.bouba(.footnote, .semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 8)
-                                    .frame(minWidth: 22, minHeight: 22)
-                                    .background(Color.boubaOrange, in: Capsule())
+                        Hairline()
+                        Button { showInvites = true } label: {
+                            HStack(spacing: InfoCardMetrics.gap) {
+                                Image("envelope-open")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .frame(width: InfoCardMetrics.iconColumn)
+                                    .foregroundStyle(Color.textTertiary)
+                                Text("Invites").font(.bouba(.callout, .semibold))
+                                Spacer()
+                                if !store.invites.isEmpty {
+                                    Text("\(store.invites.count)")
+                                        .font(.bouba(.footnote, .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 8)
+                                        .frame(minWidth: 22, minHeight: 22)
+                                        .background(Color.boubaOrange, in: Capsule())
+                                }
                             }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(CardPressStyle())
                     }
-                } header: {
-                    header("Pets")
-                }
 
-                Section {
-                    Button(role: .destructive) {
-                        confirmSignOut = true
-                    } label: {
-                        Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                            .foregroundStyle(Color.red)
+                    InfoCard(title: "Appearance") {
+                        AppearancePicker()
                     }
-                    Button(role: .destructive) {
-                        confirmDelete = true
-                    } label: {
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        row("Sign out", icon: "sign-out", color: .dangerText) { confirmSignOut = true }
+                        Hairline()
                         HStack {
-                            Label("Delete account", systemImage: "trash")
-                                .foregroundStyle(Color.red)
-                            Spacer()
+                            row("Delete account", icon: "trash", color: .dangerText) { confirmDelete = true }
+                                .disabled(deleting)
                             if deleting { ProgressView() }
                         }
                     }
-                    .disabled(deleting)
+                    .card(padding: 18)
                 }
-              }
-              .listRowBackground(Color.fieldFill)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 40)
             }
-            .scrollContentBackground(.hidden)
-            .background(Color(.systemBackground))
-            .navigationTitle("Me")
+            .background(Color.pageBackground)
+            .toolbar(.hidden, for: .navigationBar)
+            .tabBarInset()
             .refreshable { await store.reload() }
+            .petRemovalConfirmation($removal)
             .confirmationDialog("Sign out of Bouba?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) { Task { await store.signOut() } }
             }
@@ -125,121 +141,214 @@ struct MeView: View {
             } message: {
                 Text("Pets only you own are deleted with their routines and history. You leave every other pet's team. This can\u{2019}t be undone.")
             }
+            .sheet(isPresented: $showEditProfile) {
+                NavigationStack { EditProfileView() }
+                    .solidSheet()
+            }
             .sheet(isPresented: $showInvites) {
                 NavigationStack {
                     InvitesView(onFinish: { showInvites = false })
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Close", systemImage: "xmark") { showInvites = false }
+                                Button("Close", icon: "cross") { showInvites = false }
                             }
                         }
                 }
                 .solidSheet()
             }
-            .sheet(isPresented: $showEditProfile) {
-                EditProfileSheet().solidSheet()
-            }
         }
     }
 
-    private func header(_ text: String) -> some View {
-        Text(text).formHeaderStyle()
+    /// A tappable row with an icon in the card's icon column.
+    private func row(_ title: String, icon: String, color: Color = .primary,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: InfoCardMetrics.gap) {
+                Image(icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: InfoCardMetrics.iconColumn)
+                    // Icons sit back in light gray; a colored row (Sign out) keeps its color.
+                    .foregroundStyle(color == .primary ? Color.textTertiary : color)
+                Text(title).font(.bouba(.callout, .semibold))
+                Spacer()
+            }
+            .foregroundStyle(color)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardPressStyle())
     }
 }
 
 // MARK: - Edit profile
 
-struct EditProfileSheet: View {
+/// Change your name and photo. Nothing is saved until Save, so Cancel leaves everything as it was.
+private struct EditProfileView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
+    @State private var image: UIImage?
     @State private var photoItem: PhotosPickerItem?
-    @State private var photo: UIImage?
+    @State private var loaded = false
     @State private var saving = false
     @State private var error: String?
-    @State private var loaded = false
+    @FocusState private var nameFocused: Bool
 
-    private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         let color = store.me?.color ?? .boubaOrange
         let photoPath = store.me?.photoPath
-        NavigationStack {
-            Form {
-                Section {
-                    HStack {
-                        Spacer()
-                        PhotosPicker(selection: $photoItem, matching: .images) {
-                            VStack(spacing: 8) {
-                                InitialsAvatar(name: trimmed.isEmpty ? "?" : trimmed, color: color,
-                                               size: 100, photoPath: photoPath, picked: photo)
-                                Text("Change photo").font(.bouba(.footnote, .semibold))
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        Spacer()
-                    }
+        let savedName = store.myName
+        VStack(spacing: 24) {
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                ZStack(alignment: .bottomTrailing) {
+                    InitialsAvatar(name: trimmed.isEmpty ? savedName : trimmed, color: color, size: 120,
+                                   photoPath: photoPath, picked: image)
+                    Image("camera")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color(.systemGray))
+                        .frame(width: 32, height: 32)
+                        .background(Color(.systemGray5), in: Circle())
+                        .padding(3)
+                        .background(Color(.systemBackground), in: Circle())
                 }
-                .listRowBackground(Color.clear)
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Change photo")
+            .frame(maxWidth: .infinity)
 
-                Section {
-                    TextField("Your name", text: $name).font(.alloInput)
-                        .textContentType(.givenName)
-                        .textInputAutocapitalization(.words)
-                } header: {
-                    Text("Name").formHeaderStyle()
-                } footer: {
-                    if let error {
-                        Text(error).font(.bouba(.footnote)).foregroundStyle(Color.dangerText)
-                    } else {
-                        Text("Everyone you care for pets with sees this.").formFooterStyle()
-                    }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Name").font(.bouba(.body, .semibold))
+                TextField("Your name", text: $name)
+                    .textContentType(.givenName)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .focused($nameFocused)
+                    .submitLabel(.done)
+                    .onSubmit(save)
+                    .font(.bouba(.title3))
+                    .fieldStyle()
+                Text(error ?? "Everyone you care for pets with sees this.")
+                    .font(.boubaSecondary(.footnote))
+                    .foregroundStyle(error == nil ? Color.textSecondary : Color.dangerText)
+                    .padding(.horizontal, 4)
+            }
+
+            Spacer()
+        }
+        .padding(24)
+        .background(Color(.systemBackground))
+        .navigationTitle("Edit profile")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", icon: "cross") { dismiss() }
+                    .tint(Color.primary)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                if saving {
+                    ProgressView()
+                } else {
+                    Button("Save", action: save)
+                        .font(.bouba(.callout, .semibold))
+                        .disabled(trimmed.isEmpty)
                 }
             }
-            .navigationTitle("Profile")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if saving {
-                        ProgressView()
-                    } else {
-                        Button("Save", systemImage: "checkmark", action: save)
-                            .disabled(trimmed.isEmpty)
-                    }
-                }
-            }
-            .onAppear {
-                guard !loaded else { return }
-                name = store.myName
-                loaded = true
-            }
-            .onChange(of: photoItem) { _, item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                       let image = UIImage(data: data) {
-                        photo = image
-                    }
+        }
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            name = store.myName
+        }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self),
+                   let picked = UIImage(data: data) {
+                    image = picked
                 }
             }
         }
     }
 
     private func save() {
+        guard !trimmed.isEmpty, !saving else { return }
         saving = true
         error = nil
         Task {
             do {
-                try await store.updateProfile(name: trimmed, photo: photo)
+                try await store.updateProfile(name: trimmed, photo: image)
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
             }
             saving = false
+        }
+    }
+}
+
+// MARK: - Appearance
+
+/// Three white tiles (Light, Dark, System), each with its icon and label inside. The chosen one's
+/// light gray border turns into an orange ring, and its label turns orange.
+private struct AppearancePicker: View {
+    @Environment(AppStore.self) private var store
+    private var appearance: AppAppearance { store.appearance }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(AppAppearance.allCases) { option in
+                let selected = option == appearance
+                Button {
+                    store.appearance = option
+                } label: {
+                    AppearanceTile(option: option, isSelected: selected)
+                }
+                .buttonStyle(InstantSelectStyle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(option.title)
+                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .boubaFeedback(.boubaSelect, trigger: appearance)
+    }
+}
+
+private struct AppearanceTile: View {
+    let option: AppAppearance
+    let isSelected: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        VStack(spacing: 6) {
+            Image(option.icon)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(isSelected ? Color.boubaOrange : Color.textTertiary)
+            Text(option.title)
+                .font(.bouba(.subhead, .semibold))
+                .foregroundStyle(isSelected ? Color.boubaOrangeText : Color.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .background(Color(.systemBackground), in: shape)
+        .overlay {
+            shape.strokeBorder(isSelected ? Color.boubaOrange : Color(.systemGray5),
+                               lineWidth: isSelected ? 2 : 1)
+        }
+        .instantSelection()
+        .contentShape(shape)
+    }
+}
+
+private extension AppAppearance {
+    var icon: String {
+        switch self {
+        case .light: "sun"
+        case .dark: "moon"
+        case .system: "smartphone"
         }
     }
 }

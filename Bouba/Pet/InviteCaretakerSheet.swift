@@ -17,12 +17,16 @@ struct InviteCaretakerSheet: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let sent {
-                    InviteReadyView(name: sent.trimmedName, phone: sent.phone!, petName: pet.name) { dismiss() }
+                if let sent, let phone = sent.phone {
+                    InviteReadyView(name: sent.trimmedName, phone: phone, petName: pet.name) { dismiss() }
+                        .transition(.push(from: .trailing))
                 } else {
-                    Form {
+                    // The app's own cards on the page background instead of a system Form,
+                    // so the sheet looks like the rest of Bouba.
+                    SheetForm {
                         InviteFormSections(form: $form, petName: pet.name, error: error)
                     }
+                    .transition(.push(from: .trailing))
                 }
             }
             .navigationTitle(sent == nil ? "Invite to \(pet.name)'s team" : "")
@@ -30,7 +34,7 @@ struct InviteCaretakerSheet: View {
             .toolbar {
                 if sent == nil {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel", systemImage: "xmark") { dismiss() }
+                        Button("Cancel", icon: "cross") { dismiss() }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         if sending {
@@ -38,6 +42,7 @@ struct InviteCaretakerSheet: View {
                         } else {
                             Button("Invite", action: send)
                                 .disabled(!form.isComplete)
+                                .tint(Color.boubaOrange)
                         }
                     }
                 }
@@ -52,7 +57,7 @@ struct InviteCaretakerSheet: View {
         Task {
             do {
                 try await store.invite(to: pet.id, phone: phone, name: form.trimmedName, role: form.role)
-                withAnimation { sent = form }
+                withAnimation(.boubaMove) { sent = form }
             } catch {
                 self.error = error.localizedDescription
             }
@@ -72,44 +77,44 @@ struct InviteForm: Equatable {
     var isComplete: Bool { !trimmedName.isEmpty && phone != nil }
 }
 
-/// The invite form's fields, shared by the invite sheet and the last step of adding a pet.
+/// The invite form's fields.
 struct InviteFormSections: View {
     @Binding var form: InviteForm
     let petName: String
     var error: String?
 
     var body: some View {
-        Section {
-            TextField("Their name", text: $form.name).font(.alloInput)
+        FormGroup("Who's helping?", footer: footer) {
+            TextField("Their name", text: $form.name)
                 .textContentType(.name)
                 .textInputAutocapitalization(.words)
-            TextField("Phone, like \(PhoneFormat.example)", text: $form.phoneText).font(.alloInput)
-                .textContentType(.telephoneNumber)
-                .keyboardType(.phonePad)
-                .formatsPhoneNumber($form.phoneText)
-        } header: {
-            Text("Who's helping?").formHeaderStyle()
-        } footer: {
-            if let error {
-                Text(error).font(.bouba(.footnote)).foregroundStyle(Color.dangerText)
-            } else if !form.phoneText.isEmpty && form.phone == nil {
-                Text("Enter a 10-digit US number, or start with + and the country code.").formFooterStyle()
-            } else {
-                Text("They'll join by signing in to Bouba with this number.").formFooterStyle()
-            }
+                .fieldStyle()
+            PhoneNumberField(text: $form.phoneText)
+                .fieldStyle()
         }
 
-        Section(styledHeader: "Role") {
+        FormCard("Role") {
             ForEach(Role.choices, id: \.self) { role in
+                if role != Role.choices.first { FormDivider() }
                 RoleRow(role: role, isSelected: form.role == role) {
                     withAnimation(.snappy) { form.role = role }
                 }
             }
         }
     }
+
+    private var footer: Text {
+        if let error {
+            return Text(error).foregroundStyle(Color.dangerText)
+        }
+        if PhoneFormat.isHopeless(form.phoneText) {
+            return Text("Enter a 10-digit US number, or start with + and the country code.")
+        }
+        return Text("They'll join by signing in to Bouba with this number.")
+    }
 }
 
-/// A role to pick: icon, name, what it can do, and a check when it's the one.
+/// One role in a Role card: empty circle when off, filled check when on.
 struct RoleRow: View {
     let role: Role
     let isSelected: Bool
@@ -118,23 +123,25 @@ struct RoleRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: role.symbol)
+                Image(role.symbol)
                     .font(.system(size: 20))
                     .foregroundStyle(Color.boubaOrange)
                     .frame(width: 30)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(role.inviteLabel).font(.bouba(.callout, .semibold))
+                    Text(role.inviteLabel).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
                     Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.leading)
                 }
-                Spacer()
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                Spacer(minLength: 0)
+                Image(isSelected ? "check-circle" : "circle")
                     .font(.system(size: 22))
                     .foregroundStyle(isSelected ? Color.boubaOrange : Color(.systemGray3))
                     .instantSelection()
             }
+            .formRow()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InstantSelectStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         // Only the row that becomes selected plays it, so a change gives one haptic.
         .boubaFeedback(trigger: isSelected) { _, new in new ? .boubaSelect : nil }
@@ -157,7 +164,7 @@ struct InviteReadyView: View {
             Spacer()
             ZStack {
                 Circle().fill(Color.boubaOrange.opacity(0.15)).frame(width: 140, height: 140)
-                Image(systemName: "envelope.open.fill")
+                Image("envelope-open")
                     .font(.system(size: 56))
                     .foregroundStyle(Color.boubaOrange)
                     .symbolEffect(.bounce, options: .nonRepeating)
@@ -191,6 +198,8 @@ struct TextInviteButton: View {
     let name: String
     let phone: PhoneNumber
     let petName: String
+    /// Orange when it's the screen's main action; glass when another button is.
+    var isPrimary = true
 
     @State private var composing = false
 
@@ -206,17 +215,27 @@ struct TextInviteButton: View {
                 ShareLink(item: message) { label }
             }
         }
-        .buttonStyle(.glassProminent)
-        .tint(Color.ink)
-        .controlSize(.large)
+        .modifier(TextInviteButtonStyle(isPrimary: isPrimary))
     }
 
     private var label: some View {
-        Label("Text \(name)", systemImage: "message.fill")
+        Label("Text \(name)", image: "message-line")
             .font(.bouba(.title3))
-            .foregroundStyle(Color.onInk)
+            .foregroundStyle(isPrimary ? Color.white : Color.primary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
+    }
+}
+
+private struct TextInviteButtonStyle: ViewModifier {
+    let isPrimary: Bool
+
+    func body(content: Content) -> some View {
+        if isPrimary {
+            content.buttonStyle(.glassProminent).tint(Color.boubaOrange).controlSize(.large)
+        } else {
+            content.buttonStyle(.glass).controlSize(.large)
+        }
     }
 }
 
@@ -267,13 +286,13 @@ struct MemberSheet: View {
                    let pet = store.pets.first(where: { $0.id == petID }) {
                     form(member, pet: pet)
                 } else {
-                    ContentUnavailableView("No longer on the team", systemImage: "person.slash")
+                    ContentUnavailableView("No longer on the team", image: "people")
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                    Button("Close", icon: "cross") { dismiss() }
                 }
             }
         }
@@ -286,56 +305,52 @@ struct MemberSheet: View {
         let isLastOwner = member.role == .owner && member.isJoined
             && !store.team(of: petID).contains { $0.id != member.id && $0.role == .owner && $0.isJoined }
 
-        return Form {
-            Section {
-                HStack(spacing: 14) {
-                    InitialsAvatar(person: member.person, size: 58)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(isMe ? "\(member.person.displayName) (you)" : member.person.displayName)
-                            .font(.bouba(.title3))
-                        if let phone = member.person.phone {
-                            Text(phone.formatted)
-                                .font(.boubaSecondary(.body))
-                                .foregroundStyle(Color.textSecondary)
-                        }
+        return SheetForm {
+            VStack(spacing: 10) {
+                InitialsAvatar(person: member.person, size: 88)
+                VStack(spacing: 2) {
+                    Text(isMe ? "\(member.person.displayName) (you)" : member.person.displayName)
+                        .font(.bouba(.title3))
+                    if let phone = member.person.phone {
+                        Text(phone.formatted)
+                            .font(.boubaSecondary(.body))
+                            .foregroundStyle(Color.textSecondary)
                     }
-                    Spacer()
-                    if !member.isJoined { StatusBadge(text: "Invited") }
                 }
+                if !member.isJoined { StatusBadge(text: "Invited") }
             }
-            .listRowBackground(Color.clear)
+            .frame(maxWidth: .infinity)
 
             if isOwner {
-                Section {
+                FormCard("Role", footer: isLastOwner
+                         ? Text("\(pet.name) always needs an owner. Make someone else an owner first.") : nil) {
                     ForEach(Role.choices, id: \.self) { role in
+                        if role != Role.choices.first { FormDivider() }
                         RoleRow(role: role, isSelected: member.role == role) {
                             guard role != member.role else { return }
                             Task { await store.setRole(role, of: member.id, on: petID) }
                         }
                         .disabled(isLastOwner && role != .owner)
                     }
-                } header: {
-                    Text("Role").formHeaderStyle()
-                } footer: {
-                    if isLastOwner {
-                        Text("\(pet.name) always needs an owner. Make someone else an owner first.").formFooterStyle()
-                    }
                 }
             }
 
             if !member.isJoined, isOwner, let phone = member.person.phone {
-                Section {
+                FormGroup("", footer: Text("They'll see the invite when they sign in to Bouba with this number.")) {
                     TextInviteButton(name: member.person.displayName, phone: phone, petName: pet.name)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                } footer: {
-                    Text("They'll see the invite when they sign in to Bouba with this number.").formFooterStyle()
                 }
             }
 
             if !isLastOwner {
-                Section {
-                    Button(removeTitle(member, isMe: isMe, pet: pet), role: .destructive) { confirmRemove = true }
+                CardRows {
+                    Button(role: .destructive) { confirmRemove = true } label: {
+                        Label(removeTitle(member, isMe: isMe, pet: pet), image: isMe ? "sign-out" : "cross-circle")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .formRow()
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(CardPressStyle())
+                    .foregroundStyle(.red)
                 }
             }
         }
@@ -384,21 +399,79 @@ enum PhoneFormat {
     }
 }
 
-extension View {
-    /// Rewrites the field's text in US format as it changes. Deleting a ")" or "-" deletes the
-    /// digit before it, so the formatting never gets in the way of backspacing.
-    func formatsPhoneNumber(_ text: Binding<String>) -> some View {
-        onChange(of: text.wrappedValue) { old, new in
-            var input = new
-            let digits = { (s: String) in s.filter { ("0"..."9").contains($0) } }
-            if new.count < old.count, !new.hasPrefix("+"), digits(new) == digits(old), !digits(new).isEmpty {
-                // Only formatting was deleted: take the digit before it too.
-                var d = digits(new)
-                d.removeLast()
-                input = d
-            }
-            let formatted = PhoneFormat.asTyped(input)
-            if formatted != new { text.wrappedValue = formatted }
+/// A phone number field that writes a US number out as it's typed: "(917) 555-0101".
+/// UIKit underneath, because rewriting a SwiftUI field's text from `onChange` drops keystrokes when
+/// typing quickly; here each keystroke is formatted in the same step it's applied.
+struct PhoneNumberField: UIViewRepresentable {
+    @Binding var text: String
+    var placeholder = "Phone, like \(PhoneFormat.example)"
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.delegate = context.coordinator
+        field.keyboardType = .phonePad
+        field.textContentType = .telephoneNumber
+        field.font = AlloFont.uiFont(size: BoubaTextStyle.body.size, weight: AlloFont.value(for: .medium))
+        field.adjustsFontForContentSizeCategory = false
+        field.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [
+            .foregroundColor: UIColor.placeholderText,
+            .font: AlloFont.uiFont(size: BoubaTextStyle.body.size, weight: AlloFont.value(for: .medium)),
+        ])
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.text = text
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.text = $text
+        if field.text != text { field.text = text }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var text: Binding<String>
+        init(text: Binding<String>) { self.text = text }
+
+        func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange,
+                       replacementString string: String) -> Bool {
+            let current = field.text ?? ""
+            guard let swiftRange = Range(range, in: current) else { return true }
+            let proposed = current.replacingCharacters(in: swiftRange, with: string)
+            let formatted = PhoneFormat.afterEdit(from: current, to: proposed, deleting: string.isEmpty)
+            field.text = formatted
+            text.wrappedValue = formatted
+            // The cursor goes to the end, where a phone number is typed.
+            let end = field.endOfDocument
+            field.selectedTextRange = field.textRange(from: end, to: end)
+            return false
         }
+    }
+}
+
+extension PhoneFormat {
+    /// The text after an edit, formatted. Deleting only a ")" or "-" deletes the digit before it
+    /// too, so the formatting never gets in the way of backspacing.
+    static func afterEdit(from old: String, to new: String, deleting: Bool) -> String {
+        let digits = { (s: String) in s.filter { ("0"..."9").contains($0) } }
+        var input = new
+        if deleting, !new.hasPrefix("+"), digits(new) == digits(old), !digits(new).isEmpty {
+            input = String(digits(new).dropLast())
+        }
+        return asTyped(input)
+    }
+
+    /// Whether to show the "enter a 10-digit number" hint: only once the text can't become a
+    /// number by typing more (too many digits, or letters), not while it's still being typed.
+    static func isHopeless(_ text: String) -> Bool {
+        guard PhoneNumber(text) == nil else { return false }
+        let plain = PhoneNumber.plain(text).trimmingCharacters(in: .whitespaces)
+        if plain.hasPrefix("+") { return plain.dropFirst().filter(\.isNumber).count > 15 }
+        let allowed: Set<Character> = [" ", "-", ".", "(", ")"]
+        guard plain.allSatisfy({ ("0"..."9").contains($0) || allowed.contains($0) }) else { return true }
+        let digits = plain.filter { ("0"..."9").contains($0) }
+        // A full-length number that still isn't valid (an area code starting with 0 or 1), or too long.
+        return digits.count >= (digits.first == "1" ? 11 : 10)
     }
 }

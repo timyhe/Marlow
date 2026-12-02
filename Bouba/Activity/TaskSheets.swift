@@ -22,14 +22,14 @@ struct TaskDetailSheet: View {
                 if let task = store.task(taskID) {
                     content(task)
                 } else {
-                    ContentUnavailableView("Task removed", systemImage: "trash")
+                    ContentUnavailableView("Task removed", image: "trash")
                 }
             }
             .navigationTitle(store.task(taskID)?.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                    Button("Close", icon: "cross") { dismiss() }
                 }
                 if let task = store.task(taskID), store.isOwner(of: task.petID) {
                     ToolbarItem(placement: .primaryAction) {
@@ -83,7 +83,7 @@ struct TaskDetailSheet: View {
                 }
 
                 if !task.instructions.isEmpty {
-                    KeyValueRow(symbol: "text.quote", label: "How to", value: task.instructions)
+                    KeyValueRow(symbol: "quote", label: "How to", value: task.instructions)
                         .staticCard()
                 }
 
@@ -94,7 +94,7 @@ struct TaskDetailSheet: View {
                     // Laid out like a feed: plain rows split by hairlines, no card.
                     VStack(spacing: 0) {
                         ForEach(Array(history)) { c in
-                            if c.id != history.first?.id { Divider() }
+                            if c.id != history.first?.id { Hairline() }
                             CompletionRow(occurrence: c)
                                 .padding(.vertical, 12)
                         }
@@ -105,9 +105,12 @@ struct TaskDetailSheet: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // The content's own 20pt bottom padding is the margin; adding the bottom safe area on top
+        // of it left a band of empty space under short content (e.g. just "Mark complete").
+        .ignoresSafeArea(.container, edges: .bottom)
         // Measure the content so short tasks can open at exactly their height.
         .onScrollGeometryChange(for: CGFloat.self) { geo in
-            geo.contentSize.height + geo.contentInsets.top + geo.contentInsets.bottom
+            geo.contentSize.height + geo.contentInsets.top
         } action: { _, height in
             let height = height.rounded()
             guard height != fittedHeight else { return }
@@ -129,7 +132,7 @@ struct TaskDetailSheet: View {
         if let occurrence, let by = occurrence.completedBy {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.boubaGreen)
+                    Image("check-circle").foregroundStyle(Color.boubaGreen)
                     Text("Done by \(by == me ? "you" : store.person(by)?.displayName ?? "someone")\(occurrence.completedAt.map { " at \($0.timeString)" } ?? "")")
                         .font(.bouba(.subhead, .semibold))
                         .foregroundStyle(Color.onGreenTint)
@@ -176,12 +179,12 @@ struct TaskDetailSheet: View {
                     Button {
                         Task { await store.claim(task.id, on: day) }
                     } label: {
-                        Label("I'll do it", systemImage: "hand.raised.fill")
+                        Label("I'll do it", image: "person-plus")
                     }
                     .buttonStyle(CardButtonStyle())
                 }
                 if !isFuture {
-                    PrimaryButton(title: "Mark complete", systemImage: "checkmark") {
+                    PrimaryButton(title: "Mark complete", icon: "check-circle") {
                         Task { await store.complete(task.id, on: day) }
                     }
                 }
@@ -246,52 +249,54 @@ struct TaskEditorSheet: View {
 
     private var isNew: Bool { taskID == nil }
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section(styledHeader: "What kind of task?") {
-                    LazyVGrid(columns: columns, spacing: 14) {
-                        ForEach(TaskKind.choices, id: \.self) { choice in
-                            Button {
-                                if title.isEmpty || title == kind.defaultTitle {
-                                    title = choice.defaultTitle
-                                }
-                                kind = choice
-                            } label: {
-                                VStack(spacing: 6) {
-                                    IconTile(kind: choice, size: 44)
-                                        .opacity(kind == choice ? 1 : 0.35)
-                                        .scaleEffect(kind == choice ? 1.08 : 1)
-                                    Text(choice.label)
-                                        .font(.bouba(.caption))
-                                        .foregroundStyle(kind == choice ? Color.primary : Color.secondary)
-                                        .lineLimit(1)
+            SheetForm {
+                FormCard("What kind of task?") {
+                    // Rows of five with the outer icons on the card's edges, so the side inset
+                    // matches the 14pt above and below (grid columns centered them further in).
+                    VStack(spacing: 14) {
+                        ForEach(Array(stride(from: 0, to: TaskKind.choices.count, by: 5)), id: \.self) { start in
+                            HStack(spacing: 0) {
+                                ForEach(Array(TaskKind.choices[start..<min(start + 5, TaskKind.choices.count)].enumerated()), id: \.element) { offset, choice in
+                                    if offset > 0 { Spacer(minLength: 4) }
+                                    kindButton(choice)
                                 }
                             }
-                            .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 6)
+                    .padding(14)
                     .boubaFeedback(.boubaSelect, trigger: kind)
                 }
 
-                Section(styledHeader: "Details") {
-                    TextField("Name", text: $title).font(.alloInput)
-                    DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                FormGroup("") {
+                    TextField("Walk, Breakfast…", text: $title).labeledField("Name")
                 }
 
-                Section(styledHeader: "Instructions") {
-                    TextField("How should this be done?", text: $instructions, axis: .vertical).font(.alloInput)
+                FormCard("Time") {
+                    DatePicker("Daily at", selection: $time, displayedComponents: .hourAndMinute)
+                        .formRow()
+                }
+
+                FormGroup("Instructions") {
+                    TextField("How should this be done?", text: $instructions, axis: .vertical)
                         .lineLimit(3...8)
+                        .fieldStyle()
                 }
 
                 if let taskID {
-                    Section {
-                        Button("Delete task", role: .destructive) {
+                    CardRows {
+                        Button(role: .destructive) {
                             confirmDelete = true
+                        } label: {
+                            Text("Delete task")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .formRow()
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(CardPressStyle())
+                        .foregroundStyle(.red)
                         .confirmationDialog("Delete \u{201C}\(trimmedTitle)\u{201D}?", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("Delete task", role: .destructive) {
                                 Task { await store.deleteTask(taskID) }
@@ -309,14 +314,52 @@ struct TaskEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", icon: "cross") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark", action: save)
+                    Button("Save", icon: "check", action: save)
                         .disabled(trimmedTitle.isEmpty)
+                        // A sheet's primary action is brand orange, like PrimaryButton.
+                        .tint(Color.boubaOrange)
                 }
             }
         }
+    }
+
+    private func kindButton(_ choice: TaskKind) -> some View {
+        Button {
+            if title.isEmpty || title == kind.defaultTitle {
+                title = choice.defaultTitle
+            }
+            kind = choice
+        } label: {
+            VStack(spacing: 6) {
+                IconTile(kind: choice, size: 44)
+                    .opacity(kind == choice ? 1 : 0.35)
+                    // The selected type gets a small black check, ringed in white
+                    // so it stands off the colored tile.
+                    .overlay(alignment: .bottomTrailing) {
+                        if kind == choice {
+                            Image("check-circle")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Color.ink)
+                                .padding(1.5)
+                                .background(Color(.systemBackground), in: Circle())
+                                .offset(x: 5, y: 5)
+                                .instantSelection()
+                        }
+                    }
+                    .scaleEffect(kind == choice ? 1.08 : 1)
+                Text(choice.label)
+                    .font(.bouba(.caption))
+                    .foregroundStyle(kind == choice ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            // Every item is the icon's width, so the two rows line up in columns.
+            .frame(width: 44)
+        }
+        .buttonStyle(InstantSelectStyle())
     }
 
     private func save() {
@@ -360,13 +403,14 @@ struct CompletionNoteSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", icon: "cross") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark") {
+                    Button("Save", icon: "check") {
                         Task { await store.setNote(note, on: taskID, day: day) }
                         dismiss()
                     }
+                    .tint(Color.boubaOrange)
                 }
             }
             .onAppear {

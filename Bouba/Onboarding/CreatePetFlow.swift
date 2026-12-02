@@ -1,7 +1,7 @@
 import SwiftUI
 import PhotosUI
 
-private struct RoutineSuggestion: Identifiable {
+struct RoutineSuggestion: Identifiable {
     let id: String
     let kind: TaskKind
     let title: String
@@ -57,6 +57,9 @@ struct CreatePetFlow: View {
     @State private var step = 0
     /// True while stepping back, so pages slide in from the left.
     @State private var goingBack = false
+    /// How far the current page has been pulled right by the edge swipe.
+    @State private var backDrag: CGFloat = 0
+    @State private var backSwipe = BackSwipe()
     @State private var species: Species = .dog
     @State private var name = ""
     @State private var breed = ""
@@ -67,7 +70,6 @@ struct CreatePetFlow: View {
     @State private var routine: Set<String> = []
     @State private var vetName = ""
     @State private var vetPhone = ""
-    @State private var showAIComingSoon = false
     @State private var invite = InviteForm()
     /// Set once the pet is saved, which happens on the invite step (an invite needs the pet).
     /// After that there's no going back to change what was saved.
@@ -76,16 +78,22 @@ struct CreatePetFlow: View {
     @State private var error: String?
     @FocusState private var focusedField: Field?
 
-    private enum Field { case name, breed, inviteName, invitePhone }
+    private enum Field { case name, breed, inviteName }
 
     private let totalSteps = 7
-    private enum StepID { static let invite = 5, share = 6 }
+    private enum StepID { static let routine = 3, invite = 5, share = 6 }
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? "your pet" : trimmed
     }
 
     var body: some View {
+        content
+            // Flat cards here too when it opens as a sheet from the app.
+            .environment(\.flatCards, true)
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             ProgressView(value: Double(step + 1), total: Double(totalSteps))
                 .tint(Color.boubaOrange)
@@ -97,6 +105,7 @@ struct CreatePetFlow: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     stepContent
+                        .offset(x: backDrag)
                         .id(step)
                         .transition(reduceMotion ? .opacity
                                     : .asymmetric(insertion: .move(edge: goingBack ? .leading : .trailing).combined(with: .opacity),
@@ -127,22 +136,13 @@ struct CreatePetFlow: View {
             }
         }
         .background(OnboardingBackground())
-        // Hiding the system back button also turns off its edge swipe, so steps past the first get their own.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 20, coordinateSpace: .global)
-                .onEnded { value in
-                    guard step > 0, createdPetID == nil, value.startLocation.x < 32,
-                          value.translation.width > 80,
-                          abs(value.translation.height) < value.translation.width else { return }
-                    go(to: step - 1)
-                }
-        )
+        .simultaneousGesture(edgeSwipeBack)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(step > 0)
         .toolbar {
             if step > 0 && createdPetID == nil {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Back", systemImage: "chevron.left") {
+                    Button("Back", icon: "chevron-left") {
                         go(to: step - 1)
                     }
                     .tint(Color.primary)
@@ -158,7 +158,7 @@ struct CreatePetFlow: View {
             }
             if isSheet {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", icon: "cross") { dismiss() }
                         .tint(Color.primary)
                 }
             }
@@ -168,18 +168,19 @@ struct CreatePetFlow: View {
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self),
                    let image = UIImage(data: data) {
-                    withAnimation { photo = image }
+                    photo = image
                 }
             }
         }
-        .onChange(of: species, initial: true) { _, newValue in
-            routine = Set(RoutineSuggestion.forSpecies(newValue).filter(\.selectedByDefault).map(\.id))
+        .onChange(of: species, initial: true) { _, _ in
+            routine = Set(routineOptions.filter(\.selectedByDefault).map(\.id))
         }
-        .alert("Coming soon", isPresented: $showAIComingSoon) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Soon you'll be able to upload your notes or a doc, or let Bouba listen in on an intake call, and we'll fill this out for you.")
-        }
+        .onChange(of: invite) { error = nil }
+    }
+
+    /// The routine options on the routine step: what the note said, or the usual ones for the species.
+    private var routineOptions: [RoutineSuggestion] {
+        RoutineSuggestion.forSpecies(species)
     }
 
     private var primaryTitle: String {
@@ -224,18 +225,90 @@ struct CreatePetFlow: View {
     /// new direction before it leaves, so the step changes on the next tick.
     private func go(to newStep: Int) {
         let back = newStep < step
+        // The outgoing page leaves from wherever the swipe left it; the incoming one arrives straight.
+        let change = { step = newStep; backDrag = 0 }
+        backSwipe.settle = nil
         if back == goingBack {
-            withAnimation(.snappy) { step = newStep }
+            withAnimation(.snappy, change)
         } else {
             goingBack = back
-            Task { @MainActor in withAnimation(.snappy) { step = newStep } }
+            Task { @MainActor in withAnimation(.snappy, change) }
         }
+    }
+
+    // MARK: Edge swipe back
+
+    /// Tracks one edge swipe, plus the spring-back after a cancelled one so it can be caught mid-flight.
+    private struct BackSwipe {
+        enum Phase { case idle, tracking, rejected }
+        var phase = Phase.idle
+        /// Where this drag started, so a new drag is spotted even if a cancelled one never ended.
+        var origin: CGPoint?
+        /// Page offset when the current drag began; non-zero when it caught a page that was settling.
+        var base: CGFloat = 0
+        /// The running spring-back: where it started and when.
+        var settle: (from: CGFloat, start: Date)?
+
+        static let spring = Spring.snappy
+
+        /// Where the spring-back has the page right now.
+        func settlingOffset(at now: Date = .now) -> CGFloat? {
+            guard let settle else { return nil }
+            let t = now.timeIntervalSince(settle.start)
+            guard t < Self.spring.settlingDuration else { return nil }
+            return Self.spring.value(fromValue: settle.from, toValue: 0, initialVelocity: 0, time: t)
+        }
+    }
+
+    /// Hiding the system back button also turns off its edge swipe, so steps past the first get their own.
+    /// The page follows the finger, and a page springing back can be grabbed again where it is.
+    private var edgeSwipeBack: some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .onChanged { value in
+                if backSwipe.origin != value.startLocation {
+                    backSwipe.origin = value.startLocation
+                    backSwipe.phase = .idle
+                }
+                if backSwipe.phase == .idle {
+                    let horizontal = value.translation.width > abs(value.translation.height)
+                    let caught = backSwipe.settlingOffset()
+                    // Start at the left edge, or anywhere while the page is still springing back.
+                    guard step > 0, createdPetID == nil, horizontal, caught != nil || value.startLocation.x < 32 else {
+                        backSwipe.phase = .rejected
+                        return
+                    }
+                    backSwipe.phase = .tracking
+                    backSwipe.base = (caught ?? 0) - value.translation.width
+                    backSwipe.settle = nil
+                }
+                guard backSwipe.phase == .tracking else { return }
+                // A transaction without animation stops the spring-back and puts the page under the finger.
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    backDrag = max(backSwipe.base + value.translation.width, 0)
+                }
+            }
+            .onEnded { value in
+                defer { backSwipe.phase = .idle; backSwipe.origin = nil }
+                guard backSwipe.phase == .tracking else { return }
+                // A fast flick can deliver most of its movement only here, never through onChanged,
+                // so judge by the final translation rather than the last offset drawn.
+                let offset = max(backSwipe.base + value.translation.width, 0)
+                // Far enough, or a short flick still moving right on release.
+                if offset > 100 || (offset > 30 && value.velocity.width > 500) {
+                    go(to: step - 1)
+                } else {
+                    backSwipe.settle = (backDrag, .now)
+                    withAnimation(.spring(BackSwipe.spring)) { backDrag = 0 }
+                }
+            }
     }
 
     /// Saves the pet once: its details, starter routine and photo, with you as its owner.
     private func createPetIfNeeded() async throws -> PetID {
         if let createdPetID { return createdPetID }
-        let suggestions = RoutineSuggestion.forSpecies(species).filter { routine.contains($0.id) }
+        let suggestions = routineOptions.filter { routine.contains($0.id) }
         let pet = Pet(
             id: PetID(), name: name.trimmingCharacters(in: .whitespaces), species: species,
             breed: breed.trimmingCharacters(in: .whitespaces), bornOn: Pet.bornOn(yearsAgo: age), size: size,
@@ -271,6 +344,7 @@ struct CreatePetFlow: View {
         guard !saving else { return }
         saving = true
         error = nil
+        focusedField = nil
         Task {
             do {
                 _ = try await createPetIfNeeded()
@@ -288,6 +362,7 @@ struct CreatePetFlow: View {
         guard let createdPetID else { return }
         store.selectedPetID = createdPetID
         store.selectedDate = Date().startOfDay
+        store.selectedTab = 0
         store.newlyAddedPetID = createdPetID
         if isSheet {
             dismiss()
@@ -303,7 +378,7 @@ struct CreatePetFlow: View {
         case 0: speciesStep
         case 1: nameStep
         case 2: aboutStep
-        case 3: routineStep
+        case StepID.routine: routineStep
         case 4: emergencyStep
         case StepID.invite: inviteStep
         default: shareStep
@@ -333,11 +408,13 @@ struct CreatePetFlow: View {
                         species = s
                     } label: {
                         VStack(spacing: 8) {
-                            Image(systemName: s.symbol)
+                            Image(s.symbol)
                                 .font(.system(size: 38, weight: .semibold))
-                                .foregroundStyle(species == s ? Color.boubaOrange : Color.primary)
+                                .foregroundStyle(species == s ? Color.boubaOrange : Color.textTertiary)
                                 .frame(height: 50)
-                            Text(s.label).font(.bouba(.body, .semibold)).foregroundStyle(.primary)
+                            Text(s.label).font(.bouba(.body, .semibold))
+                                // Unselected options sit back in gray, like the Appearance tiles on Me.
+                                .foregroundStyle(species == s ? Color.primary : Color.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 22)
@@ -356,26 +433,6 @@ struct CreatePetFlow: View {
                 }
             }
             .boubaFeedback(.boubaSelect, trigger: species)
-
-            Button { showAIComingSoon = true } label: {
-                HStack(alignment: .top, spacing: 14) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(Color.purple)
-                        .frame(width: 32)
-                        .padding(.top, 2)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Already have care notes?").font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                        Text("Import a doc or record an intake call").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
-                    }
-                    Spacer()
-                    Text("Soon").font(.bouba(.caption)).foregroundStyle(.purple)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Color.purple.opacity(0.12), in: Capsule())
-                }
-                .card(padding: 14)
-            }
-            .buttonStyle(CardPressStyle())
         }
     }
 
@@ -393,14 +450,14 @@ struct CreatePetFlow: View {
                             } else {
                                 ZStack {
                                     Color.boubaOrange
-                                    Image(systemName: species.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(.white)
+                                    Image(species.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(.white)
                                 }
                             }
                         }
                         .frame(width: 132, height: 132)
                         .clipShape(Circle())
 
-                        Image(systemName: "camera.fill")
+                        Image("camera")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color(.systemGray))
                             .frame(width: 32, height: 32)
@@ -444,7 +501,7 @@ struct CreatePetFlow: View {
                 Text("Age").font(.bouba(.body, .semibold))
                 HStack {
                     Button { if age > 0 { age -= 1 } } label: {
-                        Image(systemName: "minus").font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
+                        Image("minus").font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
                     }
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
@@ -457,7 +514,7 @@ struct CreatePetFlow: View {
                     }
                     Spacer()
                     Button { if age < 30 { age += 1 } } label: {
-                        Image(systemName: "plus").font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
+                        Image("plus").font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
                     }
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
@@ -506,7 +563,7 @@ struct CreatePetFlow: View {
             title("What does a typical day look like?", "Tap to add. You can fine-tune times and details later.")
 
             VStack(spacing: 10) {
-                ForEach(RoutineSuggestion.forSpecies(species)) { s in
+                ForEach(routineOptions) { s in
                     let isOn = routine.contains(s.id)
                     Button {
                         if isOn { routine.remove(s.id) } else { routine.insert(s.id) }
@@ -523,7 +580,7 @@ struct CreatePetFlow: View {
                                     .foregroundStyle(Color.textSecondary)
                             }
                             Spacer()
-                            Image(systemName: isOn ? "checkmark.circle.fill" : "plus.circle")
+                            Image(isOn ? "check-circle" : "plus-circle")
                                 .font(.system(size: 24))
                                 .foregroundStyle(isOn ? Color.boubaOrange : Color(.systemGray3))
                                 .instantSelection()
@@ -540,7 +597,7 @@ struct CreatePetFlow: View {
 
     private var emergencyStep: some View {
         VStack(alignment: .leading, spacing: 22) {
-            title("Just in case", Text("Caretakers can reach this anytime from the \(Image(systemName: "exclamationmark.triangle")) button."))
+            title("Just in case", Text("Caretakers can open this anytime from Emergency info on the Activity screen."))
 
             VStack(spacing: 10) {
                 TextField("Vet clinic", text: $vetName).fieldStyle()
@@ -560,18 +617,12 @@ struct CreatePetFlow: View {
                     .textContentType(.name)
                     .textInputAutocapitalization(.words)
                     .focused($focusedField, equals: .inviteName)
-                    .submitLabel(.next)
-                    .onSubmit { focusedField = .invitePhone }
+                    .submitLabel(.done)
                     .fieldStyle()
                     .id(Field.inviteName)
-                TextField("Phone, like \(PhoneFormat.example)", text: $invite.phoneText)
-                    .textContentType(.telephoneNumber)
-                    .keyboardType(.phonePad)
-                    .formatsPhoneNumber($invite.phoneText)
-                    .focused($focusedField, equals: .invitePhone)
+                PhoneNumberField(text: $invite.phoneText)
                     .fieldStyle()
-                    .id(Field.invitePhone)
-                Text(error ?? (!invite.phoneText.isEmpty && invite.phone == nil
+                Text(error ?? (PhoneFormat.isHopeless(invite.phoneText)
                                ? "Enter a 10-digit US number, or start with + and the country code."
                                : "They'll join by signing in to Bouba with this number."))
                     .font(.boubaSecondary(.footnote))
@@ -582,33 +633,25 @@ struct CreatePetFlow: View {
 
             VStack(spacing: 10) {
                 ForEach([Role.sitter, .owner], id: \.self) { role in
-                    Button {
+                    SelectionCard(isSelected: invite.role == role, radius: 18, padding: 14) {
                         invite.role = role
-                    } label: {
+                    } content: {
                         HStack(spacing: 14) {
-                            Image(systemName: role.symbol)
+                            Image(role.symbol)
                                 .font(.system(size: 20))
                                 .foregroundStyle(Color.boubaOrange)
                                 .frame(width: 30)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(role.inviteLabel).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
                                 Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                                    .multilineTextAlignment(.leading)
                             }
-                            Spacer()
-                            Image(systemName: invite.role == role ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 22))
-                                .foregroundStyle(invite.role == role ? Color.boubaOrange : Color(.systemGray))
-                                .instantSelection()
                         }
-                        .card(padding: 14, radius: 18)
                     }
-                    .buttonStyle(InstantSelectStyle())
-                    .accessibilityAddTraits(invite.role == role ? .isSelected : [])
                 }
                 .boubaFeedback(.boubaSelect, trigger: invite.role)
             }
         }
-        .onChange(of: invite) { error = nil }
     }
 
     // MARK: Share
@@ -619,7 +662,8 @@ struct CreatePetFlow: View {
                   "When they sign in to Bouba with \(invite.phone?.formatted ?? "their number"), they'll meet \(displayName) and see everything you've set up. Send them a text so they know.")
 
             if let phone = invite.phone {
-                TextInviteButton(name: invite.trimmedName, phone: phone, petName: displayName)
+                // Done below is the step's main action, so this one is glass.
+                TextInviteButton(name: invite.trimmedName, phone: phone, petName: displayName, isPrimary: false)
             }
         }
     }

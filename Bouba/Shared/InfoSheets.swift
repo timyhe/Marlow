@@ -13,7 +13,7 @@ struct EmergencySheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 14) {
-                        Image(systemName: "exclamationmark.triangle.fill")
+                        Image("warning")
                             .font(.system(size: 26))
                             .foregroundStyle(.white)
                             .frame(width: 58, height: 58)
@@ -27,13 +27,18 @@ struct EmergencySheet: View {
                     }
 
                     if hasVet(pet) {
-                        InfoCard(title: pet.vetClinic.isEmpty ? "Vet" : pet.vetClinic) {
-                            if !pet.vetAddress.isEmpty {
-                                KeyValueRow(symbol: "mappin.and.ellipse", label: "Address", value: pet.vetAddress, copyable: true)
+                        // No heading: the clinic row inside says what this card is.
+                        InfoCard(title: "") {
+                            if !pet.vetClinic.isEmpty {
+                                KeyValueRow(symbol: "cross-box", label: "Clinic", value: pet.vetClinic)
                             }
+                            if !pet.vetAddress.isEmpty {
+                                KeyValueRow(symbol: "map-pin", label: "Address", value: pet.vetAddress, copyable: true)
+                            }
+
                             if let url = telURL(pet.vetPhone), !pet.vetPhone.isEmpty {
                                 Link(destination: url) {
-                                    Label("Call \(pet.vetPhone)", systemImage: "phone.fill")
+                                    Label("Call \(pet.vetPhone)", image: "phone-line")
                                         .font(.bouba(.title3))
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 6)
@@ -45,31 +50,20 @@ struct EmergencySheet: View {
                         }
                     }
 
+                    // The pet's other owners, to reach if something's wrong.
                     let owners = store.team(of: pet.id).filter { $0.role == .owner && $0.isJoined && $0.id != store.me?.id }
                     if !owners.isEmpty {
                         InfoCard(title: owners.count == 1 ? "Owner" : "Owners") {
                             ForEach(owners) { owner in
                                 HStack(spacing: 12) {
                                     InitialsAvatar(person: owner.person, size: 40)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(owner.person.displayName).font(.bouba(.callout, .semibold))
-                                        if let phone = owner.person.phone {
-                                            Text(phone.formatted)
-                                                .font(.boubaSecondary(.callout))
-                                                .foregroundStyle(Color.textSecondary)
-                                        }
-                                    }
+                                    Text(owner.person.displayName).font(.bouba(.callout, .semibold))
                                     Spacer()
-                                    if let phone = owner.person.phone, let url = URL(string: "tel:\(phone.e164)") {
-                                        Link(destination: url) {
-                                            Image(systemName: "phone.fill")
-                                                .font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(Color.textSecondary)
-                                                .frame(width: 44, height: 44)
-                                                .contentShape(Rectangle())
+                                    if let phone = owner.person.phone {
+                                        HStack(spacing: 8) {
+                                            contactButton("message", label: "Text \(owner.person.displayName)", url: URL(string: "sms:\(phone.e164)"))
+                                            contactButton("phone", label: "Call \(owner.person.displayName)", url: URL(string: "tel:\(phone.e164)"))
                                         }
-                                        .buttonStyle(.borderless)
-                                        .accessibilityLabel("Call \(owner.person.displayName)")
                                     }
                                 }
                             }
@@ -85,7 +79,7 @@ struct EmergencySheet: View {
                     if !pet.mustNotEat.isEmpty {
                         InfoCard(title: "Must not eat") {
                             FlowLayout {
-                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "xmark") }
+                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
                             }
                         }
                     }
@@ -94,7 +88,7 @@ struct EmergencySheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                    Button("Close", icon: "cross") { dismiss() }
                 }
             }
         }
@@ -103,4 +97,22 @@ struct EmergencySheet: View {
     private func hasVet(_ pet: Pet) -> Bool {
         !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty || !pet.vetAddress.isEmpty
     }
+
+    /// A round gray button that texts or calls a contact. The number itself stays off screen.
+    @ViewBuilder
+    private func contactButton(_ icon: String, label: String, url: URL?) -> some View {
+        if let url {
+            Link(destination: url) {
+                Image(icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .background(Color.fieldFill, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(label)
+        }
+    }
 }
+

@@ -9,6 +9,7 @@ struct PetProfileView: View {
     @State private var showInvite = false
     @State private var selectedMember: Member?
     @State private var showMeet = false
+    @State private var removal: PetRemoval?
 
     var body: some View {
         let pet = store.pet
@@ -16,12 +17,14 @@ struct PetProfileView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
+                    PageTitle("Pet Profile")
+
                     header(pet)
 
                     if !pet.notes.isEmpty {
                         InfoCard(title: "About \(pet.name)") {
                             ForEach(Array(pet.notes.enumerated()), id: \.offset) { _, note in
-                                KeyValueRow(symbol: "info.circle.fill", label: note.title, value: note.body)
+                                KeyValueRow(symbol: "info", label: note.title, value: note.body)
                             }
                         }
                     }
@@ -29,7 +32,7 @@ struct PetProfileView: View {
                     if !pet.mustNotEat.isEmpty {
                         InfoCard(title: "Must not eat") {
                             FlowLayout {
-                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "xmark") }
+                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
                             }
                         }
                     }
@@ -37,16 +40,16 @@ struct PetProfileView: View {
                     if hasVetInfo(pet) {
                         InfoCard(title: "Vet & medical") {
                             if !pet.vetClinic.isEmpty {
-                                KeyValueRow(symbol: "stethoscope", label: "Vet", value: pet.vetClinic)
+                                KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
                             }
                             if !pet.vetPhone.isEmpty {
-                                KeyValueRow(symbol: "phone.fill", label: "Vet phone", value: pet.vetPhone, copyable: true)
+                                KeyValueRow(symbol: "phone", label: "Vet phone", value: pet.vetPhone, copyable: true)
                             }
                             if !pet.vetAddress.isEmpty {
-                                KeyValueRow(symbol: "mappin.and.ellipse", label: "Vet address", value: pet.vetAddress, copyable: true)
+                                KeyValueRow(symbol: "map-pin", label: "Vet address", value: pet.vetAddress, copyable: true)
                             }
                             if !pet.medical.isEmpty {
-                                KeyValueRow(symbol: "heart.text.square.fill", label: "Medical notes", value: pet.medical)
+                                KeyValueRow(symbol: "first-aid", label: "Medical notes", value: pet.medical)
                             }
                         }
                     }
@@ -55,16 +58,21 @@ struct PetProfileView: View {
 
                     if !store.isOwner {
                         Button { showMeet = true } label: {
-                            Label("Replay \u{201C}Meet \(pet.name)\u{201D}", systemImage: "rectangle.stack.fill")
+                            Label("Replay \u{201C}Meet \(pet.name)\u{201D}", image: "card-stack")
                         }
-                        .buttonStyle(CardButtonStyle())
+                        .buttonStyle(CardButtonStyle(minHeight: 56))
                     }
+
+                    removeButton(pet)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 40)
             }
+            .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
+            .tabBarInset()
+            .petRemovalConfirmation($removal)
             .sheet(isPresented: $showEdit) { EditPetSheet(pet: pet).solidSheet() }
             .sheet(isPresented: $showInvite) { InviteCaretakerSheet(pet: pet).solidSheet() }
             .sheet(item: $selectedMember) { member in MemberSheet(petID: pet.id, personID: member.id).solidSheet() }
@@ -76,6 +84,21 @@ struct PetProfileView: View {
 
     private func hasVetInfo(_ pet: Pet) -> Bool {
         ![pet.vetClinic, pet.vetPhone, pet.vetAddress, pet.medical].allSatisfy(\.isEmpty)
+    }
+
+    /// Delete for an owner, Leave for a sitter.
+    private func removeButton(_ pet: Pet) -> some View {
+        let removal = PetRemoval.for(pet, in: store)
+        return Button { self.removal = removal } label: {
+            // Colored inside the label so the card style's black icon tint doesn't win.
+            Label {
+                Text(removal.title)
+            } icon: {
+                Image(removal.icon).foregroundStyle(Color.dangerText)
+            }
+            .foregroundStyle(Color.dangerText)
+        }
+        .buttonStyle(CardButtonStyle(minHeight: 56))
     }
 
     /// A card with name, breed and two basics on the left and the photo on the right.
@@ -103,17 +126,17 @@ struct PetProfileView: View {
     }
 
     @ViewBuilder private func pills(_ pet: Pet) -> some View {
-        basic("birthday.cake.fill", "\(pet.ageYears) year\(pet.ageYears == 1 ? "" : "s") old", label: "Age")
-        basic("ruler.fill", "Size \(pet.size.short)", label: "Size \(pet.size.label)")
+        basic("cake", "\(pet.ageYears) year\(pet.ageYears == 1 ? "" : "s") old", label: "Age")
+        basic("ruler", "Size \(pet.size.short)", label: "Size \(pet.size.label)")
     }
 
     /// The photo, with a small gray pencil badge in the corner for owners.
     private func avatar(_ pet: Pet) -> some View {
-        PetAvatar(pet: pet, size: 76, ring: false)
+        PetAvatar(pet: pet, size: 76)
             .overlay(alignment: .bottomTrailing) {
                 if store.isOwner {
                     Button { showEdit = true } label: {
-                        Image(systemName: "pencil")
+                        Image("pencil")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.primary)
                             .frame(width: 34, height: 34)
@@ -123,7 +146,7 @@ struct PetProfileView: View {
                             .frame(width: 44, height: 44)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .offset(x: 10, y: 8)
                     .accessibilityLabel("Edit \(pet.name)'s photo and details")
                 }
@@ -133,7 +156,7 @@ struct PetProfileView: View {
     /// A small gray pill with gray icon and text, e.g. a cake and "8 years old".
     private func basic(_ symbol: String, _ text: String, label: String) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+            Image(symbol).font(.system(size: 11, weight: .semibold))
             Text(text).font(.bouba(.footnote, .medium))
         }
         .foregroundStyle(Color.textSecondary)
@@ -167,21 +190,21 @@ struct PetProfileView: View {
                             StatusBadge(text: "Invited")
                         }
                         if canOpen {
-                            Image(systemName: "chevron.right")
+                            Image("chevron-right")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.tertiary)
                         }
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CardPressStyle())
                 .disabled(!canOpen)
             }
             if store.isOwner {
-                Divider()
+                Hairline()
                 Button { showInvite = true } label: {
                     HStack(spacing: InfoCardMetrics.gap) {
-                        Image(systemName: "plus")
+                        Image("plus")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.primary)
                             .frame(width: InfoCardMetrics.iconColumn, height: InfoCardMetrics.iconColumn)
@@ -191,7 +214,7 @@ struct PetProfileView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CardPressStyle())
             }
         }
     }
@@ -205,120 +228,133 @@ struct EditPetSheet: View {
     @State private var draft: Pet
     @State private var age: Int
     private let originalAge: Int
+    /// Notes in the form, each with an id so rows animate in and out cleanly.
+    @State private var notes: [EditableNote]
     @State private var photoItem: PhotosPickerItem?
     @State private var photo: UIImage?
     @State private var newAvoid = ""
-    @State private var confirmDelete = false
+
+    private struct EditableNote: Identifiable {
+        let id = UUID()
+        var title: String
+        var body: String
+    }
 
     init(pet: Pet) {
         _draft = State(initialValue: pet)
         _age = State(initialValue: pet.ageYears)
+        _notes = State(initialValue: pet.notes.map { EditableNote(title: $0.title, body: $0.body) })
         originalAge = pet.ageYears
     }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    HStack {
-                        Spacer()
-                        PhotosPicker(selection: $photoItem, matching: .images) {
-                            VStack(spacing: 8) {
-                                PetAvatar(pet: draft, size: 100, picked: photo)
-                                Text("Change photo").font(.bouba(.footnote, .semibold))
+            SheetForm {
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    VStack(spacing: 8) {
+                        PetAvatar(pet: draft, size: 100, picked: photo)
+                        Text("Change photo").font(.bouba(.footnote, .semibold))
+                    }
+                }
+                .buttonStyle(CardPressStyle())
+                .frame(maxWidth: .infinity)
+
+                FormGroup("Basics") {
+                    TextField("Name", text: $draft.name)
+                        .textInputAutocapitalization(.words)
+                        .labeledField("Name")
+                    TextField("Goldendoodle", text: $draft.breed).labeledField("Breed")
+                    CardRows {
+                        MenuRow("Species", selection: $draft.species) {
+                            ForEach(Species.choices, id: \.self) { Label($0.label, image: $0.symbol).tag($0) }
+                        }
+                        FormDivider()
+                        Stepper("Age: \(age) yr\(age == 1 ? "" : "s")", value: $age, in: 0...30)
+                            .formRow()
+                        FormDivider()
+                        SegmentedPicker(selection: $draft.size, options: PetSize.choices.map { ($0.label, $0) })
+                            .formRow()
+                    }
+                }
+
+                FormGroup("About") {
+                    ForEach($notes) { $note in
+                        VStack(spacing: 8) {
+                            HStack(spacing: 8) {
+                                TextField("Title", text: $note.title)
+                                    .font(.bouba(.callout, .semibold))
+                                    .fieldStyle()
+                                Button {
+                                    withAnimation { notes.removeAll { $0.id == note.id } }
+                                } label: {
+                                    Image("trash")
+                                        .font(.system(size: 18))
+                                        .foregroundStyle(Color.textSecondary)
+                                        .frame(width: 44, height: 44)
+                                }
+                                .accessibilityLabel("Remove note")
                             }
+                            TextField("Details", text: $note.body, axis: .vertical).fieldStyle()
                         }
-                        .buttonStyle(.plain)
-                        Spacer()
+                        .padding(.bottom, 6)
+                        .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
                     }
-                }
-                .listRowBackground(Color.clear)
-
-                Section(styledHeader: "Basics") {
-                    TextField("Name", text: $draft.name).font(.alloInput)
-                    Picker("Species", selection: $draft.species) {
-                        ForEach(Species.choices, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                    Button {
+                        withAnimation { notes.append(EditableNote(title: "", body: "")) }
+                    } label: {
+                        Label("Add note", image: "plus")
+                            .font(.bouba(.callout, .semibold))
+                            .foregroundStyle(Color.boubaOrange)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 6)
                     }
-                    TextField("Breed", text: $draft.breed).font(.alloInput)
-                    Stepper("Age: \(age) yr\(age == 1 ? "" : "s")", value: $age, in: 0...30)
-                    Picker("Size", selection: $draft.size) {
-                        ForEach(PetSize.choices, id: \.self) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    .buttonStyle(PressableStyle())
                 }
 
-                Section(styledHeader: "About") {
-                    ForEach(draft.notes.indices, id: \.self) { i in
-                        VStack(alignment: .leading, spacing: 4) {
-                            TextField("Title", text: $draft.notes[i].title).font(.bouba(.callout, .semibold))
-                            TextField("Details", text: $draft.notes[i].body, axis: .vertical).font(.alloInput)
-                                .foregroundStyle(Color.textSecondary)
-                        }
-                    }
-                    .onDelete { draft.notes.remove(atOffsets: $0) }
-                    Button("Add note", systemImage: "plus") {
-                        draft.notes.append(PetNote(title: "", body: ""))
-                    }
-                }
-
-                Section(styledHeader: "Must not eat") {
+                FormGroup("Must not eat") {
                     if !draft.mustNotEat.isEmpty {
                         FlowLayout {
                             ForEach(draft.mustNotEat, id: \.self) { item in
-                                Chip(label: item, symbol: "xmark", isSelected: true, tint: .dangerText, selectedText: .dangerText) {
+                                Chip(label: item, symbol: "cross", isSelected: true, tint: .dangerText, selectedText: .dangerText) {
                                     withAnimation { draft.mustNotEat.removeAll { $0 == item } }
                                 }
+                                .transition(.scale(scale: 0.6).combined(with: .opacity))
                             }
                         }
-                        .padding(.vertical, 4)
                     }
-                    HStack {
-                        TextField("Add a food", text: $newAvoid).font(.alloInput)
+                    HStack(spacing: 8) {
+                        TextField("Add a food", text: $newAvoid)
                             .onSubmit(addAvoid)
+                            .fieldStyle()
                         Button("Add", action: addAvoid)
+                            .font(.bouba(.callout, .semibold))
+                            .buttonStyle(.glass)
+                            .controlSize(.large)
                             .disabled(newAvoid.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
 
-                Section {
-                    TextField("Vet clinic", text: $draft.vetClinic).font(.alloInput)
-                    TextField("Vet phone", text: $draft.vetPhone).font(.alloInput)
+                FormGroup("Vet & medical",
+                          footer: Text("Caretakers find this under Emergency info on the Activity screen.")) {
+                    TextField("Clinic name", text: $draft.vetClinic).labeledField("Vet clinic")
+                    TextField("(555) 555-5555", text: $draft.vetPhone)
                         .keyboardType(.phonePad)
-                    TextField("Vet address", text: $draft.vetAddress).font(.alloInput)
-                    TextField("Medical notes", text: $draft.medical, axis: .vertical).font(.alloInput)
-                } header: {
-                    Text("Vet & medical").formHeaderStyle()
-                } footer: {
-                    Text("Caretakers see this from the \(Image(systemName: "exclamationmark.triangle")) button on the Activity screen.").formFooterStyle()
-                }
-
-                Section {
-                    Button("Delete \(draft.name.isEmpty ? "pet" : draft.name)", role: .destructive) {
-                        confirmDelete = true
-                    }
-                } footer: {
-                    Text("Deletes the profile, routine and history for everyone on the team.").formFooterStyle()
+                        .labeledField("Vet phone")
+                    TextField("Street, city", text: $draft.vetAddress).labeledField("Vet address")
+                    TextField("Conditions, allergies, meds", text: $draft.medical, axis: .vertical).labeledField("Medical notes")
                 }
             }
             .navigationTitle("Edit \(draft.name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", icon: "cross") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark", action: save)
+                    Button("Save", icon: "check", action: save)
                         .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .tint(Color.boubaOrange)
                 }
-            }
-            .confirmationDialog("Delete \(draft.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete \(draft.name)", role: .destructive) {
-                    let id = draft.id
-                    dismiss()
-                    Task { await store.deletePet(id) }
-                }
-            } message: {
-                Text("Everyone on the team loses the profile, routine and history. This can\u{2019}t be undone.")
             }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
@@ -337,7 +373,7 @@ struct EditPetSheet: View {
         pet.name = pet.name.trimmingCharacters(in: .whitespaces)
         pet.breed = pet.breed.trimmingCharacters(in: .whitespaces)
         // Untitled, empty notes are left out rather than saved blank.
-        pet.notes = pet.notes
+        pet.notes = notes
             .map { PetNote(title: $0.title.trimmingCharacters(in: .whitespaces), body: $0.body.trimmingCharacters(in: .whitespacesAndNewlines)) }
             .filter { !$0.title.isEmpty || !$0.body.isEmpty }
         // Only a changed age moves the birthday, so an untouched one keeps its month.

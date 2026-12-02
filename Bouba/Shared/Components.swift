@@ -2,11 +2,18 @@ import SwiftUI
 import UIKit
 
 // MARK: - Card container
-// Every card is white with a thin outline and no shadow.
+// Cards are white with a soft layered shadow and a hairline ring. Onboarding sets
+// `flatCards`, where cards keep only the hairline.
+
+extension EnvironmentValues {
+    /// Set by onboarding: cards drop their shadow and keep just the outline.
+    @Entry var flatCards = false
+}
 
 struct CardStyle: ViewModifier {
     var padding: CGFloat = 16
     var radius: CGFloat = 24
+    @Environment(\.flatCards) private var flat
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -14,12 +21,20 @@ struct CardStyle: ViewModifier {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.systemBackground), in: shape)
-            .cardOutline(shape)
+            .cardSurface(shape, flat: flat)
     }
 }
 
 extension View {
-    /// White card with a thin outline.
+    /// The card's edge: a shadow and ring, or just the hairline outline when flat.
+    @ViewBuilder
+    func cardSurface<S: InsettableShape>(_ shape: S, flat: Bool) -> some View {
+        if flat { cardOutline(shape) } else { layeredShadow(shape) }
+    }
+}
+
+extension View {
+    /// White card with a soft shadow.
     func card(padding: CGFloat = 16, radius: CGFloat = 24) -> some View {
         modifier(CardStyle(padding: padding, radius: radius))
     }
@@ -40,18 +55,47 @@ extension View {
     }
 }
 
+// MARK: - Page title
+
+/// The big title at the top of a tab page (Pet Profile, Me), so every tab's title sits at the same spot.
+struct PageTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .boubaFont(.largeTitle)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, 32)
+            .padding(.bottom, -12) // sits closer to the first card than the 24pt card gap
+    }
+}
+
 // MARK: - Buttons
 
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             // Animate only the press itself, so a selection that changes on release snaps instead of fading.
-            .animation(.spring(duration: 0.25)) { content in
+            .animation(.boubaPress) { content in
                 content
                     .scaleEffect(configuration.isPressed ? 0.95 : 1)
                     .opacity(configuration.isPressed ? 0.8 : 1)
             }
     }
+}
+
+/// For buttons drawn with an interactive glass effect: the glass already reacts to the press,
+/// so the label isn't dimmed on top of it (the system plain style fades it in and out linearly).
+struct GlassLabelStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+    }
+}
+
+extension ButtonStyle where Self == GlassLabelStyle {
+    static var glassLabel: GlassLabelStyle { GlassLabelStyle() }
 }
 
 /// For selection tiles: a slight shrink on press but no dim, so the new selection shows the instant you tap.
@@ -73,7 +117,7 @@ private struct PressScale<Label: View>: View {
 
     var body: some View {
         label
-            .animation(.spring(duration: 0.25, bounce: 0)) { content in
+            .animation(.boubaPress) { content in
                 content.scaleEffect(shown ? 0.97 : 1)
             }
             .onChange(of: isPressed) { _, pressed in
@@ -97,6 +141,42 @@ extension View {
     func instantSelection() -> some View {
         contentTransition(.identity)
             .transaction { $0.animation = nil }
+    }
+}
+
+/// One option in a single-choice list: an outlined card that turns orange with a check when selected.
+/// The check's space is always kept so text doesn't reflow when it appears.
+struct SelectionCard<Content: View>: View {
+    let isSelected: Bool
+    var radius: CGFloat = 24
+    var padding: CGFloat = 16
+    let action: () -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        Button(action: action) {
+            HStack(alignment: .center, spacing: 14) {
+                content
+                Spacer(minLength: 0)
+                Image("check-circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(Color.boubaOrange)
+                    .opacity(isSelected ? 1 : 0)
+                    .instantSelection()
+            }
+            .padding(padding)
+            .padding(.leading, 4) // extra room so the leading icon isn't tight against the edge
+            .background(Color(.systemBackground), in: shape)
+            .overlay {
+                shape.strokeBorder(isSelected ? Color.boubaOrange : Color(.systemGray5),
+                                   lineWidth: isSelected ? 2 : 0.5)
+                    .instantSelection()
+            }
+            .contentShape(shape)
+        }
+        .buttonStyle(CardPressStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -132,7 +212,8 @@ extension View {
 /// Full-width primary action using native Liquid Glass.
 struct PrimaryButton: View {
     let title: String
-    var systemImage: String? = nil
+    /// One of the app's icons (Assets.xcassets/Icons), shown before the title.
+    var icon: String? = nil
     /// Shows a spinner beside the title. Pair it with `.disabled` so the button can't be tapped twice.
     var isLoading = false
     /// The tap's haptic. Pass nil when the result decides the haptic instead (success or error).
@@ -149,19 +230,21 @@ struct PrimaryButton: View {
                     // Same color as the label beside it, so it reads on the gray disabled fill.
                     ProgressView()
                         .controlSize(.small)
-                        .tint(Color.onInk)
-                } else if let systemImage {
-                    Image(systemName: systemImage)
+                        .tint(.white)
+                } else if let icon {
+                    Image(icon)
                 }
                 Text(title)
             }
             .font(.bouba(.title3))
-            .foregroundStyle(Color.onInk)
+            .foregroundStyle(.white)
+            // Text swaps (Next → Done) land instantly instead of cross-fading.
+            .contentTransition(.identity)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
         }
         .buttonStyle(.glassProminent)
-        .tint(Color.ink)
+        .tint(Color.boubaOrange)
         .controlSize(.large)
         // While loading it's busy, not unavailable: keep the dark fill so the spinner reads,
         // and block taps instead of graying the button out.
@@ -173,12 +256,19 @@ struct PrimaryButton: View {
 
 // MARK: - Icons & avatars
 
+extension Button where Label == SwiftUI.Label<Text, Image> {
+    /// A titled button with one of the app's icons, the custom-symbol twin of `Button(_:systemImage:action:)`.
+    init(_ titleKey: LocalizedStringKey, icon: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.init(role: role, action: action) { SwiftUI.Label(titleKey, image: icon) }
+    }
+}
+
 struct IconTile: View {
     let kind: TaskKind
     var size: CGFloat = 52
 
     var body: some View {
-        Image(systemName: kind.symbol)
+        Image(kind.symbol)
             .font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
@@ -186,27 +276,29 @@ struct IconTile: View {
     }
 }
 
-/// A pet's photo, or its species symbol on its color until there is one.
+/// A pet's photo, or its species icon on its color until there is one.
 struct PetAvatar: View {
     var photoPath: String?
     var species: Species
     var color: Color
     var size: CGFloat = 56
-    /// The faint white ring around the photo.
-    var ring = true
+    /// Rounds the corners by this much instead of cutting a circle.
+    var cornerRadius: CGFloat? = nil
     /// A photo picked but not saved yet, shown instead of the stored one.
     var picked: UIImage? = nil
 
-    init(pet: Pet, size: CGFloat = 56, ring: Bool = true, picked: UIImage? = nil) {
-        self.init(photoPath: pet.photoPath, species: pet.species, color: pet.color, size: size, ring: ring, picked: picked)
+    init(pet: Pet, size: CGFloat = 56, cornerRadius: CGFloat? = nil, picked: UIImage? = nil) {
+        self.init(photoPath: pet.photoPath, species: pet.species, color: pet.color, size: size,
+                  cornerRadius: cornerRadius, picked: picked)
     }
 
-    init(photoPath: String?, species: Species, color: Color, size: CGFloat = 56, ring: Bool = true, picked: UIImage? = nil) {
+    init(photoPath: String?, species: Species, color: Color, size: CGFloat = 56,
+         cornerRadius: CGFloat? = nil, picked: UIImage? = nil) {
         self.photoPath = photoPath
         self.species = species
         self.color = color
         self.size = size
-        self.ring = ring
+        self.cornerRadius = cornerRadius
         self.picked = picked
     }
 
@@ -214,14 +306,13 @@ struct PetAvatar: View {
         StoredPhoto(path: photoPath, picked: picked) {
             ZStack {
                 color
-                Image(systemName: species.symbol)
+                Image(species.symbol)
                     .font(.system(size: size * 0.44, weight: .semibold))
                     .foregroundStyle(.white)
             }
         }
         .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay { if ring { Circle().strokeBorder(.white.opacity(0.7), lineWidth: size > 60 ? 3 : 1.5) } }
+        .clipShape(cornerRadius.map { AnyShape(RoundedRectangle(cornerRadius: $0, style: .continuous)) } ?? AnyShape(Circle()))
     }
 }
 
@@ -301,7 +392,7 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol) }
+                if let symbol { Image(symbol) }
                 Text(label)
             }
             .font(.bouba(.subhead, .semibold))
@@ -309,9 +400,12 @@ struct Chip: View {
             .padding(.vertical, 9)
             .foregroundStyle(isSelected ? selectedText : Color.primary)
             .background(isSelected ? AnyShapeStyle(tint.opacity(0.14)) : AnyShapeStyle(Color.fieldFill), in: Capsule())
-            .overlay { if isSelected { Capsule().strokeBorder(tint, lineWidth: 1.5) } }
+            .overlay { Capsule().strokeBorder(tint, lineWidth: 1.5).opacity(isSelected ? 1 : 0) }
+            .instantSelection()
+            .contentShape(Capsule())
         }
-        .buttonStyle(PressableStyle())
+        // Same press shrink as cards, held long enough that a quick tap in a scroll view still shows it.
+        .buttonStyle(CardPressStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .boubaFeedback(.boubaSelect, trigger: isSelected)
     }
@@ -321,17 +415,25 @@ struct Tag: View {
     let text: String
     var color: Color = .dangerText
     var symbol: String? = nil
+    /// How strong the tinted capsule behind the text is.
+    var fillOpacity: Double = 0.12
+    /// The icon's and capsule's color when they differ from the text's.
+    var iconColor: Color? = nil
+    var fill: Color? = nil
 
     var body: some View {
         HStack(spacing: 4) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 11, weight: .bold)) }
+            if let symbol { Image(symbol).font(.system(size: 14)).foregroundStyle(iconColor ?? color) }
             Text(text)
         }
         .font(.bouba(.footnote, .semibold))
         .foregroundStyle(color)
-        .padding(.horizontal, 12)
+        // With an icon, the leading inset matches the space above and below the icon
+        // (the glyph's own side bearing adds ~1.4pt), so the round icon hugs the capsule end.
+        .padding(.leading, symbol == nil ? 12 : 6.5)
+        .padding(.trailing, 12)
         .padding(.vertical, 7)
-        .background(color.opacity(0.12), in: Capsule())
+        .background((fill ?? color).opacity(fillOpacity), in: Capsule())
     }
 }
 
@@ -402,13 +504,16 @@ struct InfoCard<Content: View, Accessory: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title).font(.bouba(.title3))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                accessory
+            // An empty title leaves the card without a heading.
+            if !title.isEmpty {
+                HStack {
+                    Text(title).font(.bouba(.title3))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    accessory
+                }
+                .padding(.horizontal, 4)
             }
-            .padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 14) { content }
                 .card(padding: 18)
         }
@@ -433,14 +538,17 @@ struct KeyValueRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: InfoCardMetrics.gap) {
-            Image(systemName: symbol)
+            Image(symbol)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Color.textSecondary)
                 .frame(width: InfoCardMetrics.iconColumn, height: 22)
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                // Bold gray label over plain black content.
+                Text(label).font(.bouba(.callout, .semibold)).foregroundStyle(Color.textSecondary)
                 Text(secret && !revealed ? String(repeating: "•", count: max(value.count, 4)) : value)
-                    .font(.bouba(.callout, .semibold))
+                    .font(.bouba(.callout))
+                    .foregroundStyle(Color.primary)
+                    .contentTransition(.identity)
                     .textSelection(.enabled)
             }
             Spacer(minLength: 8)
@@ -453,13 +561,13 @@ struct KeyValueRow: View {
             if secret {
                 // Shows the action: the open eye reveals, the crossed-out eye hides again.
                 Button { withAnimation { revealed.toggle() } } label: {
-                    Image(systemName: revealed ? "eye.slash.fill" : "eye.fill")
+                    Image(revealed ? "eye-off" : "eye")
                         .font(.system(size: 14, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
+                        .contentTransition(.symbolEffect(.replace, options: .speed(2)))
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(PressableStyle())
                 .accessibilityLabel(revealed ? "Hide \(label)" : "Show \(label)")
                 .foregroundStyle(Color.textSecondary)
             }
@@ -468,12 +576,14 @@ struct KeyValueRow: View {
                     UIPasteboard.general.string = value
                     withAnimation { copied = true }
                 } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc.fill")
+                    Image(copied ? "check-circle" : "copy")
                         .font(.system(size: 14, weight: .semibold))
+                        // The copy icon swaps to a check as one symbol, not two overlapping images.
+                        .contentTransition(.symbolEffect(.replace, options: .speed(2)))
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(PressableStyle())
                 .accessibilityLabel(copied ? "Copied \(label)" : "Copy \(label)")
                 .foregroundStyle(Color.textSecondary)
                 .copiedFeedback($copied)
@@ -538,16 +648,20 @@ func telURL(_ phone: String) -> URL? {
 
 // MARK: - Card outline
 
-/// The hairline around cards and the week strip's selected tile: no shadow, just a 1pt edge
+/// The hairline around cards and the week strip's selected tile: no shadow, just a 0.5pt edge
 /// drawn inside the shape. In dark mode a black line vanishes against the black page, so it
 /// turns white, like the system's dark-mode hairlines.
 struct CardOutline<S: InsettableShape>: ViewModifier {
     let shape: S
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var scale
 
     func body(content: Content) -> some View {
         content.overlay {
-            shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.1), lineWidth: 1)
+            // Snapped to whole device pixels: a true 0.5pt line is 1.5px on a 3x screen and
+            // antialiases into a faint smear along straight edges.
+            shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.1),
+                               lineWidth: Hairline.width(scale))
         }
     }
 }
@@ -558,21 +672,22 @@ extension View {
     }
 }
 
-/// White surface lifted by a soft two-layer shadow and a hairline ring, for the Activity
-/// screen's task cards and selected date. Everywhere else, cards are flat with an outline.
+/// White surface lifted by a soft two-layer shadow and a hairline ring, used by every card.
 /// In dark mode the ring turns white and the shadow deepens so it still reads on black.
 struct LayeredShadow<S: InsettableShape>: ViewModifier {
     let shape: S
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var scale
 
     func body(content: Content) -> some View {
         let dark = colorScheme == .dark
+        let ring = Hairline.width(scale)
         content.background {
             ZStack {
                 shape.fill(.black.opacity(dark ? 0.4 : 0.04)).offset(y: 2).blur(radius: 2)
                 shape.inset(by: 1).fill(.black.opacity(dark ? 0.5 : 0.06)).offset(y: 1).blur(radius: 1)
-                // 1px spread with no blur: a hairline ring just outside the edge.
-                shape.inset(by: -0.5).stroke(dark ? Color.white.opacity(0.14) : Color.black.opacity(0.06), lineWidth: 1)
+                // Pixel-snapped hairline ring just outside the edge, no blur.
+                shape.inset(by: -ring / 2).stroke(dark ? Color.white.opacity(0.14) : Color.black.opacity(0.06), lineWidth: ring)
             }
         }
     }
@@ -594,6 +709,137 @@ extension View {
 }
 
 // MARK: - Form sections
+
+/// A titled group in a sheet on the page background: header, content, optional footer.
+/// Text inputs go in directly with `.fieldStyle()` (as in onboarding); other controls go in `CardRows`.
+struct FormGroup<Content: View>: View {
+    let title: String
+    var footer: Text? = nil
+    @ViewBuilder let content: Content
+
+    init(_ title: String, footer: Text? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.footer = footer
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !title.isEmpty {
+                Text(title).formHeaderStyle().foregroundStyle(Color.textTertiary).padding(.horizontal, 16)
+            }
+            VStack(alignment: .leading, spacing: 10) { content }
+            if let footer {
+                footer.formFooterStyle().foregroundStyle(Color.textSecondary).padding(.horizontal, 16)
+            }
+        }
+    }
+}
+
+/// Rows of controls (pickers, toggles, choices) in one white outlined card, split by `FormDivider`s.
+struct CardRows<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        VStack(spacing: 0) { content }
+            .background(Color(.systemBackground), in: shape)
+            .layeredShadow(shape)
+    }
+}
+
+/// A titled group whose content is a single `CardRows` card.
+struct FormCard<Content: View>: View {
+    let title: String
+    var footer: Text? = nil
+    @ViewBuilder let content: Content
+
+    init(_ title: String, footer: Text? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.footer = footer
+        self.content = content()
+    }
+
+    var body: some View {
+        FormGroup(title, footer: footer) { CardRows { content } }
+    }
+}
+
+/// A scrolling sheet body on the page background, padded like the app's pages.
+struct SheetForm<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) { content }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color.pageBackground.ignoresSafeArea())
+    }
+}
+
+/// A picker as a card row: label on the left, menu on the right.
+struct MenuRow<Value: Hashable, Options: View>: View {
+    let label: String
+    @Binding var selection: Value
+    @ViewBuilder let options: Options
+    init(_ label: String, selection: Binding<Value>, @ViewBuilder options: () -> Options) {
+        self.label = label
+        _selection = selection
+        self.options = options()
+    }
+    var body: some View {
+        HStack {
+            Text(label)
+            Spacer(minLength: 8)
+            Picker(label, selection: $selection) { options }
+                .labelsHidden()
+                .pickerStyle(.menu)
+        }
+        .formRow()
+    }
+}
+
+/// The app's divider: a 0.5pt line in the system separator color (thinner than `Divider`).
+/// It's snapped to whole device pixels and uses the card outline's tint, so it stays crisp and
+/// visible on white instead of blurring into a faint antialiased line.
+struct Hairline: View {
+    @Environment(\.displayScale) private var scale
+    @Environment(\.colorScheme) private var colorScheme
+    var body: some View {
+        Rectangle()
+            .fill(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.1))
+            .frame(height: Hairline.width(scale))
+    }
+
+    /// 0.5pt rounded to whole device pixels (2px on 3x, 1px on 2x).
+    static func width(_ scale: CGFloat) -> CGFloat { max(1, (0.5 * scale).rounded()) / scale }
+}
+
+/// Hairline between rows inside `CardRows`, inset to the row text.
+struct FormDivider: View {
+    var body: some View { Hairline().padding(.leading, 16) }
+}
+
+extension View {
+    /// An onboarding-style field with a small label above it, so a filled field still says what it is.
+    func labeledField(_ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // Same size and gray as section titles, so every title in a form matches.
+            Text(label)
+                .formHeaderStyle()
+                .foregroundStyle(Color.textTertiary)
+                .padding(.leading, 16)
+            fieldStyle()
+        }
+    }
+
+    /// Padding for one row inside `CardRows`.
+    func formRow() -> some View {
+        padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 52)
+    }
+}
 
 extension View {
     /// Section header text in forms and lists: Allo instead of the system's small gray caps.
@@ -679,5 +925,57 @@ extension View {
             .onChange(of: trigger) { old, new in
                 if let haptic = haptic(old, new) { Haptics.play(haptic) }
             }
+    }
+}
+
+/// A segmented control in the native shape (a capsule track with a white thumb that slides
+/// to the selection) on a lighter track than UIKit allows; UISegmentedControl lays a fixed
+/// grey over any background colour.
+struct SegmentedPicker<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [(label: String, value: Value)]
+    @Namespace private var thumb
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(selection: Binding<Value>, options: [(label: String, value: Value)]) {
+        _selection = selection
+        self.options = options
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.value) { option in
+                let isSelected = option.value == selection
+                Button {
+                    guard !isSelected else { return }
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    selection = option.value
+                } label: {
+                    Text(option.label)
+                        .font(.bouba(.footnote, isSelected ? .semibold : .medium))
+                        .foregroundStyle(Color.primary)
+                        .contentTransition(.identity)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .contentShape(Capsule())
+                        .background {
+                            if isSelected {
+                                Capsule()
+                                    .fill(colorScheme == .dark ? Color(white: 0.36) : .white)
+                                    .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                            }
+                        }
+                }
+                .buttonStyle(InstantSelectStyle())
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color(white: 0.96)))
+        // Only the thumb slides; what the picker controls changes instantly.
+        .animation(reduceMotion ? nil : .boubaMove, value: selection)
     }
 }

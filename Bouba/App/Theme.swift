@@ -171,10 +171,10 @@ extension Font {
 extension ShapeStyle where Self == Color {
     /// The original orange, kept as the Food category color. Not the accent.
     static var petOrange: Color { Color(red: 1.0, green: 0.498, blue: 0.227) }
-    /// Brand orange, #F86210: bright and saturated, and the brightest that keeps 3:1 on white,
-    /// so it can also mark selection (outlines, checkmarks, selected icons).
-    /// Never for text or behind white text: it doesn't reach 4.5:1.
-    static var boubaOrange: Color { Color(red: 248/255, green: 98/255, blue: 16/255) }
+    /// Brand orange, #FF7F3A: matches the Food orange (`petOrange`). Marks progress, selection
+    /// (outlines, checkmarks, selected icons) and brand moments.
+    /// About 2.5:1 on white, so never for text or behind white text.
+    static var boubaOrange: Color { Color(red: 1.0, green: 0.498, blue: 0.227) }
     static var boubaGreen: Color { Color(red: 0.13, green: 0.62, blue: 0.33) }
 
     // Two accents. Ink is for actions (buttons, focus, emphasis). Brand orange is for progress,
@@ -212,7 +212,11 @@ extension ShapeStyle where Self == Color {
         return Color(UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
     }
     /// Gray fill for inputs: text fields, photo pickers, the date calendar.
-    static var fieldFill: Color { Color(.systemGray6) }
+    /// Dark mode steps up to gray 5: sheets sit on an elevated #1C1C1E, where gray 6 vanished.
+    static var fieldFill: Color { adaptive(light: (242, 242, 247), dark: (44, 44, 46)) }
+    /// Page background behind the white cards: a barely-there gray so the cards lift off it.
+    /// Dark mode stays black; the card outlines carry the separation there.
+    static var pageBackground: Color { adaptive(light: (250, 250, 251), dark: (0, 0, 0)) }
 }
 
 // MARK: - Dates
@@ -254,4 +258,19 @@ extension Date {
     }
 
     func adding(minutes: Int) -> Date { addingTimeInterval(TimeInterval(minutes * 60)) }
+}
+
+// MARK: - Motion
+
+extension Animation {
+    /// Press feedback on buttons and cards. Lands within 100–160ms.
+    static let boubaPress = Animation.spring(duration: 0.15, bounce: 0)
+    /// Something moving to a new spot: selection tiles, the picker thumb, day and month pages, small pills.
+    static let boubaMove = Animation.spring(duration: 0.25, bounce: 0)
+    /// Toasts arriving. Toasts may run longer than other UI.
+    static let boubaToast = Animation.spring(duration: 0.45, bounce: 0)
+    /// Full-screen changes, like onboarding sliding away.
+    static let boubaScreen = Animation.spring(duration: 0.5, bounce: 0)
+    /// Reduce Motion stand-in for movement: a short fade.
+    static let boubaFade = Animation.easeOut(duration: 0.2)
 }

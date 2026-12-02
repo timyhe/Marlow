@@ -46,6 +46,30 @@ final class AppStore {
     /// A sentence to show when something didn't save.
     var alertMessage: String?
 
+    /// Light, dark or follow the system; set on the Me tab. Saved, so it survives relaunch.
+    var appearance: AppAppearance = AppAppearance(rawValue: UserDefaults.standard.string(forKey: AppAppearance.storageKey) ?? "") ?? .system {
+        didSet { UserDefaults.standard.set(appearance.rawValue, forKey: AppAppearance.storageKey) }
+    }
+    /// The pets drawer, slid out from under the app on the left.
+    var showingPetDrawer = false
+    /// The main tab bar's selection: 0 Activity, 1 the pet's profile, 2 Me.
+    var selectedTab = 0
+    /// True while Activity's date pill is open as a calendar, so the tab bar can dim along with the page.
+    var activityCalendarOpen = false
+
+    // MARK: Debug
+
+    var showingDebugPanel = false
+    /// Activity's glass header (avatar, date pill with calendar) instead of the original one with the
+    /// pet's name and the week strip. Flipped from the debug panel; kept across launches.
+    var useNewActivityHeader = UserDefaults.standard.object(forKey: "debug.newActivityHeader") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(useNewActivityHeader, forKey: "debug.newActivityHeader") }
+    }
+    /// The orange button beside the tab bar, for owners to add a task.
+    var showTabActionButton = UserDefaults.standard.object(forKey: "debug.tabActionButton") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showTabActionButton, forKey: "debug.tabActionButton") }
+    }
+
     var selectedPetID: PetID? {
         didSet { UserDefaults.standard.set(selectedPetID?.description, forKey: Self.selectedPetKey) }
     }
@@ -123,6 +147,11 @@ final class AppStore {
                 func rank(_ m: Member) -> Int { !m.isJoined ? 2 : (m.role == .owner ? 0 : 1) }
                 return (rank(a), a.relation.createdAt) < (rank(b), b.relation.createdAt)
             }
+    }
+
+    /// The pet's first owner, for "Brian's Goldendoodle".
+    func ownerName(of pet: PetID) -> String? {
+        team(of: pet).first { $0.role == .owner && $0.isJoined }?.person.displayName
     }
 
     /// The pet's routine on a day, by due time.
@@ -210,6 +239,9 @@ final class AppStore {
         meetPetID = nil
         newlyAddedPetID = nil
         selectedDate = Date().startOfDay
+        selectedTab = 0
+        showingPetDrawer = false
+        activityCalendarOpen = false
         phase = .signedOut
     }
 
