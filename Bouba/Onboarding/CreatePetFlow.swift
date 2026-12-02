@@ -488,7 +488,7 @@ struct CreatePetFlow: View {
                 HStack(alignment: .top, spacing: 14) {
                     Image("note")
                         .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(Color.purple)
+                        .foregroundStyle(Color.textTertiary)
                         .frame(width: 32)
                         .padding(.top, 2)
                     VStack(alignment: .leading, spacing: 2) {
@@ -500,6 +500,8 @@ struct CreatePetFlow: View {
                 .card(padding: 14)
             }
             .buttonStyle(CardPressStyle())
+            // Lifted with the app's usual card shadow, unlike the flat onboarding cards, so it stands apart.
+            .environment(\.flatCards, false)
         }
     }
 
