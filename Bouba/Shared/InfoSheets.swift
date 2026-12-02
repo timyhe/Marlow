@@ -26,50 +26,41 @@ struct EmergencySheet: View {
                         }
                     }
 
-                    InfoCard(title: pet.vet.clinic.isEmpty ? "Vet" : pet.vet.clinic) {
-                        if !pet.vet.address.isEmpty {
-                            KeyValueRow(symbol: "mappin.and.ellipse", label: "Address", value: pet.vet.address, copyable: true)
-                        }
-                        HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: pet.vet.permission.symbol)
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(Color.onGreenTint)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(pet.vet.permission.label).font(.bouba(.callout, .semibold))
-                                Text(pet.vet.permission.detail).font(.boubaSecondary(.callout))
+                    if hasVet(pet) {
+                        InfoCard(title: pet.vetClinic.isEmpty ? "Vet" : pet.vetClinic) {
+                            if !pet.vetAddress.isEmpty {
+                                KeyValueRow(symbol: "mappin.and.ellipse", label: "Address", value: pet.vetAddress, copyable: true)
                             }
-                            .foregroundStyle(Color.onGreenTint)
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-
-                        if let url = telURL(pet.vet.phone), !pet.vet.phone.isEmpty {
-                            Link(destination: url) {
-                                Label("Call \(pet.vet.phone)", systemImage: "phone.fill")
-                                    .font(.bouba(.title3))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 6)
+                            if let url = telURL(pet.vetPhone), !pet.vetPhone.isEmpty {
+                                Link(destination: url) {
+                                    Label("Call \(pet.vetPhone)", systemImage: "phone.fill")
+                                        .font(.bouba(.title3))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
+                                }
+                                .buttonStyle(.glassProminent)
+                                .tint(Color.dangerText)
+                                .controlSize(.large)
                             }
-                            .buttonStyle(.glassProminent)
-                            .tint(Color.dangerText)
-                            .controlSize(.large)
                         }
                     }
 
-                    if !pet.contacts.isEmpty {
-                        InfoCard(title: "Emergency contacts") {
-                            ForEach(pet.contacts) { contact in
+                    let owners = store.team(of: pet.id).filter { $0.role == .owner && $0.isJoined && $0.id != store.me?.id }
+                    if !owners.isEmpty {
+                        InfoCard(title: owners.count == 1 ? "Owner" : "Owners") {
+                            ForEach(owners) { owner in
                                 HStack(spacing: 12) {
-                                    InitialsAvatar(name: contact.name, color: .boubaOrange, size: 40)
+                                    InitialsAvatar(person: owner.person, size: 40)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(contact.name).font(.bouba(.callout, .semibold))
-                                        Text("\(contact.relation) · \(contact.phone)")
-                                            .font(.boubaSecondary(.callout))
-                                            .foregroundStyle(Color.textSecondary)
+                                        Text(owner.person.displayName).font(.bouba(.callout, .semibold))
+                                        if let phone = owner.person.phone {
+                                            Text(phone.formatted)
+                                                .font(.boubaSecondary(.callout))
+                                                .foregroundStyle(Color.textSecondary)
+                                        }
                                     }
                                     Spacer()
-                                    if let url = telURL(contact.phone) {
+                                    if let phone = owner.person.phone, let url = URL(string: "tel:\(phone.e164)") {
                                         Link(destination: url) {
                                             Image(systemName: "phone.fill")
                                                 .font(.system(size: 14, weight: .semibold))
@@ -78,7 +69,7 @@ struct EmergencySheet: View {
                                                 .contentShape(Rectangle())
                                         }
                                         .buttonStyle(.borderless)
-                                        .accessibilityLabel("Call \(contact.name)")
+                                        .accessibilityLabel("Call \(owner.person.displayName)")
                                     }
                                 }
                             }
@@ -108,77 +99,8 @@ struct EmergencySheet: View {
             }
         }
     }
-}
 
-// MARK: - Notifications
-
-struct NotificationsSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if store.notifications.isEmpty {
-                    ContentUnavailableView("You're all caught up", systemImage: "bell.slash")
-                } else {
-                    List(store.notifications) { n in
-                        // Action icon and avatar side by side; the text sits under the avatar.
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: n.symbol)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(n.color)
-                                .frame(width: 36, height: 36)
-                                .background(n.color.opacity(0.14), in: Circle())
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 8) {
-                                if let actor = n.actor {
-                                    InitialsAvatar(name: actor, color: n.actorColor, size: 36)
-                                        .accessibilityHidden(true)
-                                }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(Text(n.title).font(.bouba(.callout, .semibold))) \(Text(n.date.shortAgo).font(.boubaSecondary(.callout)).foregroundStyle(Color.textTertiary))")
-                                        .accessibilityLabel("\(n.title), \(n.date.relativeDay) at \(n.date.timeString)")
-                                    if !n.body.isEmpty {
-                                        Text(n.body).font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
-                                    }
-                                }
-                                if let mood = n.mood {
-                                    Tag(text: mood, color: .ink, symbol: PetUpdate.moodSymbol(mood))
-                                        .accessibilityLabel("Mood: \(mood)")
-                                }
-                                if !n.photos.isEmpty {
-                                    ScrollView(.horizontal) {
-                                        HStack(spacing: 6) {
-                                            ForEach(n.photos) { photo in
-                                                PhotoView(photo: photo)
-                                                    .frame(width: 96, height: 96)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                            }
-                                        }
-                                    }
-                                    .scrollIndicators(.hidden)
-                                    .accessibilityLabel("\(n.photos.count) photo\(n.photos.count == 1 ? "" : "s")")
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .padding(.vertical, 2)
-                        // No line above the first notification, right under the title.
-                        .listRowSeparator(n.id == store.notifications.first?.id ? .hidden : .automatic, edges: .top)
-                    }
-                    .listStyle(.plain)
-                }
-            }
-            .navigationTitle("Notifications")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                }
-            }
-            .onAppear { store.hasUnreadNotifications = false }
-        }
-        .presentationDetents([.large])
+    private func hasVet(_ pet: Pet) -> Bool {
+        !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty || !pet.vetAddress.isEmpty
     }
 }

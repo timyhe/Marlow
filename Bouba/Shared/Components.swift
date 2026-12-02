@@ -113,8 +113,9 @@ struct SelectionPop: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: 1.0, trigger: isSelected) { view, scale in
-            view.scaleEffect(isSelected && !reduceMotion ? scale : 1)
+        let pops = isSelected && !reduceMotion
+        return content.keyframeAnimator(initialValue: 1.0, trigger: isSelected) { view, scale in
+            view.scaleEffect(pops ? scale : 1)
         } keyframes: { _ in
             // Cubic keyframes end exactly on their value; a spring's last keyframe can stop short of 1.0.
             CubicKeyframe(1.07, duration: 0.08)
@@ -185,21 +186,35 @@ struct IconTile: View {
     }
 }
 
+/// A pet's photo, or its species symbol on its color until there is one.
 struct PetAvatar: View {
-    let pet: Pet
+    var photoPath: String?
+    var species: Species
+    var color: Color
     var size: CGFloat = 56
     /// The faint white ring around the photo.
     var ring = true
+    /// A photo picked but not saved yet, shown instead of the stored one.
+    var picked: UIImage? = nil
+
+    init(pet: Pet, size: CGFloat = 56, ring: Bool = true, picked: UIImage? = nil) {
+        self.init(photoPath: pet.photoPath, species: pet.species, color: pet.color, size: size, ring: ring, picked: picked)
+    }
+
+    init(photoPath: String?, species: Species, color: Color, size: CGFloat = 56, ring: Bool = true, picked: UIImage? = nil) {
+        self.photoPath = photoPath
+        self.species = species
+        self.color = color
+        self.size = size
+        self.ring = ring
+        self.picked = picked
+    }
 
     var body: some View {
-        ZStack {
-            if let photo = pet.photo {
-                Image(uiImage: photo)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                pet.color
-                Image(systemName: pet.species.symbol)
+        StoredPhoto(path: photoPath, picked: picked) {
+            ZStack {
+                color
+                Image(systemName: species.symbol)
                     .font(.system(size: size * 0.44, weight: .semibold))
                     .foregroundStyle(.white)
             }
@@ -210,67 +225,65 @@ struct PetAvatar: View {
     }
 }
 
+/// A person's photo, or their initial on a color until there is one.
 struct InitialsAvatar: View {
     let name: String
     var color: Color = .boubaOrange
     var size: CGFloat = 40
-    /// A bundled portrait to show instead of the initial. Defaults to "avatar-<name>" when one is bundled.
-    var photo: String? = nil
+    var photoPath: String? = nil
+    /// A photo picked but not saved yet, shown instead of the stored one.
+    var picked: UIImage? = nil
 
-    private var image: UIImage? {
-        UIImage(named: photo ?? "avatar-\(name.lowercased())")
+    init(name: String, color: Color = .boubaOrange, size: CGFloat = 40, photoPath: String? = nil, picked: UIImage? = nil) {
+        self.name = name
+        self.color = color
+        self.size = size
+        self.photoPath = photoPath
+        self.picked = picked
+    }
+
+    init(person: Person, size: CGFloat = 40, picked: UIImage? = nil) {
+        self.init(name: person.displayName, color: person.color, size: size, photoPath: person.photoPath, picked: picked)
     }
 
     var body: some View {
-        if let image {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: size, height: size)
-                .clipShape(Circle())
-                .accessibilityLabel(name)
-        } else {
+        StoredPhoto(path: photoPath, picked: picked) {
             Text(String(name.prefix(1)).uppercased())
                 .font(.allo(size * 0.42, .bold))
                 .foregroundStyle(.white)
                 .frame(width: size, height: size)
-                .background(color, in: Circle())
+                .background(color)
         }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityLabel(name)
     }
 }
 
 // MARK: - Photos
 
-struct PhotoView: View {
-    let photo: Photo
-
-    private static let samples: [(Color, Color, String)] = [
-        (.orange, .yellow, "dog.fill"),
-        (.teal, .blue, "tennisball.fill"),
-        (.indigo, .purple, "moon.zzz.fill"),
-        (.green, .mint, "pawprint.fill"),
-    ]
+/// A photo from storage, filling its frame. The placeholder shows while there's no photo or it's
+/// still downloading.
+struct StoredPhoto<Placeholder: View>: View {
+    let path: String?
+    var picked: UIImage? = nil
+    @ViewBuilder var placeholder: Placeholder
 
     var body: some View {
         Color.clear
             .overlay {
-                if let image = photo.image {
+                if let image = picked ?? path.flatMap({ PhotoCache.shared.images[$0] }) {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
                 } else {
-                    GeometryReader { geo in
-                        let style = Self.samples[photo.sample % Self.samples.count]
-                        ZStack {
-                            style.0
-                            Image(systemName: style.2)
-                                .font(.system(size: min(geo.size.width, geo.size.height) * 0.34, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.85))
-                        }
-                    }
+                    placeholder
                 }
             }
             .clipped()
+            .task(id: path) {
+                if let path { await PhotoCache.shared.load(path) }
+            }
     }
 }
 
@@ -322,15 +335,18 @@ struct Tag: View {
     }
 }
 
+/// A small tinted capsule, such as "Invited".
 struct StatusBadge: View {
-    let status: CaretakerStatus
+    let text: String
+    var color: Color = .boubaOrange
+
     var body: some View {
-        Text(status.label)
+        Text(text)
             .font(.bouba(.caption))
-            .foregroundStyle(status.color)
+            .foregroundStyle(color)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(status.color.opacity(0.12), in: Capsule())
+            .background(color.opacity(0.12), in: Capsule())
     }
 }
 

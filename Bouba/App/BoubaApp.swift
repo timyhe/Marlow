@@ -22,13 +22,22 @@ struct BoubaApp: App {
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var showsApp: Bool {
+        store.isSignedIn && store.finishedOnboarding && !store.pets.isEmpty
+    }
 
     var body: some View {
         let _ = AlloFont.setContentSize(dynamicTypeSize)
         ZStack {
             // Finishing onboarding slides it down off the screen, revealing the Activity
-            // screen already in place underneath. Replaying onboarding slides it back up.
-            if store.hasOnboarded {
+            // screen already in place underneath.
+            if store.phase == .launching {
+                LaunchView()
+            } else if let error = store.loadError, !store.hasLoaded {
+                LoadFailedView(message: error)
+            } else if showsApp {
                 MainTabView()
                     .transition(.identity)
             } else {
@@ -37,15 +46,68 @@ struct RootView: View {
                     .zIndex(1)
             }
         }
-        .animation(.spring(duration: 0.5, bounce: 0), value: store.hasOnboarded)
-        .fullScreenCover(isPresented: Bindable(store).showingMeet) {
-            NavigationStack {
-                MeetThePetView(onFinish: { store.showingMeet = false })
+        .animation(.spring(duration: 0.5, bounce: 0), value: showsApp)
+        // Meeting a pet just joined during onboarding opens over everything, so finishing can
+        // reveal the app that's already underneath.
+        .fullScreenCover(isPresented: Binding(
+            get: { store.meetPetID != nil },
+            set: { if !$0 { store.meetPetID = nil } }
+        )) {
+            if let petID = store.meetPetID {
+                NavigationStack {
+                    MeetThePetView(petID: petID, onFinish: {
+                        store.finishedOnboarding = true
+                        store.meetPetID = nil
+                    })
+                }
             }
+        }
+        .alert("Couldn't save that", isPresented: Binding(
+            get: { store.alertMessage != nil },
+            set: { if !$0 { store.alertMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(store.alertMessage ?? "")
+        }
+        .onChange(of: scenePhase) { old, new in
+            if new == .active && old == .background { store.becameActive() }
         }
         .font(.bouba(.body))
         // Allo is built at a fixed size per text-size setting, so rebuild the tree when it changes.
         .id(dynamicTypeSize)
+    }
+}
+
+/// Shown for the moment it takes to find a stored session and load it.
+private struct LaunchView: View {
+    var body: some View {
+        ZStack {
+            Color(.systemBackground).ignoresSafeArea()
+            OrbitHero.bubble("dog.fill", color: .boubaOrange, size: 128)
+        }
+    }
+}
+
+/// The first load failed, usually because the phone is offline.
+private struct LoadFailedView: View {
+    @Environment(AppStore.self) private var store
+    let message: String
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Can't reach Bouba", systemImage: "wifi.exclamationmark")
+        } description: {
+            Text(message).font(.boubaSecondary(.body))
+        } actions: {
+            Button("Try again") { store.retryLoad() }
+                .font(.bouba(.callout, .semibold))
+                .buttonStyle(.glass)
+            Button("Sign out") { Task { await store.signOut() } }
+                .font(.bouba(.callout, .semibold))
+                .foregroundStyle(Color.textSecondary)
+        }
+        .background(Color(.systemBackground))
     }
 }
 

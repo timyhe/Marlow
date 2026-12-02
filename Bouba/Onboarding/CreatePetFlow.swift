@@ -10,7 +10,7 @@ private struct RoutineSuggestion: Identifiable {
     let amount: String
     var selectedByDefault = true
 
-    var timeString: String { Date().at(hour: hour, minute: minute).timeString }
+    var time: TimeOfDay { TimeOfDay(hour: hour, minute: minute) }
 
     static func forSpecies(_ species: Species) -> [RoutineSuggestion] {
         switch species {
@@ -36,7 +36,7 @@ private struct RoutineSuggestion: Identifiable {
                 .init(id: "brush", kind: .grooming, title: "Brushing", hour: 20, minute: 0, amount: "", selectedByDefault: false),
                 .init(id: "meds", kind: .medication, title: "Medication", hour: 8, minute: 0, amount: "", selectedByDefault: false),
             ]
-        case .other:
+        case .other, .unknown:
             return [
                 .init(id: "feed", kind: .food, title: "Feed", hour: 8, minute: 0, amount: ""),
                 .init(id: "water", kind: .water, title: "Fresh water", hour: 8, minute: 0, amount: ""),
@@ -64,25 +64,22 @@ struct CreatePetFlow: View {
     @State private var size: PetSize = .medium
     @State private var photo: UIImage?
     @State private var photoItem: PhotosPickerItem?
-    @State private var avatarColor = 0
     @State private var routine: Set<String> = []
     @State private var vetName = ""
     @State private var vetPhone = ""
-    @State private var permission: VetPermission = .callFirst
     @State private var showAIComingSoon = false
-    @State private var invite = Caretaker(name: "", role: .temporary,
-                                          color: [Color.purple, .pink, .teal, .indigo, .mint, .blue].randomElement() ?? .purple,
-                                          notifyOnComplete: true, isPending: true)
-    /// Set once the owner creates the invite link, so the caretaker is saved with the pet.
-    @State private var inviteCreated = false
-    @State private var linkCopied = false
+    @State private var invite = InviteForm()
+    /// Set once the pet is saved, which happens on the invite step (an invite needs the pet).
+    /// After that there's no going back to change what was saved.
+    @State private var createdPetID: PetID?
+    @State private var saving = false
+    @State private var error: String?
     @FocusState private var focusedField: Field?
 
-    private enum Field { case name, breed }
+    private enum Field { case name, breed, inviteName, invitePhone }
 
     private let totalSteps = 7
     private enum StepID { static let invite = 5, share = 6 }
-    private var inviteName: String { invite.name.trimmingCharacters(in: .whitespaces) }
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? "your pet" : trimmed
@@ -112,7 +109,7 @@ struct CreatePetFlow: View {
             .scrollDismissesKeyboard(.interactively)
             // The button floats over the content, so fields scroll beneath it instead of being cut off by a band.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                PrimaryButton(title: primaryTitle) { advance() }
+                PrimaryButton(title: primaryTitle, isLoading: saving) { advance() }
                     .disabled(primaryDisabled)
                     .padding(.horizontal, 24)
                 .padding(.bottom, 12)
@@ -134,7 +131,7 @@ struct CreatePetFlow: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 20, coordinateSpace: .global)
                 .onEnded { value in
-                    guard step > 0, value.startLocation.x < 32,
+                    guard step > 0, createdPetID == nil, value.startLocation.x < 32,
                           value.translation.width > 80,
                           abs(value.translation.height) < value.translation.width else { return }
                     go(to: step - 1)
@@ -143,7 +140,7 @@ struct CreatePetFlow: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(step > 0)
         .toolbar {
-            if step > 0 {
+            if step > 0 && createdPetID == nil {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Back", systemImage: "chevron.left") {
                         go(to: step - 1)
@@ -153,9 +150,10 @@ struct CreatePetFlow: View {
             }
             if step == StepID.invite {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Skip") { finish() }
+                    Button("Skip") { skipInvite() }
                         .font(.bouba(.callout, .semibold))
                         .tint(Color.primary)
+                        .disabled(saving)
                 }
             }
             if isSheet {
@@ -186,7 +184,7 @@ struct CreatePetFlow: View {
 
     private var primaryTitle: String {
         switch step {
-        case StepID.invite: return "Create invite link"
+        case StepID.invite: return "Send invite"
         case StepID.share: return "Done"
         default: return "Continue"
         }
@@ -195,16 +193,15 @@ struct CreatePetFlow: View {
     private var primaryDisabled: Bool {
         switch step {
         case 1: return name.trimmingCharacters(in: .whitespaces).isEmpty
-        case StepID.invite: return inviteName.isEmpty
+        case StepID.invite: return !invite.isComplete
         default: return false
         }
     }
 
     private func advance() {
         if step == StepID.invite {
-            invite.name = inviteName
-            if invite.role == .coOwner { invite.canEditTasks = true }
-            inviteCreated = true
+            sendInvite()
+            return
         }
         if step < totalSteps - 1 {
             if focusedField != nil {
@@ -235,29 +232,67 @@ struct CreatePetFlow: View {
         }
     }
 
-    private func finish() {
+    /// Saves the pet once: its details, starter routine and photo, with you as its owner.
+    private func createPetIfNeeded() async throws -> PetID {
+        if let createdPetID { return createdPetID }
         let suggestions = RoutineSuggestion.forSpecies(species).filter { routine.contains($0.id) }
-        var pet = Pet(
-            name: name.trimmingCharacters(in: .whitespaces),
-            species: species,
-            breed: breed,
-            age: age,
-            size: size,
-            photo: photo,
-            color: Self.avatarColors[avatarColor],
-            tasks: suggestions.map {
-                CareTask(kind: $0.kind, title: $0.title, hour: $0.hour, minute: $0.minute, amount: $0.amount,
-                         isTimeSensitive: $0.kind == .medication)
-            },
-            contacts: [Contact(name: store.ownerName, relation: "Owner", phone: "(917) 555-0101")]
-        )
-        pet.vet = VetInfo(clinic: vetName, phone: vetPhone, permission: permission)
-        if inviteCreated { pet.caretakers.append(invite) }
-        store.addPet(pet)
+        let pet = Pet(
+            id: PetID(), name: name.trimmingCharacters(in: .whitespaces), species: species,
+            breed: breed.trimmingCharacters(in: .whitespaces), bornOn: Pet.bornOn(yearsAgo: age), size: size,
+            timeZone: TimeZone.current.identifier, photoPath: nil, mustNotEat: [], medical: "", notes: [],
+            vetClinic: vetName.trimmingCharacters(in: .whitespaces), vetPhone: vetPhone.trimmingCharacters(in: .whitespaces),
+            vetAddress: "", createdAt: Date())
+        let id = try await store.createPet(pet, routine: suggestions.map {
+            Backend.NewTask(kind: $0.kind, title: $0.title, instructions: "", dueTime: $0.time)
+        }, photo: photo)
+        createdPetID = id
+        return id
+    }
+
+    private func sendInvite() {
+        guard let phone = invite.phone, !saving else { return }
+        saving = true
+        error = nil
+        focusedField = nil
+        Task {
+            do {
+                let id = try await createPetIfNeeded()
+                try await store.invite(to: id, phone: phone, name: invite.trimmedName, role: invite.role)
+                go(to: StepID.share)
+            } catch {
+                self.error = error.localizedDescription
+                Haptics.play(.boubaError)
+            }
+            saving = false
+        }
+    }
+
+    private func skipInvite() {
+        guard !saving else { return }
+        saving = true
+        error = nil
+        Task {
+            do {
+                _ = try await createPetIfNeeded()
+                finish()
+            } catch {
+                self.error = error.localizedDescription
+                Haptics.play(.boubaError)
+            }
+            saving = false
+        }
+    }
+
+    /// Opens the new pet in Activity, which welcomes it.
+    private func finish() {
+        guard let createdPetID else { return }
+        store.selectedPetID = createdPetID
+        store.selectedDate = Date().startOfDay
+        store.newlyAddedPetID = createdPetID
         if isSheet {
             dismiss()
         } else {
-            store.startAsOwner()
+            store.finishedOnboarding = true
         }
     }
 
@@ -293,7 +328,7 @@ struct CreatePetFlow: View {
             title("Who are we\ncaring for?")
 
             HStack(spacing: 12) {
-                ForEach(Species.allCases) { s in
+                ForEach(Species.choices, id: \.self) { s in
                     Button {
                         species = s
                     } label: {
@@ -357,7 +392,7 @@ struct CreatePetFlow: View {
                                 Image(uiImage: photo).resizable().scaledToFill()
                             } else {
                                 ZStack {
-                                    Self.avatarColors[avatarColor]
+                                    Color.boubaOrange
                                     Image(systemName: species.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(.white)
                                 }
                             }
@@ -379,8 +414,6 @@ struct CreatePetFlow: View {
                 Spacer()
             }
 
-            colorPicker
-
             TextField("Name", text: $name)
                 .textInputAutocapitalization(.words)
                 .focused($focusedField, equals: .name)
@@ -391,41 +424,6 @@ struct CreatePetFlow: View {
                 .fieldStyle()
                 .id(Field.name)
         }
-    }
-
-    /// Avatar colors to pick from; orange (index 0) is the default.
-    static let avatarColors: [Color] = [
-        .boubaOrange,  // the brand orange
-        Color(red: 1.0, green: 0.42, blue: 0.68),   // pink
-        Color(red: 0.56, green: 0.40, blue: 0.95),  // purple
-        Color(red: 0.20, green: 0.58, blue: 1.0),   // blue
-        Color(red: 0.10, green: 0.68, blue: 0.70),  // teal
-        Color(red: 0.20, green: 0.72, blue: 0.45),  // green
-    ]
-
-    private var colorPicker: some View {
-        HStack(spacing: 14) {
-            ForEach(Self.avatarColors.indices, id: \.self) { i in
-                let selected = avatarColor == i
-                Button {
-                    avatarColor = i
-                } label: {
-                    Circle()
-                        .fill(Self.avatarColors[i])
-                        .frame(width: 32, height: 32)
-                        .padding(4)
-                        .overlay(
-                            Circle().strokeBorder(selected ? Self.avatarColors[i] : .clear, lineWidth: 2.5)
-                        )
-                }
-                .buttonStyle(InstantSelectStyle())
-                .accessibilityLabel(["Orange", "Pink", "Purple", "Blue", "Teal", "Green"][i])
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        // One haptic for the row; on each swatch it fired once per swatch.
-        .boubaFeedback(.boubaTick, trigger: avatarColor)
-        .frame(maxWidth: .infinity)
     }
 
     private var aboutStep: some View {
@@ -474,7 +472,7 @@ struct CreatePetFlow: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Size").font(.bouba(.body, .semibold))
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(PetSize.allCases) { s in
+                    ForEach(PetSize.choices, id: \.self) { s in
                         Button {
                             size = s
                         } label: {
@@ -520,7 +518,7 @@ struct CreatePetFlow: View {
                                 .instantSelection()
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.title).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                                Text([s.timeString, s.amount].filter { !$0.isEmpty }.joined(separator: " · "))
+                                Text(s.time.timeString)
                                     .font(.boubaSecondary(.callout))
                                     .foregroundStyle(Color.textSecondary)
                             }
@@ -548,35 +546,6 @@ struct CreatePetFlow: View {
                 TextField("Vet clinic", text: $vetName).fieldStyle()
                 TextField("Vet phone", text: $vetPhone).keyboardType(.phonePad).fieldStyle()
             }
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("If \(displayName) seems unwell, a caretaker can…").font(.bouba(.body, .semibold))
-                ForEach(VetPermission.allCases) { p in
-                    Button {
-                        permission = p
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: p.symbol)
-                                .font(.system(size: 20))
-                                .foregroundStyle(Color.boubaOrange)
-                                .frame(width: 30)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(p.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                                Text(p.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
-                            }
-                            Spacer()
-                            Image(systemName: permission == p ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 22))
-                                .foregroundStyle(permission == p ? Color.boubaOrange : Color(.systemGray))
-                                .instantSelection()
-                        }
-                        .card(padding: 14, radius: 18)
-                    }
-                    .buttonStyle(InstantSelectStyle())
-                    .accessibilityAddTraits(permission == p ? .isSelected : [])
-                }
-                .boubaFeedback(.boubaSelect, trigger: permission)
-            }
         }
     }
 
@@ -586,14 +555,33 @@ struct CreatePetFlow: View {
         VStack(alignment: .leading, spacing: 22) {
             title("Invite someone to help?", "Share \(displayName)'s care with a sitter or co-owner. You can always do this later.")
 
-            TextField("Their name", text: $invite.name)
-                .textContentType(.name)
-                .textInputAutocapitalization(.words)
-                .submitLabel(.done)
-                .fieldStyle()
+            VStack(spacing: 10) {
+                TextField("Their name", text: $invite.name)
+                    .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+                    .focused($focusedField, equals: .inviteName)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .invitePhone }
+                    .fieldStyle()
+                    .id(Field.inviteName)
+                TextField("Phone, like \(PhoneFormat.example)", text: $invite.phoneText)
+                    .textContentType(.telephoneNumber)
+                    .keyboardType(.phonePad)
+                    .formatsPhoneNumber($invite.phoneText)
+                    .focused($focusedField, equals: .invitePhone)
+                    .fieldStyle()
+                    .id(Field.invitePhone)
+                Text(error ?? (!invite.phoneText.isEmpty && invite.phone == nil
+                               ? "Enter a 10-digit US number, or start with + and the country code."
+                               : "They'll join by signing in to Bouba with this number."))
+                    .font(.boubaSecondary(.footnote))
+                    .foregroundStyle(error == nil ? Color.textSecondary : Color.dangerText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+            }
 
             VStack(spacing: 10) {
-                ForEach([CaretakerRole.temporary, .coOwner]) { role in
+                ForEach([Role.sitter, .owner], id: \.self) { role in
                     Button {
                         invite.role = role
                     } label: {
@@ -603,7 +591,7 @@ struct CreatePetFlow: View {
                                 .foregroundStyle(Color.boubaOrange)
                                 .frame(width: 30)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(role.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
+                                Text(role.inviteLabel).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
                                 Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                             }
                             Spacer()
@@ -619,248 +607,20 @@ struct CreatePetFlow: View {
                 }
                 .boubaFeedback(.boubaSelect, trigger: invite.role)
             }
-
-            if invite.role == .temporary {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("How long are they caring for \(displayName)?").font(.bouba(.body, .semibold))
-                    RangeCalendar(start: $invite.start, end: $invite.end)
-                    Text(sitterLength)
-                        .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(Color.textSecondary)
-                }
-                .transition(.opacity)
-            }
         }
-        .animation(.snappy, value: invite.role)
-    }
-
-    private var sitterLength: String {
-        let days = (Calendar.current.dateComponents([.day], from: invite.start.startOfDay, to: invite.end.startOfDay).day ?? 0) + 1
-        return "\(days) day\(days == 1 ? "" : "s"). Access ends automatically after \(invite.end.shortDay)."
+        .onChange(of: invite) { error = nil }
     }
 
     // MARK: Share
 
-    private var inviteMessage: String {
-        "Hi \(inviteName)! I'm using Bouba to share everything about caring for \(displayName). Tap to join: \(invite.inviteURL.absoluteString)"
-    }
-
     private var shareStep: some View {
         VStack(alignment: .leading, spacing: 22) {
-            title("Send \(inviteName) the link", "They'll meet \(displayName) and see everything you've set up.")
+            title("\(invite.trimmedName) is invited!",
+                  "When they sign in to Bouba with \(invite.phone?.formatted ?? "their number"), they'll meet \(displayName) and see everything you've set up. Send them a text so they know.")
 
-            HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("bouba.app/join/\(invite.inviteCode)")
-                        .font(.bouba(.body, .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(invite.role == .temporary ? "\(invite.role.label) · \(invite.accessSummary)" : invite.role.label)
-                        .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(Color.textSecondary)
-                }
-                Spacer(minLength: 8)
-                Button {
-                    UIPasteboard.general.string = invite.inviteURL.absoluteString
-                    withAnimation { linkCopied = true }
-                } label: {
-                    Image(systemName: linkCopied ? "checkmark" : "doc.on.doc.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.textSecondary)
-                        .frame(width: 36, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(linkCopied ? "Invite link copied" : "Copy invite link")
-                .copiedFeedback($linkCopied)
-                ShareLink(item: invite.inviteURL,
-                          subject: Text("Help care for \(displayName)"),
-                          message: Text(inviteMessage)) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.textSecondary)
-                        .frame(width: 36, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Share invite link")
+            if let phone = invite.phone {
+                TextInviteButton(name: invite.trimmedName, phone: phone, petName: displayName)
             }
-            .fieldStyle()
         }
-    }
-}
-
-// MARK: - Date range calendar
-
-/// A month calendar for picking a stay: tap the first day, then the last.
-/// Tapping again starts a new range. Past days are unavailable.
-private struct RangeCalendar: View {
-    @Binding var start: Date
-    @Binding var end: Date
-
-    @State private var month: Date = Date().startOfMonth
-    /// True after the first tap, while waiting for the last day.
-    @State private var pickingEnd = false
-    /// Which way the month grid slides: true when paging forward.
-    @State private var pagingForward = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let calendar = Calendar.current
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
-
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text(month.formatted(.dateTime.month(.wide).year()))
-                    .font(.bouba(.body, .semibold))
-                Spacer()
-                monthButton("chevron.left", label: "Previous month", offset: -1)
-                    .disabled(month <= Date().startOfMonth)
-                monthButton("chevron.right", label: "Next month", offset: 1)
-            }
-
-            VStack(spacing: 4) {
-                LazyVGrid(columns: columns, spacing: 0) {
-                    ForEach(weekdaySymbols, id: \.self) { symbol in
-                        Text(symbol)
-                            .font(.bouba(.footnote, .semibold))
-                            .foregroundStyle(Color.textSecondary)
-                            .frame(maxWidth: .infinity)
-                            .accessibilityHidden(true)
-                    }
-                }
-                // Keyed by month so each page slides in from the side you paged toward.
-                LazyVGrid(columns: columns, spacing: 4) {
-                    ForEach(Array(days.enumerated()), id: \.offset) { _, day in
-                        if let day { dayCell(day) } else { Color.clear.frame(height: 44) }
-                    }
-                }
-                .id(month)
-                .transition(monthTransition)
-            }
-            .clipped()
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .padding(.bottom, 16)
-        .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .boubaFeedback(.boubaTick, trigger: [start, end])
-    }
-
-    private func monthButton(_ symbol: String, label: String, offset: Int) -> some View {
-        Button {
-            page(by: offset)
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .accessibilityLabel(label)
-    }
-
-    private var monthTransition: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .asymmetric(
-            insertion: .move(edge: pagingForward ? .trailing : .leading).combined(with: .opacity),
-            removal: .move(edge: pagingForward ? .leading : .trailing).combined(with: .opacity)
-        )
-    }
-
-    private func page(by offset: Int) {
-        let target = calendar.date(byAdding: .month, value: offset, to: month) ?? month
-        let forward = offset > 0
-        let animation = Animation.spring(duration: 0.35, bounce: 0)
-        if forward == pagingForward {
-            withAnimation(animation) { month = target }
-        } else {
-            // Set the direction first so the leaving page uses it too.
-            pagingForward = forward
-            Task { @MainActor in withAnimation(animation) { month = target } }
-        }
-    }
-
-    private func dayCell(_ day: Date) -> some View {
-        let isStart = calendar.isDate(day, inSameDayAs: start)
-        let isEnd = calendar.isDate(day, inSameDayAs: end)
-        let isEndpoint = isStart || isEnd
-        let inRange = day > start.startOfDay && day < end.startOfDay
-        let isPast = day < Date().startOfDay
-
-        return Button {
-            select(day)
-        } label: {
-            Text(day.formatted(.dateTime.day()))
-                .font(.bouba(.callout, isEndpoint ? .semibold : .regular))
-                .monospacedDigit()
-                .foregroundStyle(isPast ? Color(.systemGray3) : Color.primary)
-                .frame(width: 40, height: 40)
-                .background {
-                    if isEndpoint {
-                        Circle().fill(Color.boubaOrange.opacity(0.18))
-                            .overlay(Circle().strokeBorder(Color.boubaOrange, lineWidth: 2))
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 44)
-                // A band joins the days in between, and runs halfway into each end.
-                .background(alignment: .center) {
-                    rangeBand(isStart: isStart, isEnd: isEnd, inRange: inRange)
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(isPast)
-        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-        .accessibilityAddTraits(isEndpoint || inRange ? .isSelected : [])
-    }
-
-    @ViewBuilder
-    private func rangeBand(isStart: Bool, isEnd: Bool, inRange: Bool) -> some View {
-        let band = Color.boubaOrange.opacity(0.12)
-        let hasRange = !calendar.isDate(start, inSameDayAs: end)
-        if inRange {
-            band.frame(height: 40)
-        } else if hasRange && isStart {
-            HStack(spacing: 0) { Color.clear; band }.frame(height: 40)
-        } else if hasRange && isEnd {
-            HStack(spacing: 0) { band; Color.clear }.frame(height: 40)
-        }
-    }
-
-    private func select(_ day: Date) {
-        if pickingEnd && day >= start.startOfDay {
-            end = day
-            pickingEnd = false
-        } else {
-            start = day
-            end = day
-            pickingEnd = true
-        }
-    }
-
-    private var weekdaySymbols: [String] {
-        let symbols = calendar.veryShortStandaloneWeekdaySymbols
-        let first = calendar.firstWeekday - 1
-        return Array(symbols[first...] + symbols[..<first]).enumerated().map { i, s in
-            // Two days can share a letter (T, S), so keep the ids unique.
-            s + String(repeating: "\u{200B}", count: i)
-        }
-    }
-
-    /// The month's days, padded with blanks so the 1st lands under its weekday.
-    private var days: [Date?] {
-        guard let range = calendar.range(of: .day, in: .month, for: month) else { return [] }
-        let weekday = calendar.component(.weekday, from: month)
-        let leading = (weekday - calendar.firstWeekday + 7) % 7
-        let dates: [Date?] = range.compactMap { calendar.date(byAdding: .day, value: $0 - 1, to: month) }
-        return Array(repeating: nil, count: leading) + dates
-    }
-}
-
-private extension Date {
-    var startOfMonth: Date {
-        Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: self)) ?? self
     }
 }

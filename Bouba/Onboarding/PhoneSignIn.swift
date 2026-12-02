@@ -1,15 +1,34 @@
 import SwiftUI
+import Combine
 
 // MARK: - Phone number
 
 struct PhoneEntryView: View {
+    @Environment(AppStore.self) private var store
     @Binding var path: [OnboardingRoute]
 
     @State private var text = ""
+    @State private var sending = false
+    @State private var error: String?
     @FocusState private var focused: Bool
 
     private var digits: String { String(text.filter(\.isNumber).prefix(10)) }
-    private var isValid: Bool { digits.count == 10 }
+    private var phone: PhoneNumber? { digits.count == 10 ? PhoneNumber(digits) : nil }
+
+    private func send() {
+        guard let phone, !sending else { return }
+        sending = true
+        error = nil
+        Task {
+            do {
+                try await store.sendCode(to: phone)
+                path.append(.verify(phone))
+            } catch {
+                self.error = error.localizedDescription
+            }
+            sending = false
+        }
+    }
 
     /// Formats up to 10 digits as (555) 555-5555.
     static func format(_ digits: String) -> String {
@@ -46,6 +65,7 @@ struct PhoneEntryView: View {
                         .foregroundStyle(.clear)
                         .tint(.clear)
                         .onChange(of: text) { oldValue, newValue in
+                            error = nil
                             // Only rewrite on overflow, so normal typing is never interrupted.
                             let all = newValue.filter(\.isNumber)
                             // Autofill or paste drops in a whole number at once, often with its
@@ -74,12 +94,16 @@ struct PhoneEntryView: View {
                 .fieldStyle()
             }
 
+            if let error {
+                Text(error)
+                    .font(.bouba(.footnote))
+                    .foregroundStyle(Color.dangerText)
+            }
+
             Spacer()
 
-            PrimaryButton(title: "Send code") {
-                path.append(.verify("+1 \(Self.format(digits))"))
-            }
-            .disabled(!isValid)
+            PrimaryButton(title: "Send code", isLoading: sending, action: send)
+                .disabled(phone == nil)
         }
         .padding(24)
         .background(OnboardingBackground())
@@ -91,11 +115,13 @@ struct PhoneEntryView: View {
 // MARK: - Verification code
 
 struct VerifyCodeView: View {
-    let phone: String
+    @Environment(AppStore.self) private var store
+    let phone: PhoneNumber
     @Binding var path: [OnboardingRoute]
 
     @State private var code = ""
     @State private var verifying = false
+    @State private var error: String?
     @State private var secondsLeft = 30
     @State private var resent = false
     @FocusState private var focused: Bool
@@ -107,7 +133,7 @@ struct VerifyCodeView: View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Enter the code").boubaFont(.largeTitle)
-                Text("Sent to \(phone)")
+                Text("Sent to \(phone.formatted)")
                     .font(.boubaSecondary(.body))
                     .foregroundStyle(Color.textSecondary)
             }
@@ -122,6 +148,7 @@ struct VerifyCodeView: View {
                     .onChange(of: code) { _, newValue in
                         let clean = String(newValue.filter(\.isNumber).prefix(length))
                         if clean != newValue { code = clean }
+                        if !clean.isEmpty { error = nil }
                         if clean.count == length { verify() }
                     }
 
@@ -134,6 +161,12 @@ struct VerifyCodeView: View {
                 .onTapGesture { focused = true }
             }
 
+            if let error {
+                Text(error)
+                    .font(.bouba(.footnote))
+                    .foregroundStyle(Color.dangerText)
+            }
+
             Group {
                 if secondsLeft > 0 {
                     Text(resent ? "New code sent. Resend again in \(secondsLeft)s" : "Resend code in \(secondsLeft)s")
@@ -144,6 +177,11 @@ struct VerifyCodeView: View {
                         resent = true
                         secondsLeft = 30
                         code = ""
+                        error = nil
+                        Task {
+                            do { try await store.sendCode(to: phone) }
+                            catch { self.error = error.localizedDescription }
+                        }
                     }
                     .font(.bouba(.subhead, .semibold))
                 }
@@ -187,12 +225,20 @@ struct VerifyCodeView: View {
     }
 
     private func verify() {
-        guard !verifying else { return }
+        guard !verifying, code.count == length else { return }
         verifying = true
+        error = nil
         Task {
-            try? await Task.sleep(for: .seconds(0.8))
+            do {
+                try await store.verify(phone, code: code)
+                // Someone with pets goes straight in; everyone else confirms their name first.
+                if !store.finishedOnboarding { path.append(.name) }
+            } catch {
+                self.error = error.localizedDescription
+                code = ""
+                Haptics.play(.boubaError)
+            }
             verifying = false
-            path.append(.choice)
         }
     }
 }

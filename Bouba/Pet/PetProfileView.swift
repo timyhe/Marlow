@@ -1,13 +1,13 @@
 import SwiftUI
 import PhotosUI
 
-/// Everything a caretaker needs to know: personality, food rules, home access, vet.
-/// Owners also manage who has access from here.
+/// Everything a caretaker needs to know: personality, food rules, vet, and who's on the team.
+/// Owners edit it and manage the team from here.
 struct PetProfileView: View {
     @Environment(AppStore.self) private var store
     @State private var showEdit = false
     @State private var showInvite = false
-    @State private var editingCaretaker: Caretaker?
+    @State private var selectedMember: Member?
     @State private var showMeet = false
 
     var body: some View {
@@ -20,8 +20,8 @@ struct PetProfileView: View {
 
                     if !pet.notes.isEmpty {
                         InfoCard(title: "About \(pet.name)") {
-                            ForEach(pet.notes) { note in
-                                KeyValueRow(symbol: note.symbol, label: note.title, value: note.body)
+                            ForEach(Array(pet.notes.enumerated()), id: \.offset) { _, note in
+                                KeyValueRow(symbol: "info.circle.fill", label: note.title, value: note.body)
                             }
                         }
                     }
@@ -34,45 +34,26 @@ struct PetProfileView: View {
                         }
                     }
 
-                    if (store.isOwner || accessForCaretaker(pet)) && hasHomeInfo(pet.home) {
-                        InfoCard(title: "Getting in") {
-                            if !pet.home.address.isEmpty {
-                                KeyValueRow(symbol: "mappin.and.ellipse", label: "Address", value: pet.home.address, copyable: true)
+                    if hasVetInfo(pet) {
+                        InfoCard(title: "Vet & medical") {
+                            if !pet.vetClinic.isEmpty {
+                                KeyValueRow(symbol: "stethoscope", label: "Vet", value: pet.vetClinic)
                             }
-                            if !pet.home.entry.isEmpty {
-                                KeyValueRow(symbol: "door.left.hand.closed", label: "Entry", value: pet.home.entry)
+                            if !pet.vetPhone.isEmpty {
+                                KeyValueRow(symbol: "phone.fill", label: "Vet phone", value: pet.vetPhone, copyable: true)
                             }
-                            if !pet.home.code.isEmpty {
-                                KeyValueRow(symbol: "lock.fill", label: "Lockbox code", value: pet.home.code, secret: true)
+                            if !pet.vetAddress.isEmpty {
+                                KeyValueRow(symbol: "mappin.and.ellipse", label: "Vet address", value: pet.vetAddress, copyable: true)
                             }
-                            if !pet.home.wifiName.isEmpty {
-                                KeyValueRow(symbol: "wifi", label: "Wi-Fi", value: pet.home.wifiName)
-                            }
-                            if !pet.home.wifiPassword.isEmpty {
-                                KeyValueRow(symbol: "key.horizontal.fill", label: "Wi-Fi password", value: pet.home.wifiPassword, secret: true, copyable: true)
-                            }
-                            if !pet.home.notes.isEmpty {
-                                KeyValueRow(symbol: "note.text", label: "Notes", value: pet.home.notes)
+                            if !pet.medical.isEmpty {
+                                KeyValueRow(symbol: "heart.text.square.fill", label: "Medical notes", value: pet.medical)
                             }
                         }
                     }
 
-                    InfoCard(title: "Vet & emergency") {
-                        if !pet.vet.clinic.isEmpty {
-                            KeyValueRow(symbol: "stethoscope", label: "Vet", value: pet.vet.clinic)
-                        }
-                        if !pet.vet.phone.isEmpty {
-                            KeyValueRow(symbol: "phone.fill", label: "Vet phone", value: pet.vet.phone, copyable: true)
-                        }
-                        KeyValueRow(symbol: pet.vet.permission.symbol, label: "If something's wrong", value: pet.vet.permission.label)
-                        if !pet.medical.isEmpty {
-                            KeyValueRow(symbol: "heart.text.square.fill", label: "Medical notes", value: pet.medical)
-                        }
-                    }
+                    teamCard(pet)
 
-                    if store.isOwner {
-                        caretakersCard(pet)
-                    } else {
+                    if !store.isOwner {
                         Button { showMeet = true } label: {
                             Label("Replay \u{201C}Meet \(pet.name)\u{201D}", systemImage: "rectangle.stack.fill")
                         }
@@ -83,23 +64,18 @@ struct PetProfileView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 40)
             }
-                    .toolbar(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showEdit) { EditPetSheet(pet: pet).solidSheet() }
-            .sheet(isPresented: $showInvite) { InviteCaretakerSheet().solidSheet() }
-            .sheet(item: $editingCaretaker) { c in InviteCaretakerSheet(existing: c).solidSheet() }
+            .sheet(isPresented: $showInvite) { InviteCaretakerSheet(pet: pet).solidSheet() }
+            .sheet(item: $selectedMember) { member in MemberSheet(petID: pet.id, personID: member.id).solidSheet() }
             .fullScreenCover(isPresented: $showMeet) {
-                NavigationStack { MeetThePetView(onFinish: { showMeet = false }) }
+                NavigationStack { MeetThePetView(petID: pet.id, onFinish: { showMeet = false }) }
             }
         }
     }
 
-    /// Hides the Getting in card when none of its fields are filled in.
-    private func hasHomeInfo(_ home: HomeAccess) -> Bool {
-        ![home.address, home.entry, home.code, home.wifiName, home.wifiPassword, home.notes].allSatisfy(\.isEmpty)
-    }
-
-    private func accessForCaretaker(_ pet: Pet) -> Bool {
-        pet.caretakers.first { $0.name == store.sitterName }?.showHomeAccess ?? true
+    private func hasVetInfo(_ pet: Pet) -> Bool {
+        ![pet.vetClinic, pet.vetPhone, pet.vetAddress, pet.medical].allSatisfy(\.isEmpty)
     }
 
     /// A card with name, breed and two basics on the left and the photo on the right.
@@ -127,7 +103,7 @@ struct PetProfileView: View {
     }
 
     @ViewBuilder private func pills(_ pet: Pet) -> some View {
-        basic("birthday.cake.fill", "\(pet.age) year\(pet.age == 1 ? "" : "s") old", label: "Age")
+        basic("birthday.cake.fill", "\(pet.ageYears) year\(pet.ageYears == 1 ? "" : "s") old", label: "Age")
         basic("ruler.fill", "Size \(pet.size.short)", label: "Size \(pet.size.label)")
     }
 
@@ -169,50 +145,54 @@ struct PetProfileView: View {
         .accessibilityLabel(label == "Age" ? text : label)
     }
 
-    private func caretakersCard(_ pet: Pet) -> some View {
+    /// Everyone on the team. Owners can open anyone to change their role or remove them; anyone
+    /// can open themselves to leave.
+    private func teamCard(_ pet: Pet) -> some View {
         InfoCard(title: "Care team") {
-            HStack(spacing: InfoCardMetrics.gap) {
-                InitialsAvatar(name: store.ownerName, color: .boubaOrange, size: InfoCardMetrics.iconColumn)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(store.ownerName) (you)").font(.bouba(.callout, .semibold))
-                    Text("Owner").font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
-                }
-                Spacer()
-            }
-            ForEach(pet.caretakers) { c in
-                Button { editingCaretaker = c } label: {
+            ForEach(store.team(of: pet.id)) { member in
+                let isMe = member.id == store.me?.id
+                let canOpen = store.isOwner || isMe
+                Button { selectedMember = member } label: {
                     HStack(spacing: InfoCardMetrics.gap) {
-                        InitialsAvatar(name: c.name, color: c.color, size: InfoCardMetrics.iconColumn)
+                        InitialsAvatar(person: member.person, size: InfoCardMetrics.iconColumn)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(c.name).font(.bouba(.callout, .semibold))
-                            Text(c.role.label)
+                            Text(isMe ? "\(member.person.displayName) (you)" : member.person.displayName)
+                                .font(.bouba(.callout, .semibold))
+                            Text(member.role.label)
                                 .font(.boubaSecondary(.subhead))
                                 .foregroundStyle(Color.textSecondary)
                         }
                         Spacer()
-                        StatusBadge(status: c.status)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.tertiary)
+                        if !member.isJoined {
+                            StatusBadge(text: "Invited")
+                        }
+                        if canOpen {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!canOpen)
+            }
+            if store.isOwner {
+                Divider()
+                Button { showInvite = true } label: {
+                    HStack(spacing: InfoCardMetrics.gap) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.primary)
+                            .frame(width: InfoCardMetrics.iconColumn, height: InfoCardMetrics.iconColumn)
+                            .background(Color.fieldFill, in: Circle())
+                        Text("Invite someone").font(.bouba(.callout, .semibold))
+                        Spacer()
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            Divider()
-            Button { showInvite = true } label: {
-                HStack(spacing: InfoCardMetrics.gap) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.primary)
-                        .frame(width: InfoCardMetrics.iconColumn, height: InfoCardMetrics.iconColumn)
-                        .background(Color.fieldFill, in: Circle())
-                    Text("Invite someone new").font(.bouba(.callout, .semibold))
-                    Spacer()
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
         }
     }
 }
@@ -223,11 +203,17 @@ struct EditPetSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Pet
+    @State private var age: Int
+    private let originalAge: Int
     @State private var photoItem: PhotosPickerItem?
+    @State private var photo: UIImage?
     @State private var newAvoid = ""
+    @State private var confirmDelete = false
 
     init(pet: Pet) {
         _draft = State(initialValue: pet)
+        _age = State(initialValue: pet.ageYears)
+        originalAge = pet.ageYears
     }
 
     var body: some View {
@@ -238,7 +224,7 @@ struct EditPetSheet: View {
                         Spacer()
                         PhotosPicker(selection: $photoItem, matching: .images) {
                             VStack(spacing: 8) {
-                                PetAvatar(pet: draft, size: 100)
+                                PetAvatar(pet: draft, size: 100, picked: photo)
                                 Text("Change photo").font(.bouba(.footnote, .semibold))
                             }
                         }
@@ -251,27 +237,27 @@ struct EditPetSheet: View {
                 Section(styledHeader: "Basics") {
                     TextField("Name", text: $draft.name).font(.alloInput)
                     Picker("Species", selection: $draft.species) {
-                        ForEach(Species.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                        ForEach(Species.choices, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
                     }
                     TextField("Breed", text: $draft.breed).font(.alloInput)
-                    Stepper("Age: \(draft.age) yr\(draft.age == 1 ? "" : "s")", value: $draft.age, in: 0...30)
+                    Stepper("Age: \(age) yr\(age == 1 ? "" : "s")", value: $age, in: 0...30)
                     Picker("Size", selection: $draft.size) {
-                        ForEach(PetSize.allCases) { Text($0.label).tag($0) }
+                        ForEach(PetSize.choices, id: \.self) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }
 
                 Section(styledHeader: "About") {
-                    ForEach($draft.notes) { $note in
+                    ForEach(draft.notes.indices, id: \.self) { i in
                         VStack(alignment: .leading, spacing: 4) {
-                            TextField("Title", text: $note.title).font(.bouba(.callout, .semibold))
-                            TextField("Details", text: $note.body, axis: .vertical).font(.alloInput)
+                            TextField("Title", text: $draft.notes[i].title).font(.bouba(.callout, .semibold))
+                            TextField("Details", text: $draft.notes[i].body, axis: .vertical).font(.alloInput)
                                 .foregroundStyle(Color.textSecondary)
                         }
                     }
                     .onDelete { draft.notes.remove(atOffsets: $0) }
                     Button("Add note", systemImage: "plus") {
-                        draft.notes.append(InstructionNote(title: "", body: ""))
+                        draft.notes.append(PetNote(title: "", body: ""))
                     }
                 }
 
@@ -294,28 +280,24 @@ struct EditPetSheet: View {
                     }
                 }
 
-                Section(styledHeader: "Home access") {
-                    TextField("Address", text: $draft.home.address, axis: .vertical).font(.alloInput)
-                    TextField("How to get in", text: $draft.home.entry).font(.alloInput)
-                    TextField("Door or lockbox code", text: $draft.home.code).font(.alloInput)
-                    TextField("Wi-Fi name", text: $draft.home.wifiName).font(.alloInput)
-                    TextField("Wi-Fi password", text: $draft.home.wifiPassword).font(.alloInput)
-                    TextField("Other notes", text: $draft.home.notes, axis: .vertical).font(.alloInput)
+                Section {
+                    TextField("Vet clinic", text: $draft.vetClinic).font(.alloInput)
+                    TextField("Vet phone", text: $draft.vetPhone).font(.alloInput)
+                        .keyboardType(.phonePad)
+                    TextField("Vet address", text: $draft.vetAddress).font(.alloInput)
+                    TextField("Medical notes", text: $draft.medical, axis: .vertical).font(.alloInput)
+                } header: {
+                    Text("Vet & medical").formHeaderStyle()
+                } footer: {
+                    Text("Caretakers see this from the \(Image(systemName: "exclamationmark.triangle")) button on the Activity screen.").formFooterStyle()
                 }
 
                 Section {
-                    TextField("Vet clinic", text: $draft.vet.clinic).font(.alloInput)
-                    TextField("Vet phone", text: $draft.vet.phone).font(.alloInput)
-                        .keyboardType(.phonePad)
-                    TextField("Vet address", text: $draft.vet.address).font(.alloInput)
-                    Picker("If something's wrong", selection: $draft.vet.permission) {
-                        ForEach(VetPermission.allCases) { Text($0.label).tag($0) }
+                    Button("Delete \(draft.name.isEmpty ? "pet" : draft.name)", role: .destructive) {
+                        confirmDelete = true
                     }
-                    TextField("Medical notes", text: $draft.medical, axis: .vertical).font(.alloInput)
-                } header: {
-                    Text("Vet & emergency").formHeaderStyle()
                 } footer: {
-                    Text("Caretakers see this from the \(Image(systemName: "exclamationmark.triangle")) button on the Activity screen.").formFooterStyle()
+                    Text("Deletes the profile, routine and history for everyone on the team.").formFooterStyle()
                 }
             }
             .navigationTitle("Edit \(draft.name)")
@@ -325,28 +307,49 @@ struct EditPetSheet: View {
                     Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark") {
-                        store.pet = draft
-                        dismiss()
-                    }
-                    .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Save", systemImage: "checkmark", action: save)
+                        .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+            }
+            .confirmationDialog("Delete \(draft.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete \(draft.name)", role: .destructive) {
+                    let id = draft.id
+                    dismiss()
+                    Task { await store.deletePet(id) }
+                }
+            } message: {
+                Text("Everyone on the team loses the profile, routine and history. This can\u{2019}t be undone.")
             }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
                 Task {
                     if let data = try? await item.loadTransferable(type: Data.self),
                        let image = UIImage(data: data) {
-                        draft.photo = image
+                        photo = image
                     }
                 }
             }
         }
     }
 
+    private func save() {
+        var pet = draft
+        pet.name = pet.name.trimmingCharacters(in: .whitespaces)
+        pet.breed = pet.breed.trimmingCharacters(in: .whitespaces)
+        // Untitled, empty notes are left out rather than saved blank.
+        pet.notes = pet.notes
+            .map { PetNote(title: $0.title.trimmingCharacters(in: .whitespaces), body: $0.body.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            .filter { !$0.title.isEmpty || !$0.body.isEmpty }
+        // Only a changed age moves the birthday, so an untouched one keeps its month.
+        if age != originalAge { pet.bornOn = Pet.bornOn(yearsAgo: age, in: pet.zone) }
+        let photo = photo
+        dismiss()
+        Task { await store.updatePet(pet, photo: photo) }
+    }
+
     private func addAvoid() {
         let trimmed = newAvoid.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty, !draft.mustNotEat.contains(trimmed) else { newAvoid = ""; return }
         withAnimation { draft.mustNotEat.append(trimmed) }
         newAvoid = ""
     }

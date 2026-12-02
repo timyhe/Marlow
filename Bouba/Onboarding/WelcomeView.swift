@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum OnboardingRoute: Hashable {
-    case phone, verify(String), choice, createPet, join
+    case phone, verify(PhoneNumber), name, choice, createPet, join
 }
 
 struct OnboardingBackground: View {
@@ -13,6 +13,7 @@ struct OnboardingBackground: View {
 // MARK: - Welcome / sign in
 
 struct WelcomeView: View {
+    @Environment(AppStore.self) private var store
     @State private var path: [OnboardingRoute] = []
 
     var body: some View {
@@ -35,7 +36,7 @@ struct WelcomeView: View {
 
                 VStack(spacing: 12) {
                     PrimaryButton(title: "Continue") {
-                        path.append(.phone)
+                        path.append(store.isSignedIn ? store.nextSignUpStep : .phone)
                     }
 
                     Text("By continuing you agree to Bouba's Terms & Privacy Policy.")
@@ -52,14 +53,104 @@ struct WelcomeView: View {
                 switch route {
                 case .phone: PhoneEntryView(path: $path)
                 case .verify(let phone): VerifyCodeView(phone: phone, path: $path)
+                case .name: NameEntryView(path: $path)
                 case .choice: RoleChoiceView(path: $path)
                 case .createPet: CreatePetFlow()
-                case .join: JoinInviteView(onFinish: {})
+                case .join: InvitesView()
                 }
             }
         }
+        // Signed in without a pet (a relaunch mid-signup, or after leaving their last pet):
+        // pick up where they are instead of at the welcome screen.
+        .onAppear {
+            if store.isSignedIn && path.isEmpty { path = [store.nextSignUpStep] }
+        }
+        .onChange(of: store.isSignedIn) { _, signedIn in
+            if !signedIn { path = [] }
+        }
+    }
+}
+
+extension AppStore {
+    /// Where someone signed in but without a pet goes next.
+    var nextSignUpStep: OnboardingRoute {
+        if myName.isEmpty { return .name }
+        return invites.isEmpty ? .choice : .join
+    }
+}
+
+// MARK: - Your name
+
+struct NameEntryView: View {
+    @Environment(AppStore.self) private var store
+    @Binding var path: [OnboardingRoute]
+
+    @State private var name = ""
+    @State private var saving = false
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("What should we call you?").boubaFont(.largeTitle)
+                Text("This is how you'll show up to the people you care for pets with.")
+                    .font(.boubaSecondary(.body))
+                    .foregroundStyle(Color.textSecondary)
+            }
+
+            TextField("Your name", text: $name)
+                .textContentType(.givenName)
+                .textInputAutocapitalization(.words)
+                .focused($focused)
+                .submitLabel(.continue)
+                .onSubmit(save)
+                .font(.bouba(.title3))
+                .fieldStyle()
+
+            if let error {
+                Text(error)
+                    .font(.bouba(.footnote))
+                    .foregroundStyle(Color.dangerText)
+            }
+
+            Spacer()
+
+            PrimaryButton(title: "Continue", isLoading: saving, action: save)
+                .disabled(trimmed.isEmpty)
+        }
+        .padding(24)
+        .background(OnboardingBackground())
+        .navigationBarTitleDisplayMode(.inline)
+        // Signed in by now, so there's no going back to the code.
+        .navigationBarBackButtonHidden()
+        .onAppear {
+            if name.isEmpty { name = store.myName }
+            focused = true
+        }
     }
 
+    private func save() {
+        guard !trimmed.isEmpty, !saving else { return }
+        saving = true
+        error = nil
+        Task {
+            do {
+                try await store.updateProfile(name: trimmed, photo: nil)
+                focused = false
+                if store.pets.isEmpty {
+                    path.append(store.invites.isEmpty ? .choice : .join)
+                } else {
+                    store.finishedOnboarding = true
+                }
+            } catch {
+                self.error = error.localizedDescription
+            }
+            saving = false
+        }
+    }
 }
 
 // MARK: - Splash hero: icon circles orbiting the dog
@@ -156,7 +247,7 @@ struct RoleChoiceView: View {
             choice(.owner, symbol: "house.fill", title: "I have a pet",
                    detail: "Set up a profile and then invite people to help.")
             choice(.caretaker, symbol: "heart.fill", title: "I'm caring for a pet",
-                   detail: "Join with the invite link or code an owner sent you.")
+                   detail: "Join a pet an owner invited your number to.")
 
             Spacer()
 
@@ -168,21 +259,18 @@ struct RoleChoiceView: View {
                 }
             }
             .disabled(role == nil)
-
-            Button {
-                store.startAsOwner()
-            } label: {
-                Text("Just exploring? Try a sample pet")
-                    .font(.bouba(.subhead, .semibold))
-                    .foregroundStyle(Color.textSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-            }
-            .buttonStyle(.borderless)
         }
         .padding(24)
         .background(OnboardingBackground())
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Sign out") { Task { await store.signOut() } }
+                    .font(.bouba(.callout, .semibold))
+                    .tint(Color.primary)
+            }
+        }
         .boubaFeedback(.boubaSelect, trigger: role)
     }
 
