@@ -1,9 +1,14 @@
 import SwiftUI
 
-/// Leaving a pet's care team (caretakers and co-owners) or deleting the pet (the owner).
+/// Leaving a pet's care team (sitters) or deleting the pet (owners).
 enum PetRemoval: Identifiable {
     case leave(Pet)
     case delete(Pet)
+
+    /// What you can do to a pet: an owner deletes it, a sitter leaves it.
+    @MainActor static func `for`(_ pet: Pet, in store: AppStore) -> PetRemoval {
+        store.isOwner(of: pet.id) ? .delete(pet) : .leave(pet)
+    }
 
     var id: String {
         switch self {
@@ -18,6 +23,19 @@ enum PetRemoval: Identifiable {
         }
     }
 
+    var title: String {
+        switch self {
+        case .leave: "Leave care team"
+        case .delete(let pet): "Delete \(pet.name)"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .leave: "sign-out"
+        case .delete: "trash"
+        }
+    }
 }
 
 /// The confirmations behind leaving and deleting. Leaving asks once. Deleting asks twice: a dialog
@@ -39,7 +57,9 @@ struct PetRemovalConfirmation: ViewModifier {
                 switch removal {
                 case .leave(let pet):
                     Button("Leave care team", role: .destructive) {
-                        store.leavePet(pet.id)
+                        if let me = store.me?.id {
+                            Task { await store.remove(me, from: pet.id) }
+                        }
                         onDone()
                     }
                 case .delete(let pet):
@@ -52,7 +72,7 @@ struct PetRemovalConfirmation: ViewModifier {
             } message: { removal in
                 switch removal {
                 case .leave(let pet):
-                    Text("You’ll lose access to \(pet.name)’s routine, updates and home details, and be signed out. \(store.ownerName) will need to invite you again.")
+                    Text("You’ll stop seeing \(pet.name)’s routine. An owner will need to invite you again.")
                 case .delete(let pet):
                     Text("\(pet.name)’s routine, history and care team will be removed for everyone. This can’t be undone.")
                 }
@@ -65,7 +85,7 @@ struct PetRemovalConfirmation: ViewModifier {
                     .autocorrectionDisabled()
                 Button("Delete", role: .destructive) {
                     guard matches(pet) else { return }
-                    withAnimation(.boubaMove) { store.deletePet(pet.id) }
+                    Task { await store.deletePet(pet.id) }
                     onDone()
                 }
                 .disabled(!matches(pet))
@@ -106,23 +126,16 @@ func redMenuIcon(_ name: String) -> UIImage {
         .withTintColor(.systemRed, renderingMode: .alwaysOriginal) ?? UIImage()
 }
 
-/// The Leave or Delete item for a pet's menu. Deleting the only pet is off, with the reason underneath.
+/// The Leave or Delete item for a pet's menu.
 struct PetRemovalMenuItem: View {
     @Environment(AppStore.self) private var store
     let pet: Pet
     let action: (PetRemoval) -> Void
 
     var body: some View {
-        if store.isOwner {
-            Button(role: .destructive) { action(.delete(pet)) } label: {
-                Label { Text("Delete pet") } icon: { Image(uiImage: redMenuIcon("trash-line")) }
-                if store.pets.count < 2 { Text("Your only pet can’t be deleted") }
-            }
-            .disabled(store.pets.count < 2)
-        } else {
-            Button(role: .destructive) { action(.leave(pet)) } label: {
-                Label { Text("Leave care team") } icon: { Image(uiImage: redMenuIcon("sign-out-line")) }
-            }
+        let removal = PetRemoval.for(pet, in: store)
+        Button(role: .destructive) { action(removal) } label: {
+            Label { Text(removal.title) } icon: { Image(uiImage: redMenuIcon(removal.icon + "-line")) }
         }
     }
 }

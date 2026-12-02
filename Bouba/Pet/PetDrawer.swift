@@ -283,25 +283,24 @@ private struct PetDrawer: View {
             }
             .scrollBounceBehavior(.basedOnSize)
 
-            if store.isOwner {
-                Button(action: onAddPet) {
-                    HStack(spacing: 10) {
-                        Image("plus")
-                            .font(.system(size: 20, weight: .semibold))
-                        Text("Add pet")
-                            .font(.bouba(.title3, .semibold))
-                    }
-                    .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity)
-                    // Same height and distance from the bottom as the tab bar, so the two line up.
-                    .frame(height: TabBarMetrics.height)
-                    .background(Capsule().fill(Color.primary.opacity(0.08)))
-                    .contentShape(Capsule())
+            // Anyone can add a pet of their own, sitters included.
+            Button(action: onAddPet) {
+                HStack(spacing: 10) {
+                    Image("plus")
+                        .font(.system(size: 20, weight: .semibold))
+                    Text("Add pet")
+                        .font(.bouba(.title3, .semibold))
                 }
-                .buttonStyle(PressableStyle())
-                .padding(.horizontal, 12)
-                .padding(.bottom, TabBarMetrics.inset)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity)
+                // Same height and distance from the bottom as the tab bar, so the two line up.
+                .frame(height: TabBarMetrics.height)
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
+                .contentShape(Capsule())
             }
+            .buttonStyle(PressableStyle())
+            .padding(.horizontal, 12)
+            .padding(.bottom, TabBarMetrics.inset)
         }
         .padding(.horizontal, 16)
         // Measured from the screen's bottom edge, like the tab bar.
@@ -363,9 +362,11 @@ private struct PetDrawer: View {
         .accessibilityLabel("More for \(store.pet.name)")
     }
 
-    /// "Brian’s Goldendoodle", or "Brian’s dog" without a breed.
+    /// "Brian’s Goldendoodle", or "Brian’s dog" without a breed. Your own pets just say what they are.
     private func subtitle(_ pet: Pet) -> String {
-        "\(store.ownerName)’s \(pet.breed.isEmpty ? pet.species.label.lowercased() : pet.breed)"
+        let kind = pet.breed.isEmpty ? pet.species.label : pet.breed
+        guard !store.isOwner(of: pet.id), let owner = store.ownerName(of: pet.id) else { return kind }
+        return "\(owner)’s \(pet.breed.isEmpty ? kind.lowercased() : kind)"
     }
 }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Prototype switches, opened by swiping in from the right edge of the screen.
+/// Design switches, opened by swiping in from the right edge of the screen.
 /// The panel follows the finger while it opens, and closes with a tap outside or a swipe back.
 struct DebugPanelHost: ViewModifier {
     @Environment(AppStore.self) private var store
@@ -90,39 +90,12 @@ private struct DebugPanel: View {
                 .accessibilityLabel("Close debug panel")
             }
 
-            group("Onboarding") {
-                if store.hasOnboarded {
-                    debugButton("Replay onboarding") {
-                        onClose()
-                        store.hasOnboarded = false
-                    }
-                } else {
-                    HStack(spacing: 10) {
-                        debugButton("Skip as owner") {
-                            onClose()
-                            store.startAsOwner()
-                        }
-                        debugButton("Skip as caretaker") {
-                            onClose()
-                            store.joinAsCaretaker()
-                        }
-                    }
-                }
-                Toggle("Skip at launch", isOn: $store.skipOnboardingAtLaunch)
-                    .font(.bouba(.callout, .semibold))
-                    .tint(Color.toggleTint)
-                Text("Opens straight on Activity as the owner, without the welcome screen.")
-                    .font(.boubaSecondary(.footnote))
-                    .foregroundStyle(Color.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
             group("Activity header") {
                 SegmentedPicker(selection: $store.useNewActivityHeader, options: [
                     ("New", true),
                     ("Current", false),
                 ])
-                Text("New: pet photo, date pill with a calendar, and the bell. Current: pet name, week strip and three buttons.")
+                Text("New: pet photo, date pill with a calendar, and emergency info. Current: pet name, week strip and emergency info.")
                     .font(.boubaSecondary(.footnote))
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -132,23 +105,10 @@ private struct DebugPanel: View {
                 Toggle("Action button", isOn: $store.showTabActionButton)
                     .font(.bouba(.callout, .semibold))
                     .tint(Color.toggleTint)
-                Text("Caretakers post an update. Owners choose between adding a task and posting an update.")
+                Text("An orange button beside the tab bar for owners to add a task.")
                     .font(.boubaSecondary(.footnote))
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-
-            group("View as") {
-                SegmentedPicker(selection: $store.role, options: [
-                    ("Owner", Role.owner),
-                    ("Caretaker", Role.caretaker),
-                ])
-                .onChange(of: store.role) { _, role in
-                    if role == .caretaker {
-                        store.selectedPetID = store.pets[0].id
-                        store.selectedDate = store.nearestViewableDay(to: store.selectedDate)
-                    }
-                }
             }
 
             Spacer(minLength: 0)
@@ -164,20 +124,6 @@ private struct DebugPanel: View {
                 .shadow(color: .black.opacity(0.18), radius: 24, x: -4)
                 .ignoresSafeArea()
         }
-    }
-
-    private func debugButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.bouba(.callout, .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Color.primary.opacity(0.06), in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(PressableStyle())
     }
 
     private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

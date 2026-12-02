@@ -9,7 +9,7 @@ public struct PhoneNumber: Hashable, Codable, Sendable, CustomStringConvertible 
     /// A number without a leading "+" is read as a national number in `defaultCountryCode`.
     /// Nil when the text cannot be a valid number.
     public init?(_ typed: String, defaultCountryCode: String = "1") {
-        var text = Substring(typed.trimmingCharacters(in: .whitespaces))
+        var text = Substring(Self.plain(typed).trimmingCharacters(in: .whitespaces))
         let international = text.first == "+"
         if international { text = text.dropFirst() }
 
@@ -28,6 +28,33 @@ public struct PhoneNumber: Hashable, Codable, Sendable, CustomStringConvertible 
             digits = defaultCountryCode + digits
         }
         self.init(e164: "+" + digits)
+    }
+
+    /// The text with the characters iOS adds when a number is pasted or autofilled from Contacts
+    /// made plain: any kind of space becomes " ", any kind of dash becomes "-", fullwidth "＋" and
+    /// "（）" become their plain forms, and invisible marks (such as the text-direction marks around
+    /// a pasted number) are dropped.
+    public static func plain(_ text: String) -> String {
+        var result = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .format, .control:
+                continue
+            case .spaceSeparator, .lineSeparator, .paragraphSeparator:
+                result.append(" ")
+            case .dashPunctuation:
+                result.append("-")
+            default:
+                switch scalar {
+                case "\u{2212}": result.append("-")   // minus sign
+                case "\u{FF0B}": result.append("+")
+                case "\u{FF08}": result.append("(")
+                case "\u{FF09}": result.append(")")
+                default: result.append(scalar)
+                }
+            }
+        }
+        return String(result)
     }
 
     /// Accepts only a number already in E.164 form, as stored in the database.

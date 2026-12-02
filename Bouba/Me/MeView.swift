@@ -3,34 +3,34 @@ import PhotosUI
 
 struct MeView: View {
     @Environment(AppStore.self) private var store
-    @State private var showJoin = false
+    @State private var showInvites = false
     @State private var showEditProfile = false
-    @State private var showEditHome = false
     @State private var removal: PetRemoval?
-    @State private var remindTasks = true
-    @State private var notifyCompletions = true
-    @State private var notifyPhotos = true
+    @State private var confirmSignOut = false
+    @State private var confirmDelete = false
+    @State private var deleting = false
 
     /// Your photo, with a small gray pencil badge in the corner (matches the pet namecard).
-    private var profileAvatar: some View {
-        InitialsAvatar(name: store.currentUserName, color: store.isOwner ? .boubaOrange : .purple, size: 58,
-                       photo: store.currentUserBundledPhoto, customImage: store.currentUserImage)
-            .overlay(alignment: .bottomTrailing) {
-                Button { showEditProfile = true } label: {
-                    Image("pencil")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.primary)
-                        .frame(width: 28, height: 28)
-                        .background(Color.fieldFill, in: Circle())
-                        .overlay(Circle().strokeBorder(Color(.systemBackground), lineWidth: 3))
-                        // A 44pt tap target around the 28pt badge.
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
+    @ViewBuilder private var profileAvatar: some View {
+        if let me = store.me {
+            InitialsAvatar(person: me, size: 58)
+                .overlay(alignment: .bottomTrailing) {
+                    Button { showEditProfile = true } label: {
+                        Image("pencil")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.primary)
+                            .frame(width: 28, height: 28)
+                            .background(Color.fieldFill, in: Circle())
+                            .overlay(Circle().strokeBorder(Color(.systemBackground), lineWidth: 3))
+                            // A 44pt tap target around the 28pt badge.
+                            .frame(width: 44, height: 44)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .offset(x: 14, y: 12)
+                    .accessibilityLabel("Edit your name and photo")
                 }
-                .buttonStyle(PressableStyle())
-                .offset(x: 14, y: 12)
-                .accessibilityLabel("Edit your name and photo")
-            }
+        }
     }
 
     var body: some View {
@@ -39,27 +39,30 @@ struct MeView: View {
                 VStack(spacing: 24) {
                     PageTitle("Me")
 
-                    // Profile: the same flat outlined card as the Pet page's namecard,
-                    // with the same gray pencil badge on the photo.
+                    // Profile: the same card as the Pet page's namecard, with the same pencil badge.
                     HStack(spacing: 14) {
                         profileAvatar
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(store.currentUserName).font(.bouba(.title2)).foregroundStyle(.primary)
-                            Text(store.isOwner ? "Owner · \(store.pets.count) pet\(store.pets.count == 1 ? "" : "s")" : "Pet sitter for \(store.pets[0].name)")
-                                .font(.boubaSecondary(.body))
-                                .foregroundStyle(Color.textSecondary)
+                            Text(store.me?.displayName ?? "").font(.bouba(.title2)).foregroundStyle(.primary)
+                            if let phone = store.me?.phone {
+                                Text(phone.formatted)
+                                    .font(.boubaSecondary(.body))
+                                    .foregroundStyle(Color.textSecondary)
+                            }
                         }
                         Spacer(minLength: 0)
                     }
                     .card(padding: 20)
 
-                    section("Pets") {
-                        ForEach(store.isOwner ? store.pets : [store.pets[0]]) { pet in
+                    InfoCard(title: "Pets") {
+                        ForEach(store.pets) { pet in
                             HStack(spacing: InfoCardMetrics.gap) {
                                 PetAvatar(pet: pet, size: InfoCardMetrics.iconColumn)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(pet.name).font(.bouba(.callout, .semibold))
-                                    Text(pet.subtitle).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                                    Text("\(store.isOwner(of: pet.id) ? "Owner" : "Sitter") · \(pet.subtitle)")
+                                        .font(.boubaSecondary(.subhead))
+                                        .foregroundStyle(Color.textSecondary)
                                 }
                                 Spacer()
                                 Menu {
@@ -70,50 +73,47 @@ struct MeView: View {
                                         ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 4, height: 4) }
                                     }
                                     .foregroundStyle(.primary)
-                                        .frame(width: 44, height: 44)
-                                        .contentShape(Rectangle())
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                                 }
                                 .padding(.trailing, -12)
                                 .accessibilityLabel("More for \(pet.name)")
                             }
                         }
                         Hairline()
-                        row("Join a pet with a code", icon: "link") { showJoin = true }
-                    }
-
-                    if store.isOwner {
-                        gettingInCard
-                    }
-
-                    if store.isOwner {
-                        section("Plan") {
-                            LabeledContent("Bouba Free", value: "1 free sitter left")
-                                .font(.bouba(.callout, .semibold))
-                            Hairline()
-                            row("Upgrade to Bouba Plus", icon: "upgrade") {}
-                            Hairline()
-                            row("Refer a friend, get a free sitter", icon: "gift") {}
+                        Button { showInvites = true } label: {
+                            HStack(spacing: InfoCardMetrics.gap) {
+                                Image("envelope-open")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .frame(width: InfoCardMetrics.iconColumn)
+                                    .foregroundStyle(Color.textTertiary)
+                                Text("Invites").font(.bouba(.callout, .semibold))
+                                Spacer()
+                                if !store.invites.isEmpty {
+                                    Text("\(store.invites.count)")
+                                        .font(.bouba(.footnote, .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 8)
+                                        .frame(minWidth: 22, minHeight: 22)
+                                        .background(Color.boubaOrange, in: Capsule())
+                                }
+                            }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(CardPressStyle())
                     }
 
                     InfoCard(title: "Appearance") {
                         AppearancePicker()
                     }
 
-                    section("Notifications") {
-                        Toggle("Task reminders", isOn: $remindTasks)
-                        Hairline()
-                        Toggle("When tasks are completed", isOn: $notifyCompletions)
-                        Hairline()
-                        Toggle("Photo updates", isOn: $notifyPhotos)
-                    }
-                    .tint(Color.toggleTint)
-                    .font(.bouba(.callout, .semibold))
-
                     VStack(alignment: .leading, spacing: 14) {
-                        row("Sign out", icon: "sign-out", color: .dangerText) {
-                            store.role = .owner
-                            store.hasOnboarded = false
+                        row("Sign out", icon: "sign-out", color: .dangerText) { confirmSignOut = true }
+                        Hairline()
+                        HStack {
+                            row("Delete account", icon: "trash", color: .dangerText) { confirmDelete = true }
+                                .disabled(deleting)
+                            if deleting { ProgressView() }
                         }
                     }
                     .card(padding: 18)
@@ -125,62 +125,36 @@ struct MeView: View {
             .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
             .tabBarInset()
+            .refreshable { await store.reload() }
             .petRemovalConfirmation($removal)
+            .confirmationDialog("Sign out of Bouba?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { Task { await store.signOut() } }
+            }
+            .confirmationDialog("Delete your account?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete account", role: .destructive) {
+                    deleting = true
+                    Task {
+                        await store.deleteAccount()
+                        deleting = false
+                    }
+                }
+            } message: {
+                Text("Pets only you own are deleted with their routines and history. You leave every other pet's team. This can\u{2019}t be undone.")
+            }
             .sheet(isPresented: $showEditProfile) {
                 NavigationStack { EditProfileView() }
                     .solidSheet()
             }
-            .sheet(isPresented: $showEditHome) {
-                EditSharedHomeSheet().solidSheet()
-            }
-            .sheet(isPresented: $showJoin) {
+            .sheet(isPresented: $showInvites) {
                 NavigationStack {
-                    JoinInviteView(onFinish: { showJoin = false })
+                    InvitesView(onFinish: { showInvites = false })
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Cancel", icon: "cross") { showJoin = false }
+                                Button("Close", icon: "cross") { showInvites = false }
                             }
                         }
                 }
                 .solidSheet()
-            }
-        }
-    }
-
-    /// The Getting in details every pet starts from. A pet can change any field from its own profile.
-    private var gettingInCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            InfoCard(title: "Getting in") {
-                if store.sharedHome.isEmpty {
-                    row("Add address, entry and Wi-Fi", icon: "plus") { showEditHome = true }
-                } else {
-                    HomeAccessRows(home: store.sharedHome)
-                }
-            } accessory: {
-                if !store.sharedHome.isEmpty {
-                    Button("Edit") { showEditHome = true }
-                        .font(.bouba(.subhead, .semibold))
-                        .foregroundStyle(Color.boubaOrangeText)
-                        .accessibilityLabel("Edit shared Getting in details")
-                }
-            }
-            Text("Shared by all your pets. To change something for one pet, edit it from that pet's profile.")
-                .font(.boubaSecondary(.footnote))
-                .foregroundStyle(Color.textSecondary)
-                .padding(.horizontal, 4)
-        }
-    }
-
-    /// A titled card, matching `InfoCard` on the other screens, with an optional note underneath.
-    private func section<Content: View>(_ title: String, footer: String? = nil,
-                                        @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            InfoCard(title: title, content: content)
-            if let footer {
-                Text(footer)
-                    .font(.boubaSecondary(.footnote))
-                    .foregroundStyle(Color.textSecondary)
-                    .padding(.horizontal, 4)
             }
         }
     }
@@ -216,39 +190,32 @@ private struct EditProfileView: View {
     @State private var image: UIImage?
     @State private var photoItem: PhotosPickerItem?
     @State private var loaded = false
+    @State private var saving = false
+    @State private var error: String?
     @FocusState private var nameFocused: Bool
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
+        let color = store.me?.color ?? .boubaOrange
+        let photoPath = store.me?.photoPath
+        let savedName = store.myName
         VStack(spacing: 24) {
-            VStack(spacing: 12) {
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    ZStack(alignment: .bottomTrailing) {
-                        InitialsAvatar(name: trimmed.isEmpty ? store.currentUserName : trimmed,
-                                       color: store.isOwner ? .boubaOrange : .purple, size: 120,
-                                       photo: store.currentUserBundledPhoto, customImage: image)
-                        Image("camera")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color(.systemGray))
-                            .frame(width: 32, height: 32)
-                            .background(Color(.systemGray5), in: Circle())
-                            .padding(3)
-                            .background(Color(.systemBackground), in: Circle())
-                    }
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("Change photo")
-
-                if image != nil {
-                    Button("Remove photo") {
-                        image = nil
-                        photoItem = nil
-                    }
-                    .font(.bouba(.subhead, .semibold))
-                    .foregroundStyle(Color.dangerText)
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                ZStack(alignment: .bottomTrailing) {
+                    InitialsAvatar(name: trimmed.isEmpty ? savedName : trimmed, color: color, size: 120,
+                                   photoPath: photoPath, picked: image)
+                    Image("camera")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color(.systemGray))
+                        .frame(width: 32, height: 32)
+                        .background(Color(.systemGray5), in: Circle())
+                        .padding(3)
+                        .background(Color(.systemBackground), in: Circle())
                 }
             }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Change photo")
             .frame(maxWidth: .infinity)
 
             VStack(alignment: .leading, spacing: 8) {
@@ -262,6 +229,10 @@ private struct EditProfileView: View {
                     .onSubmit(save)
                     .font(.bouba(.title3))
                     .fieldStyle()
+                Text(error ?? "Everyone you care for pets with sees this.")
+                    .font(.boubaSecondary(.footnote))
+                    .foregroundStyle(error == nil ? Color.textSecondary : Color.dangerText)
+                    .padding(.horizontal, 4)
             }
 
             Spacer()
@@ -276,16 +247,19 @@ private struct EditProfileView: View {
                     .tint(Color.primary)
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save", action: save)
-                    .font(.bouba(.callout, .semibold))
-                    .disabled(trimmed.isEmpty)
+                if saving {
+                    ProgressView()
+                } else {
+                    Button("Save", action: save)
+                        .font(.bouba(.callout, .semibold))
+                        .disabled(trimmed.isEmpty)
+                }
             }
         }
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            name = store.currentUserName
-            image = store.currentUserImage
+            name = store.myName
         }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
@@ -299,52 +273,18 @@ private struct EditProfileView: View {
     }
 
     private func save() {
-        guard !trimmed.isEmpty else { return }
-        store.setCurrentUserName(trimmed)
-        store.currentUserImage = image
-        dismiss()
-    }
-}
-
-// MARK: - Shared Getting in
-
-/// Edits the Getting in details shared by every pet. Pets that changed a field keep their own value.
-private struct EditSharedHomeSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var draft = HomeAccess()
-    @State private var loaded = false
-
-    var body: some View {
-        NavigationStack {
-            SheetForm {
-                FormGroup("", footer: Text("Every pet uses these unless you've changed a field on that pet's profile.")) {
-                    HomeAccessFields(home: $draft)
-                }
+        guard !trimmed.isEmpty, !saving else { return }
+        saving = true
+        error = nil
+        Task {
+            do {
+                try await store.updateProfile(name: trimmed, photo: image)
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
             }
-            .navigationTitle("Getting in")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", icon: "cross") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", icon: "check") { save() }
-                        .tint(Color.boubaOrange)
-                }
-            }
-            .onAppear {
-                guard !loaded else { return }
-                loaded = true
-                draft = store.sharedHome
-            }
+            saving = false
         }
-    }
-
-    /// Pets store only the fields they changed, so every other field picks up the new value.
-    private func save() {
-        store.sharedHome = draft.trimmed
-        dismiss()
     }
 }
 

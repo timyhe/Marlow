@@ -1,456 +1,249 @@
+@_exported import PetCareCore
 import SwiftUI
-import UIKit
 
-// MARK: - Roles
-
-enum Role: String, CaseIterable, Identifiable {
-    case owner, caretaker
-    var id: String { rawValue }
-}
+// The data types are PetCareCore's, which mirror the database tables. This file adds what the
+// screens need to show them: labels, symbols and colors.
 
 // MARK: - Pet basics
 
-enum Species: String, CaseIterable, Identifiable {
-    case dog, cat, other
-    var id: String { rawValue }
-    var label: String { rawValue.capitalized }
+extension Species {
+    /// The species to pick from. `.unknown` is only ever read, never offered.
+    static let choices: [Species] = [.dog, .cat, .other]
+
+    var label: String {
+        switch self {
+        case .dog: "Dog"
+        case .cat: "Cat"
+        case .other, .unknown: "Other"
+        }
+    }
+
     var symbol: String {
         switch self {
-        case .dog: return "dog"
-        case .cat: return "cat"
-        case .other: return "paw"
+        case .dog: "dog"
+        case .cat: "cat"
+        case .other, .unknown: "paw"
         }
     }
 }
 
-enum PetSize: String, CaseIterable, Identifiable {
-    case small, medium, large, extraLarge
-    var id: String { rawValue }
+extension PetSize {
+    static let choices: [PetSize] = [.small, .medium, .large, .extraLarge]
+
     var label: String {
         switch self {
-        case .small: return "Small"
-        case .medium: return "Medium"
-        case .large: return "Large"
-        case .extraLarge: return "XL"
+        case .small: "Small"
+        case .medium, .unknown: "Medium"
+        case .large: "Large"
+        case .extraLarge: "XL"
         }
     }
+
     /// One- or two-letter size, as in "Size M".
     var short: String {
         switch self {
-        case .small: return "S"
-        case .medium: return "M"
-        case .large: return "L"
-        case .extraLarge: return "XL"
+        case .small: "S"
+        case .medium, .unknown: "M"
+        case .large: "L"
+        case .extraLarge: "XL"
         }
     }
+
     var detail: String {
         switch self {
-        case .small: return "Under 20 lb"
-        case .medium: return "20–50 lb"
-        case .large: return "50–90 lb"
-        case .extraLarge: return "90+ lb"
+        case .small: "Under 20 lb"
+        case .medium, .unknown: "20–50 lb"
+        case .large: "50–90 lb"
+        case .extraLarge: "90+ lb"
         }
     }
+}
+
+extension Pet {
+    /// Avatar colors. A pet's is picked from its id, so it's the same on every phone.
+    static let palette: [Color] = [
+        .boubaOrange,
+        Color(red: 1.0, green: 0.42, blue: 0.68),   // pink
+        Color(red: 0.56, green: 0.40, blue: 0.95),  // purple
+        Color(red: 0.20, green: 0.58, blue: 1.0),   // blue
+        Color(red: 0.10, green: 0.68, blue: 0.70),  // teal
+        Color(red: 0.20, green: 0.72, blue: 0.45),  // green
+    ]
+
+    var color: Color { Self.palette[Int(id.rawValue.uuid.0) % Self.palette.count] }
+
+    var ageYears: Int { age(on: Date()) }
+
+    var subtitle: String {
+        [breed.isEmpty ? species.label : breed, "\(ageYears) yr\(ageYears == 1 ? "" : "s")", size.label]
+            .joined(separator: " · ")
+    }
+
+    /// The first of the month `years` ago, which is how a birthday is stored.
+    static func bornOn(yearsAgo years: Int, in zone: TimeZone = .current) -> LocalDate {
+        let today = LocalDate(Date(), in: zone)
+        return LocalDate(year: today.year - years, month: today.month, day: 1)
+    }
+
+    /// The pet's day that a date picked on this phone stands for: the same calendar day.
+    static func day(for date: Date) -> LocalDate { LocalDate(date, in: .current) }
+
+    var today: LocalDate { LocalDate(Date(), in: zone) }
 }
 
 // MARK: - Tasks
 
-enum TaskKind: String, CaseIterable, Identifiable {
-    case food, water, medication, bathroom, walk, play, litter, treat, grooming, custom
-    var id: String { rawValue }
+extension TaskKind {
+    static let choices: [TaskKind] = [.food, .water, .medication, .bathroom, .walk, .play, .litter, .treat, .grooming, .custom]
 
     var label: String {
         switch self {
-        case .food: return "Food"
-        case .water: return "Water"
-        case .medication: return "Meds"
-        case .bathroom: return "Potty"
-        case .walk: return "Walk"
-        case .play: return "Play"
-        case .litter: return "Litter"
-        case .treat: return "Treat"
-        case .grooming: return "Groom"
-        case .custom: return "Other"
+        case .food: "Food"
+        case .water: "Water"
+        case .medication: "Meds"
+        case .bathroom: "Potty"
+        case .walk: "Walk"
+        case .play: "Play"
+        case .litter: "Litter"
+        case .treat: "Treat"
+        case .grooming: "Groom"
+        case .custom, .unknown: "Other"
         }
     }
 
     var defaultTitle: String {
         switch self {
-        case .food: return "Feed"
-        case .water: return "Fresh water"
-        case .medication: return "Medication"
-        case .bathroom: return "Potty break"
-        case .walk: return "Walk"
-        case .play: return "Play time"
-        case .litter: return "Scoop litter"
-        case .treat: return "Treats"
-        case .grooming: return "Brushing"
-        case .custom: return "Task"
+        case .food: "Feed"
+        case .water: "Fresh water"
+        case .medication: "Medication"
+        case .bathroom: "Potty break"
+        case .walk: "Walk"
+        case .play: "Play time"
+        case .litter: "Scoop litter"
+        case .treat: "Treats"
+        case .grooming: "Brushing"
+        case .custom, .unknown: "Task"
         }
     }
 
     var symbol: String {
         switch self {
-        case .food: return "bowl"
-        case .water: return "drop"
-        case .medication: return "pill"
-        case .bathroom: return "tree"
-        case .walk: return "walk"
-        case .play: return "ball"
-        case .litter: return "sparkles"
-        case .treat: return "bone"
-        case .grooming: return "comb"
-        case .custom: return "star"
+        case .food: "bowl"
+        case .water: "drop"
+        case .medication: "pill"
+        case .bathroom: "tree"
+        case .walk: "walk"
+        case .play: "ball"
+        case .litter: "sparkles"
+        case .treat: "bone"
+        case .grooming: "comb"
+        case .custom, .unknown: "star"
         }
     }
 
     var color: Color {
         switch self {
-        case .food: return .petOrange
-        case .water: return Color(red: 0.20, green: 0.58, blue: 1.0)
-        case .medication: return Color(red: 0.95, green: 0.30, blue: 0.40)
-        case .bathroom: return Color(red: 0.90, green: 0.66, blue: 0.10)
-        case .walk: return Color(red: 0.20, green: 0.72, blue: 0.45)
-        case .play: return Color(red: 0.56, green: 0.40, blue: 0.95)
-        case .litter: return Color(red: 0.10, green: 0.68, blue: 0.70)
-        case .treat: return Color(red: 1.0, green: 0.42, blue: 0.68)
-        case .grooming: return Color(red: 0.36, green: 0.42, blue: 0.90)
-        case .custom: return Color(.systemGray)
-        }
-    }
-
-    /// One-tap answers a caretaker can attach when completing.
-    var quickOptions: [String] {
-        switch self {
-        case .food: return ["Ate it all", "Ate some", "Didn't eat"]
-        case .water: return ["Refilled", "Cleaned bowl"]
-        case .medication: return ["Given", "Hidden in food", "Refused"]
-        case .bathroom: return ["Pee", "Poop", "Both", "Nothing"]
-        case .walk: return ["15 min", "30 min", "45 min", "1 hr"]
-        case .play: return ["10 min", "20 min", "30 min"]
-        case .litter: return ["Scooped", "Full change"]
-        case .treat: return ["1 treat", "2 treats"]
-        case .grooming: return ["Brushed", "Nails", "Bath"]
-        case .custom: return []
+        case .food: .petOrange
+        case .water: Color(red: 0.20, green: 0.58, blue: 1.0)
+        case .medication: Color(red: 0.95, green: 0.30, blue: 0.40)
+        case .bathroom: Color(red: 0.90, green: 0.66, blue: 0.10)
+        case .walk: Color(red: 0.20, green: 0.72, blue: 0.45)
+        case .play: Color(red: 0.56, green: 0.40, blue: 0.95)
+        case .litter: Color(red: 0.10, green: 0.68, blue: 0.70)
+        case .treat: Color(red: 1.0, green: 0.42, blue: 0.68)
+        case .grooming: Color(red: 0.36, green: 0.42, blue: 0.90)
+        case .custom, .unknown: Color(.systemGray)
         }
     }
 }
 
-struct Photo: Identifiable {
-    let id = UUID()
-    var image: UIImage? = nil
-    /// Index into a set of built-in placeholder images (used for sample data).
-    var sample: Int = 0
-}
+extension TimeOfDay {
+    /// "8:15 AM", in this phone's format.
+    var timeString: String { date.timeString }
 
-struct Completion: Identifiable {
-    let id = UUID()
-    var date: Date
-    var by: String
-    var option: String? = nil
-    var note: String = ""
-    var photo: Photo? = nil
-}
+    /// Today at this time on this phone, for time pickers.
+    var date: Date { Date().at(hour: hour, minute: minute) }
 
-struct CareTask: Identifiable {
-    let id = UUID()
-    var kind: TaskKind
-    var title: String
-    var hour: Int
-    var minute: Int
-    var amount: String = ""
-    var instructions: String = ""
-    var isTimeSensitive: Bool = false
-    var completions: [Completion] = []
-
-    var minutesOfDay: Int { hour * 60 + minute }
-    var timeString: String { Date().at(hour: hour, minute: minute).timeString }
-
-    func completion(on day: Date) -> Completion? {
-        completions
-            .filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
-            .max { $0.date < $1.date }
-    }
-
-    var lastCompletion: Completion? {
-        completions.filter { $0.date <= Date() }.max { $0.date < $1.date }
-    }
-
-    /// Past due by more than 30 minutes on the given day, and not done.
-    func isLate(on day: Date) -> Bool {
-        guard completion(on: day) == nil else { return false }
-        return day.at(hour: hour, minute: minute).adding(minutes: 30) < Date()
+    init(_ date: Date) {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        self.init(hour: parts.hour ?? 0, minute: parts.minute ?? 0)
     }
 }
 
-// MARK: - Updates (photos, check-ins)
-
-enum UpdateKind {
-    case post, arrived, left
+extension CareTask {
+    var timeString: String { dueTime.timeString }
 }
 
-struct PetUpdate: Identifiable {
-    let id = UUID()
-    var date: Date
-    var by: String
-    var kind: UpdateKind = .post
-    var text: String = ""
-    var mood: String? = nil
-    var photos: [Photo] = []
+extension LocalDate {
+    /// This day at midnight on this phone, for the week strip and other dates on screen.
+    var date: Date { start(in: .current) }
 
-    static let moods = ["Happy", "Sleepy", "Ate well", "Playful", "Missing you", "Seems off"]
-
-    static func moodSymbol(_ mood: String) -> String {
-        switch mood {
-        case "Happy": return "smiley"
-        case "Sleepy": return "moon-zz"
-        case "Ate well": return "bowl"
-        case "Playful": return "ball"
-        case "Missing you": return "heart"
-        case "Seems off": return "thermometer"
-        default: return "sparkles"
-        }
+    func adding(days: Int) -> LocalDate {
+        LocalDate(date.adding(days: days), in: .current)
     }
 }
 
-// MARK: - Caretakers
+// MARK: - People
 
-enum CaretakerRole: String, CaseIterable, Identifiable {
-    case coOwner, temporary, regular
-    var id: String { rawValue }
+extension Role {
+    static let choices: [Role] = [.owner, .sitter]
+
     var label: String {
         switch self {
-        case .coOwner: return "Co-owner"
-        case .temporary: return "Pet sitter"
-        case .regular: return "Regular sitter"
+        case .owner: "Owner"
+        case .sitter, .unknown: "Sitter"
         }
     }
+
+    /// How the role reads when inviting someone to it.
+    var inviteLabel: String {
+        switch self {
+        case .owner: "Co-owner"
+        case .sitter, .unknown: "Pet sitter"
+        }
+    }
+
     var detail: String {
         switch self {
-        case .coOwner: return "Shares care day to day. Always has access."
-        case .temporary: return "Access for specific dates, like a trip."
-        case .regular: return "Ongoing access for trusted friends who help often."
+        case .owner: "Shares care and can change everything, including the team."
+        case .sitter, .unknown: "Sees everything and checks off tasks. Can't change the routine."
         }
     }
+
     var symbol: String {
         switch self {
-        case .coOwner: return "people"
-        case .temporary: return "calendar-clock"
-        case .regular: return "heart"
+        case .owner: "people"
+        case .sitter, .unknown: "heart"
         }
     }
 }
 
-enum PhotoFrequency: String, CaseIterable, Identifiable {
-    case none, daily, everyVisit, lots
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .none: return "Not needed"
-        case .daily: return "Once a day"
-        case .everyVisit: return "Every visit"
-        case .lots: return "As many as possible!"
-        }
-    }
-}
+extension Person {
+    /// Their name, or a stand-in while they haven't given one.
+    var displayName: String { name.isEmpty ? "Someone" : name }
 
-enum CaretakerStatus {
-    case pending, upcoming, active, ended
-    var label: String {
-        switch self {
-        case .pending: return "Invite sent"
-        case .upcoming: return "Upcoming"
-        case .active: return "Active"
-        case .ended: return "Ended"
-        }
-    }
+    /// An avatar color picked from their id, so it's the same everywhere.
     var color: Color {
-        switch self {
-        case .pending: return .boubaOrange
-        case .upcoming: return .blue
-        case .active: return .boubaGreen
-        case .ended: return .gray
-        }
+        let colors: [Color] = [.purple, .pink, .teal, .indigo, .mint, .blue, .boubaOrange]
+        return colors[Int(id.rawValue.uuid.0) % colors.count]
     }
 }
 
-func makeInviteCode() -> String {
-    let chars = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
-    return String((0..<6).map { _ in chars.randomElement()! })
+/// Someone on a pet's care team, or invited to it.
+struct Member: Identifiable, Hashable {
+    var relation: PetRelation
+    var person: Person
+
+    var id: PersonID { person.id }
+    var isJoined: Bool { relation.isJoined }
+    var role: Role { relation.role }
 }
 
-struct Caretaker: Identifiable {
-    let id = UUID()
-    var name: String
-    var role: CaretakerRole
-    var color: Color = .purple
-    /// Name of a bundled portrait; falls back to initials when nil or missing.
-    var photo: String? = nil
-    var start: Date = Date().startOfDay
-    var end: Date = Date().startOfDay.adding(days: 3)
-    var earlyAccessDays: Int = 3
-    var notifyOnComplete: Bool = false
-    var photoFrequency: PhotoFrequency = .daily
-    var checkInOut: Bool = false
-    var canEditTasks: Bool = false
-    var showHomeAccess: Bool = true
-    var isPending: Bool = false
-    var inviteCode: String = makeInviteCode()
-
-    var inviteURL: URL { URL(string: "https://bouba.app/join/\(inviteCode)")! }
-
-    var accessSummary: String {
-        role == .temporary ? "\(start.shortDay) – \(end.shortDay)" : "Always"
+extension PhoneNumber {
+    /// "(917) 555-0101" for US numbers, otherwise the number as stored.
+    var formatted: String {
+        let digits = e164.dropFirst()
+        guard digits.count == 11, digits.first == "1" else { return e164 }
+        return "+1 " + PhoneEntryView.format(String(digits.dropFirst()))
     }
-
-    func isActive(on day: Date) -> Bool {
-        if isPending { return false }
-        guard role == .temporary else { return true }
-        return day.startOfDay >= start.startOfDay && day.startOfDay <= end.startOfDay
-    }
-
-    var status: CaretakerStatus {
-        if isPending { return .pending }
-        guard role == .temporary else { return .active }
-        let today = Date().startOfDay
-        if today < start.startOfDay { return .upcoming }
-        if today > end.startOfDay { return .ended }
-        return .active
-    }
-}
-
-// MARK: - Pet profile
-
-/// How a caretaker gets in. The owner keeps one shared set on the Me tab; each pet stores only the
-/// fields it changes, and an empty field falls back to the shared one.
-struct HomeAccess: Equatable {
-    var address = ""
-    var entry = ""
-    var code = ""
-    var wifiName = ""
-    var wifiPassword = ""
-    var notes = ""
-
-    private static let fields: [WritableKeyPath<HomeAccess, String>] =
-        [\.address, \.entry, \.code, \.wifiName, \.wifiPassword, \.notes]
-
-    var isEmpty: Bool { Self.fields.allSatisfy { self[keyPath: $0].isEmpty } }
-
-    /// This pet's details with any field it leaves empty taken from `base`.
-    func filled(from base: HomeAccess) -> HomeAccess {
-        var result = self
-        for f in Self.fields where result[keyPath: f].isEmpty { result[keyPath: f] = base[keyPath: f] }
-        return result
-    }
-
-    /// Only the fields that differ from `base`, so fields matching it keep following it.
-    func overrides(relativeTo base: HomeAccess) -> HomeAccess {
-        var result = HomeAccess()
-        for f in Self.fields {
-            let value = self[keyPath: f].trimmingCharacters(in: .whitespacesAndNewlines)
-            if value != base[keyPath: f] { result[keyPath: f] = value }
-        }
-        return result
-    }
-
-    var trimmed: HomeAccess {
-        var result = self
-        for f in Self.fields { result[keyPath: f] = result[keyPath: f].trimmingCharacters(in: .whitespacesAndNewlines) }
-        return result
-    }
-}
-
-enum VetPermission: String, CaseIterable, Identifiable {
-    case anytime, callFirst, emergencyOnly
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .anytime: return "Take to the vet anytime"
-        case .callFirst: return "Call me first"
-        case .emergencyOnly: return "Emergencies only"
-        }
-    }
-    var detail: String {
-        switch self {
-        case .anytime: return "You don't need to ask before taking them in."
-        case .callFirst: return "Reach the owner before any vet visit."
-        case .emergencyOnly: return "Only go without asking if it's urgent."
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .anytime: return "shield-check"
-        case .callFirst: return "phone-ringing"
-        case .emergencyOnly: return "siren"
-        }
-    }
-}
-
-struct VetInfo {
-    var clinic = ""
-    var phone = ""
-    var address = ""
-    var permission: VetPermission = .callFirst
-}
-
-struct Contact: Identifiable {
-    let id = UUID()
-    var name: String
-    var relation: String
-    var phone: String
-}
-
-struct InstructionNote: Identifiable {
-    let id = UUID()
-    var title: String
-    var body: String
-    var symbol: String = "info"
-}
-
-struct Pet: Identifiable {
-    let id = UUID()
-    var name: String
-    var species: Species
-    var breed: String = ""
-    var age: Int = 3
-    var size: PetSize = .medium
-    var photo: UIImage? = nil
-    var color: Color = .boubaOrange
-    var tasks: [CareTask] = []
-    var notes: [InstructionNote] = []
-    var mustNotEat: [String] = []
-    var medical: String = ""
-    var home = HomeAccess()
-    var vet = VetInfo()
-    var contacts: [Contact] = []
-    var caretakers: [Caretaker] = []
-    var updates: [PetUpdate] = []
-
-    var subtitle: String {
-        [breed.isEmpty ? species.label : breed, "\(age) yr\(age == 1 ? "" : "s")", size.label]
-            .joined(separator: " · ")
-    }
-}
-
-// MARK: - Notifications
-
-struct AppNotification: Identifiable {
-    let id = UUID()
-    var date: Date
-    var symbol: String
-    var color: Color
-    var title: String
-    var body: String
-    /// Who it's about, shown as their photo or initial beside the action icon.
-    var actor: String? = nil
-    var actorColor: Color = .boubaOrange
-    /// For a shared update: the answer to "How's <pet> doing?", and any photos.
-    var mood: String? = nil
-    var photos: [Photo] = []
-    /// For a time-sensitive task: whether it was done on time. Nil for flexible tasks and other kinds.
-    var onTime: Bool? = nil
-    /// Who sees it. People are only told about what others do, never about their own actions.
-    var audience: Role = .owner
-    /// Shows the orange dot in the list and lights the bell until the sheet is closed.
-    var isRead = false
 }

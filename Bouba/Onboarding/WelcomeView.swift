@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum OnboardingRoute: Hashable {
-    case phone, verify(String), name, choice(name: String), createPet, join
+    case phone, verify(PhoneNumber), name, choice, createPet, join
 }
 
 struct OnboardingBackground: View {
@@ -13,6 +13,7 @@ struct OnboardingBackground: View {
 // MARK: - Welcome / sign in
 
 struct WelcomeView: View {
+    @Environment(AppStore.self) private var store
     @State private var path: [OnboardingRoute] = []
 
     var body: some View {
@@ -35,7 +36,7 @@ struct WelcomeView: View {
 
                 VStack(spacing: 12) {
                     PrimaryButton(title: "Continue") {
-                        path.append(.phone)
+                        path.append(store.isSignedIn ? store.nextSignUpStep : .phone)
                     }
 
                     Text("By continuing you agree to Bouba's Terms & Privacy Policy.")
@@ -55,16 +56,32 @@ struct WelcomeView: View {
                 case .phone: PhoneEntryView(path: $path)
                 case .verify(let phone): VerifyCodeView(phone: phone, path: $path)
                 case .name: NameEntryView(path: $path)
-                case .choice(let name): RoleChoiceView(name: name, path: $path)
+                case .choice: RoleChoiceView(path: $path)
                 case .createPet: CreatePetFlow()
-                case .join: JoinInviteView(onFinish: {})
+                case .join: InvitesView()
                 }
             }
         }
         // Onboarding cards don't need shadows.
         .environment(\.flatCards, true)
+        // Signed in without a pet (a relaunch mid-signup, or after leaving their last pet):
+        // pick up where they are instead of at the welcome screen.
+        .onAppear {
+            if store.isSignedIn && path.isEmpty { path = [store.nextSignUpStep] }
+        }
+        .onChange(of: store.isSignedIn) { _, signedIn in
+            if !signedIn { path = [] }
+        }
     }
 
+}
+
+extension AppStore {
+    /// Where someone signed in but without a pet goes next. The choice comes before any invites,
+    /// so someone invited can still add a pet of their own, or sign out.
+    var nextSignUpStep: OnboardingRoute {
+        myName.isEmpty ? .name : .choice
+    }
 }
 
 // MARK: - Splash hero: icon circles orbiting the dog
@@ -147,8 +164,6 @@ struct OrbitHero: View {
 
 struct RoleChoiceView: View {
     @Environment(AppStore.self) private var store
-    /// Entered on the step before. Applied only to the role picked here.
-    let name: String
     @Binding var path: [OnboardingRoute]
 
     private enum Role { case owner, caretaker }
@@ -163,39 +178,33 @@ struct RoleChoiceView: View {
             choice(.owner, symbol: "house", title: "I have a pet",
                    detail: "Set up a profile and then invite people to help.")
             choice(.caretaker, symbol: "heart", title: "I'm caring for a pet",
-                   detail: "Join with the invite link or code an owner sent you.")
+                   detail: store.invites.isEmpty
+                       ? "Join a pet an owner invited your number to."
+                       : "You're invited to join \(store.invites.map(\.petName).formatted(.list(type: .and))).")
 
             Spacer()
 
             PrimaryButton(title: "Continue") {
                 switch role {
-                case .owner:
-                    store.setOwnerName(name)
-                    path.append(.createPet)
-                case .caretaker:
-                    store.setSitterName(name)
-                    path.append(.join)
+                case .owner: path.append(.createPet)
+                case .caretaker: path.append(.join)
                 case nil: break
                 }
             }
             .disabled(role == nil)
-
-            Button {
-                // The sample pet opens as its owner.
-                store.setOwnerName(name)
-                store.startAsOwner()
-            } label: {
-                Text("Just exploring? Try a sample pet")
-                    .font(.bouba(.subhead, .semibold))
-                    .foregroundStyle(Color.textSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-            }
-            .buttonStyle(PressableStyle())
         }
         .padding(24)
         .background(OnboardingBackground())
         .navigationBarTitleDisplayMode(.inline)
+        // Signed in by now: there's no going back to the code, only signing out.
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Sign out") { Task { await store.signOut() } }
+                    .font(.bouba(.callout, .semibold))
+                    .tint(Color.primary)
+            }
+        }
         .boubaFeedback(.boubaSelect, trigger: role)
     }
 

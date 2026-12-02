@@ -1,39 +1,48 @@
-# Bouba — iOS prototype
+# Bouba - iOS app
 
-SwiftUI, iOS 26 (Liquid Glass), no backend. All data is in memory and resets when the app relaunches.
+SwiftUI, iOS 26 (Liquid Glass), backed by the Supabase project `bouba`.
 
 ## Run
 1. Install Xcode 26 from the App Store.
 2. Open `Bouba.xcodeproj`, pick an iPhone simulator, press ⌘R.
    (To run on a real device, set your Team under Signing & Capabilities.)
+3. Sign in with a test number: +1 555-555-0101 through 0110, code `111111`.
+   Real numbers need Twilio set up under the project's Phone provider.
 
 ## What's in it
-- **Onboarding**: sign up with a phone number and a texted 6-digit code (in the prototype any 6 digits work), then "I have a pet" (a 5-step profile setup that's mostly taps: species, name and photo, age and size, starter routine, vet and emergency permission) or "I'm caring for a pet" (enter an invite code, then swipe through "Meet Felix").
-  Demo code: `FX7K2Q`. "Try a sample pet" skips straight to the app.
-- **Activity**: pet switcher, ⚠️ emergency info, notifications, a week strip, a day summary (progress, what's up next, who's on duty or check in/out), **Must do** priority tasks in the owner's ranked order, then the **Routine** sorted by time.
-  One tap completes a task. A toast then lets you attach a photo, a note, or a quick answer like "Ate it all" or "💧 Pee".
-- **History**: a timeline of completions, photo updates and visits, with filters. You can also post an update with photos and a mood.
-- **Pet profile**: about, must-not-eat, home access (codes hidden until tapped), vet. Owners can edit all of it and manage the care team.
-- **Invite caretaker**: role (co-owner, pet sitter or regular sitter), access dates with early access, update preferences (completion alerts, photo frequency, check-ins) and permissions, then a share link.
-- **Me**: a prototype toggle to view the app as Owner (Brian) or Caretaker (Andrew).
+- **Sign-in**: a phone number and a texted code, then your name.
+  After that, "I have a pet" (a profile setup that's mostly taps: species, name and photo, age and size, starter routine, vet, and an optional invite) or "I'm caring for a pet" (your invites, then swipe through "Meet <pet>").
+- **Activity**: the pet's photo (opens the pets drawer), a date pill that opens a month calendar, ⚠️ emergency info, then the day's routine sorted by time.
+  Swipe sideways to change days; swipe in from the left edge for your pets.
+  One tap completes a task; a toast then offers a note.
+  A task's sheet lets you say "I'll do it" so nobody doubles up, and shows its recent history.
+  Owners add, edit and delete tasks, including from the orange + beside the tab bar.
+  Everyone's changes show up live.
+- **Pet profile**: about, must-not-eat, vet and medical, and the care team.
+  Owners edit all of it, invite people by phone number (then text them), change roles and remove people; anyone can leave.
+- **Me**: your name and photo, your pets, invites, light or dark appearance, sign out, delete account.
+- **Debug panel**: swipe in from the right edge to switch between the new and old Activity header and turn the tab bar's + on or off.
+
+Not built yet, and hidden until the backend models them: history posts and check-ins, notifications, photos and quick answers on completions, sitter dates and permissions, home access, emergency contacts, scanning care notes, and task amounts and priorities.
 
 ## Structure
 ```
-Bouba/App         App entry, tabs, Allo font + colors
-Bouba/Models      Data model + in-memory AppStore with sample data
-Bouba/Activity    Activity screen, task cards, task detail/editor/rank sheets
-Bouba/History     Timeline + post update
-Bouba/Pet         Pet profile, edit, invite caretaker
-Bouba/Me          Settings / role switcher
-Bouba/Onboarding  Welcome, create pet, join + meet the pet
-Bouba/Shared      Reusable components, emergency + notifications sheets
+Bouba/App         App entry, root (launch, sign-in or app), tabs, Allo font + colors
+Bouba/Backend     The only code that talks to Supabase: sign-in, reads, one call per write, photos, live changes
+Bouba/Models      AppStore (loaded data, instant changes that roll back if refused) and labels for PetCareCore's types
+Bouba/Activity    Activity screen, header calendar, task cards, task detail/editor/note sheets
+Bouba/Pet         Pet profile, edit, invite, care team member, pets drawer, leave or delete
+Bouba/Me          Profile, pets, invites, sign out, delete account
+Bouba/Onboarding  Welcome, phone sign-in, name, create pet, invites + meet the pet
+Bouba/Shared      Reusable components, emergency sheet, edge swipes, date range calendar
+Bouba/Debug       The debug panel
 Bouba/Fonts       AlloVariable.ttf (registered at launch)
 ```
 
 ## Data model
 The planned backend schema is `supabase/migrations/0001_data_model.sql`: people, pets, their relations (owner or sitter, invited or joined), daily care tasks and each task's occurrence on a day. It is the source of truth.
 `Packages/PetCareCore` is a standalone Swift package with structs that mirror those tables column for column, and the values derived from them. Run its tests with `swift test --package-path Packages/PetCareCore`.
-The app does not use either yet.
+The app uses PetCareCore's types directly, so what it decodes is exactly what the tables hold.
 
 ## Backend
 The backend is the Supabase project `bouba` (the dev project).
