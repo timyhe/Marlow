@@ -76,7 +76,7 @@ struct RangeCalendar: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .foregroundStyle(.primary)
         .accessibilityLabel(label)
     }
@@ -129,7 +129,7 @@ struct RangeCalendar: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InstantSelectStyle())
         .disabled(isPast)
         .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
         .accessibilityAddTraits(isEndpoint || inRange ? .isSelected : [])
@@ -175,11 +175,5 @@ struct RangeCalendar: View {
         let leading = (weekday - calendar.firstWeekday + 7) % 7
         let dates: [Date?] = range.compactMap { calendar.date(byAdding: .day, value: $0 - 1, to: month) }
         return Array(repeating: nil, count: leading) + dates
-    }
-}
-
-private extension Date {
-    var startOfMonth: Date {
-        Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: self)) ?? self
     }
 }

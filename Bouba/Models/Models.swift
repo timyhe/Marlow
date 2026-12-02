@@ -321,13 +321,43 @@ struct Caretaker: Identifiable {
 
 // MARK: - Pet profile
 
-struct HomeAccess {
+/// How a caretaker gets in. The owner keeps one shared set on the Me tab; each pet stores only the
+/// fields it changes, and an empty field falls back to the shared one.
+struct HomeAccess: Equatable {
     var address = ""
     var entry = ""
     var code = ""
     var wifiName = ""
     var wifiPassword = ""
     var notes = ""
+
+    private static let fields: [WritableKeyPath<HomeAccess, String>] =
+        [\.address, \.entry, \.code, \.wifiName, \.wifiPassword, \.notes]
+
+    var isEmpty: Bool { Self.fields.allSatisfy { self[keyPath: $0].isEmpty } }
+
+    /// This pet's details with any field it leaves empty taken from `base`.
+    func filled(from base: HomeAccess) -> HomeAccess {
+        var result = self
+        for f in Self.fields where result[keyPath: f].isEmpty { result[keyPath: f] = base[keyPath: f] }
+        return result
+    }
+
+    /// Only the fields that differ from `base`, so fields matching it keep following it.
+    func overrides(relativeTo base: HomeAccess) -> HomeAccess {
+        var result = HomeAccess()
+        for f in Self.fields {
+            let value = self[keyPath: f].trimmingCharacters(in: .whitespacesAndNewlines)
+            if value != base[keyPath: f] { result[keyPath: f] = value }
+        }
+        return result
+    }
+
+    var trimmed: HomeAccess {
+        var result = self
+        for f in Self.fields { result[keyPath: f] = result[keyPath: f].trimmingCharacters(in: .whitespacesAndNewlines) }
+        return result
+    }
 }
 
 enum VetPermission: String, CaseIterable, Identifiable {
@@ -417,4 +447,10 @@ struct AppNotification: Identifiable {
     /// For a shared update: the answer to "How's <pet> doing?", and any photos.
     var mood: String? = nil
     var photos: [Photo] = []
+    /// For a time-sensitive task: whether it was done on time. Nil for flexible tasks and other kinds.
+    var onTime: Bool? = nil
+    /// Who sees it. People are only told about what others do, never about their own actions.
+    var audience: Role = .owner
+    /// Shows the orange dot in the list and lights the bell until the sheet is closed.
+    var isRead = false
 }

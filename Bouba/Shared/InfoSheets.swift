@@ -26,10 +26,8 @@ struct EmergencySheet: View {
                         }
                     }
 
-                    InfoCard(title: pet.vet.clinic.isEmpty ? "Vet" : pet.vet.clinic) {
-                        if !pet.vet.address.isEmpty {
-                            KeyValueRow(symbol: "map-pin", label: "Address", value: pet.vet.address, copyable: true)
-                        }
+                    // No heading: the clinic row inside says what this card is.
+                    InfoCard(title: "") {
                         HStack(alignment: .top, spacing: 12) {
                             Image(pet.vet.permission.symbol)
                                 .font(.system(size: 18, weight: .semibold))
@@ -44,9 +42,16 @@ struct EmergencySheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
+                        if !pet.vet.clinic.isEmpty {
+                            KeyValueRow(symbol: "cross-box", label: "Clinic", value: pet.vet.clinic)
+                        }
+                        if !pet.vet.address.isEmpty {
+                            KeyValueRow(symbol: "map-pin", label: "Address", value: pet.vet.address, copyable: true)
+                        }
+
                         if let url = telURL(pet.vet.phone), !pet.vet.phone.isEmpty {
                             Link(destination: url) {
-                                Label("Call \(pet.vet.phone)", image: "phone")
+                                Label("Call \(pet.vet.phone)", image: "phone-line")
                                     .font(.bouba(.title3))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 6)
@@ -64,21 +69,14 @@ struct EmergencySheet: View {
                                     InitialsAvatar(name: contact.name, color: .boubaOrange, size: 40)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(contact.name).font(.bouba(.callout, .semibold))
-                                        Text("\(contact.relation) · \(contact.phone)")
+                                        Text(contact.relation)
                                             .font(.boubaSecondary(.callout))
                                             .foregroundStyle(Color.textSecondary)
                                     }
                                     Spacer()
-                                    if let url = telURL(contact.phone) {
-                                        Link(destination: url) {
-                                            Image("phone")
-                                                .font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(Color.textSecondary)
-                                                .frame(width: 44, height: 44)
-                                                .contentShape(Rectangle())
-                                        }
-                                        .buttonStyle(.borderless)
-                                        .accessibilityLabel("Call \(contact.name)")
+                                    HStack(spacing: 8) {
+                                        contactButton("message", label: "Text \(contact.name)", url: smsURL(contact.phone))
+                                        contactButton("phone", label: "Call \(contact.name)", url: telURL(contact.phone))
                                     }
                                 }
                             }
@@ -108,6 +106,27 @@ struct EmergencySheet: View {
             }
         }
     }
+
+    /// A round gray button that texts or calls a contact. The number itself stays off screen.
+    @ViewBuilder
+    private func contactButton(_ icon: String, label: String, url: URL?) -> some View {
+        if let url {
+            Link(destination: url) {
+                Image(icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .background(Color.fieldFill, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(label)
+        }
+    }
+}
+
+func smsURL(_ phone: String) -> URL? {
+    URL(string: "sms:\(phone.filter(\.isNumber))")
 }
 
 // MARK: - Notifications
@@ -136,16 +155,41 @@ struct NotificationsSheet: View {
                                     InitialsAvatar(name: actor, color: n.actorColor, size: 36)
                                         .accessibilityHidden(true)
                                 }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(Text(n.title).font(.bouba(.callout, .semibold))) \(Text(n.date.shortAgo).font(.boubaSecondary(.callout)).foregroundStyle(Color.textTertiary))")
-                                        .accessibilityLabel("\(n.title), \(n.date.relativeDay) at \(n.date.timeString)")
-                                    if !n.body.isEmpty {
-                                        Text(n.body).font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
+                                HStack(alignment: .top, spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(Text(n.title).font(.bouba(.callout, .semibold))) \(Text(n.date.shortAgo).font(.boubaSecondary(.callout)).foregroundStyle(Color.textTertiary))")
+                                            .accessibilityLabel("\(n.isRead ? "" : "New, ")\(n.title), \(n.date.relativeDay) at \(n.date.timeString)")
+                                        if !n.body.isEmpty {
+                                            Text(n.body).font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    if !n.isRead {
+                                        // New since the sheet was last closed; centered on the title's first line.
+                                        Circle()
+                                            .fill(Color.boubaOrange)
+                                            .frame(width: 8, height: 8)
+                                            .padding(.top, 7)
+                                            .accessibilityHidden(true)
                                     }
                                 }
-                                if let mood = n.mood {
-                                    Tag(text: mood, color: .ink, symbol: PetUpdate.moodSymbol(mood))
-                                        .accessibilityLabel("Mood: \(mood)")
+                                if n.mood != nil || n.onTime != nil {
+                                    HStack(spacing: 6) {
+                                        if let onTime = n.onTime {
+                                            if onTime {
+                                                // Same colors as a task card's Completed button.
+                                                Tag(text: "On time", color: .onGreenTint, symbol: "clock",
+                                                    iconColor: .boubaGreen, fill: .boubaGreen)
+                                            } else {
+                                                // The time-sensitive alarm clock, as on the task.
+                                                Tag(text: "Late", color: .dangerText, symbol: "clock-alert")
+                                            }
+                                        }
+                                        if let mood = n.mood {
+                                            Tag(text: mood, color: .ink, symbol: PetUpdate.moodSymbol(mood), fillOpacity: 0.06)
+                                                .accessibilityLabel("Mood: \(mood)")
+                                        }
+                                    }
                                 }
                                 if !n.photos.isEmpty {
                                     ScrollView(.horizontal) {
@@ -177,7 +221,8 @@ struct NotificationsSheet: View {
                     Button("Close", icon: "cross") { dismiss() }
                 }
             }
-            .onAppear { store.hasUnreadNotifications = false }
+            // The dots stay while the sheet is open and clear once it's closed.
+            .onDisappear { store.markNotificationsRead() }
         }
         .presentationDetents([.large])
     }

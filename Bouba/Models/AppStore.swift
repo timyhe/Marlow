@@ -7,7 +7,7 @@ final class AppStore {
     /// Pick a day from the week strip. When the slide direction flips, the outgoing day needs one
     /// update with the new direction before it leaves, so the date changes on the next tick.
     func selectDate(_ day: Date) {
-        guard !Calendar.current.isDate(day, inSameDayAs: selectedDate) else { return }
+        guard canView(day), !Calendar.current.isDate(day, inSameDayAs: selectedDate) else { return }
         let edge: Edge = day > selectedDate ? .trailing : .leading
         if edge == dateSlideEdge {
             selectedDate = day
@@ -18,6 +18,10 @@ final class AppStore {
     }
 
     var hasOnboarded = false
+    /// Light, dark or follow the system; set on the Me tab. Saved, so it survives relaunch.
+    var appearance: AppAppearance = AppAppearance(rawValue: UserDefaults.standard.string(forKey: AppAppearance.storageKey) ?? "") ?? .system {
+        didSet { UserDefaults.standard.set(appearance.rawValue, forKey: AppAppearance.storageKey) }
+    }
     /// Meet the pet is shown from the root during onboarding, so finishing can swap
     /// to the app underneath and slide the modal down to reveal it.
     var showingMeet = false
@@ -27,29 +31,136 @@ final class AppStore {
     var selectedDate: Date = Date().startOfDay
     /// Which edge the day's content slides in from: later days come from the right, earlier from the left.
     private(set) var dateSlideEdge: Edge = .trailing
-    var notifications: [AppNotification]
-    var hasUnreadNotifications = true
+    /// Every notification, for both sides; `notifications` is the current role's share.
+    var allNotifications: [AppNotification]
+    /// What the current user sees: what the other side did, never their own actions.
+    var notifications: [AppNotification] { allNotifications.filter { $0.audience == role } }
+    /// Lights the bell's dot whenever the current user has something they haven't seen.
+    var hasUnreadNotifications: Bool { notifications.contains { !$0.isRead } }
+
+    /// Called when the notifications sheet closes: everything that was shown is now seen.
+    func markNotificationsRead() {
+        for i in allNotifications.indices where allNotifications[i].audience == role {
+            allNotifications[i].isRead = true
+        }
+    }
     var checkedInAt: Date? = nil
     /// The pet just created, so Activity can welcome it with a celebratory toast once.
     var newlyAddedPetID: UUID?
 
-    let ownerName = "Brian"
+    // MARK: Debug
+
+    /// Activity's glass header (avatar, date pill with calendar, bell) instead of the original one
+    /// with the pet's name and the week strip. Flipped from the debug panel; kept across launches.
+    var useNewActivityHeader = UserDefaults.standard.object(forKey: "debug.newActivityHeader") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(useNewActivityHeader, forKey: "debug.newActivityHeader") }
+    }
+    /// The orange action button beside the tab bar (post an update; for owners also add a task).
+    var showTabActionButton = UserDefaults.standard.object(forKey: "debug.tabActionButton") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showTabActionButton, forKey: "debug.tabActionButton") }
+    }
+    /// Open straight on Activity at launch instead of the welcome screen. Flipped from the debug panel; kept
+    /// across launches. Shares its key with the `-debugSkipOnboarding YES` launch argument.
+    var skipOnboardingAtLaunch = UserDefaults.standard.bool(forKey: "debugSkipOnboarding") {
+        didSet { UserDefaults.standard.set(skipOnboardingAtLaunch, forKey: "debugSkipOnboarding") }
+    }
+    var showingDebugPanel = false
+    /// The pets drawer, slid out from under the app on the left.
+    var showingPetDrawer = false
+    /// The main tab bar's selection: 0 Activity, 1 the pet's profile, 2 Me.
+    var selectedTab = 0
+    /// True while Activity's date pill is open as a calendar, so the tab bar can dim along with the page.
+    var activityCalendarOpen = false
+
+    private(set) var ownerName = "Brian"
     let ownerPhoto: String? = "avatar-brian"
-    let sitterName = "Andrew"
+    private(set) var sitterName = "Andrew"
+    /// Photos picked on the Me tab, shown in place of the bundled portrait or the initial.
+    /// The owner and the sitter are separate people, so each keeps their own.
+    var ownerImage: UIImage?
+    var sitterImage: UIImage?
+    /// The owner's Getting in details, shared by every pet. Edited on the Me tab; a pet's own
+    /// `home` only holds the fields it changes.
+    var sharedHome = HomeAccess(address: "27-14 Jackson Ave, Apt 5C\nLong Island City, NY",
+                                entry: "Lockbox on the front gate",
+                                code: "4821",
+                                wifiName: "FelixFanClub",
+                                wifiPassword: "goodboy2024")
 
     init() {
         let felix = AppStore.makeFelix()
         let mochi = AppStore.makeMochi()
         pets = [felix, mochi]
         selectedPetID = felix.id
-        notifications = AppStore.makeNotifications()
+        allNotifications = AppStore.makeNotifications()
+        // Set from the debug panel, or launch with `-debugSkipOnboarding YES`, to open straight on Activity.
+        if skipOnboardingAtLaunch { hasOnboarded = true }
     }
 
     // MARK: Derived
 
     var isOwner: Bool { role == .owner }
     var currentUserName: String { isOwner ? ownerName : sitterName }
+    /// The bundled portrait for whoever is signed in, when there is one.
+    var currentUserBundledPhoto: String? {
+        isOwner ? ownerPhoto : currentCaretaker?.photo
+    }
+
+    var currentUserImage: UIImage? {
+        get { isOwner ? ownerImage : sitterImage }
+        set { if isOwner { ownerImage = newValue } else { sitterImage = newValue } }
+    }
+
+    func setOwnerName(_ newName: String) {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        ownerName = name
+    }
+
+    /// Renames the sitter, along with their entries on each pet so `currentCaretaker` still finds them.
+    func setSitterName(_ newName: String) {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        let old = sitterName
+        for i in pets.indices {
+            for j in pets[i].caretakers.indices where pets[i].caretakers[j].name == old {
+                pets[i].caretakers[j].name = name
+            }
+        }
+        sitterName = name
+    }
+
+    /// Renames whoever is signed in, owner or sitter, and leaves the other alone.
+    func setCurrentUserName(_ name: String) {
+        if isOwner { setOwnerName(name) } else { setSitterName(name) }
+    }
+
+    /// The signed-in sitter's own entry on the current pet, when using the app as a caretaker.
+    var currentCaretaker: Caretaker? {
+        guard role == .caretaker else { return nil }
+        return pet.caretakers.first { $0.name == sitterName }
+    }
+
+    /// The days the current user can look at, or nil for any day. A pet sitter only sees the dates
+    /// they're assigned; owners, co-owners and regular sitters are always on.
+    var viewableDays: ClosedRange<Date>? {
+        guard let me = currentCaretaker, me.role == .temporary else { return nil }
+        return me.start.startOfDay...me.end.startOfDay
+    }
+
+    func canView(_ day: Date) -> Bool {
+        viewableDays?.contains(day.startOfDay) ?? true
+    }
+
+    /// The nearest day the current user can look at: `day` itself, or the closer end of their stay.
+    func nearestViewableDay(to day: Date) -> Date {
+        guard let range = viewableDays else { return day.startOfDay }
+        return min(max(day.startOfDay, range.lowerBound), range.upperBound)
+    }
     var isCheckedIn: Bool { checkedInAt != nil }
+
+    /// What a caretaker sees under Getting in for `pet`: its own fields over the shared ones.
+    func home(for pet: Pet) -> HomeAccess { pet.home.filled(from: sharedHome) }
 
     var pet: Pet {
         get { pets.first { $0.id == selectedPetID } ?? pets[0] }
@@ -84,16 +195,23 @@ final class AppStore {
         let date = isToday ? Date() : selectedDate.at(hour: task.hour, minute: task.minute)
         let completion = Completion(date: date, by: currentUserName)
         modifyTask(taskID) { $0.completions.append(completion) }
-        if !isOwner {
-            notifications.insert(
-                AppNotification(date: Date(), symbol: task.kind.symbol, color: task.kind.color,
-                                title: "\(sitterName) completed \(task.title)",
-                                body: "\(pet.name)'s \(task.title.lowercased()) is done.",
-                                actor: sitterName),
-                at: 0)
-            hasUnreadNotifications = true
-        }
+        // Done within 30 minutes of the scheduled time counts as on time.
+        let due = date.at(hour: task.hour, minute: task.minute)
+        notify(AppNotification(date: Date(), symbol: task.kind.symbol, color: task.kind.color,
+                               title: "\(currentUserName) completed \(task.title)",
+                               body: "\(pet.name)'s \(task.title.lowercased()) is done.",
+                               actor: currentUserName,
+                               actorColor: isOwner ? .boubaOrange : .purple,
+                               onTime: task.isTimeSensitive ? date <= due.adding(minutes: 30) : nil))
         return completion.id
+    }
+
+    /// Sends a notification about the current user's action to the other side only.
+    /// The current user never sees their own actions, so it never marks their bell unread.
+    private func notify(_ notification: AppNotification) {
+        var notification = notification
+        notification.audience = isOwner ? .caretaker : .owner
+        allNotifications.insert(notification, at: 0)
     }
 
     func modifyCompletion(taskID: UUID, completionID: UUID, _ change: (inout Completion) -> Void) {
@@ -127,18 +245,20 @@ final class AppStore {
 
     func post(_ update: PetUpdate) {
         modifyPet { $0.updates.append(update) }
-        if !isOwner {
-            let count = update.photos.count
-            notifications.insert(
-                AppNotification(date: Date(), symbol: "paper-plane", color: .pink,
-                                title: count > 0 ? "\(sitterName) shared \(count) photo\(count == 1 ? "" : "s")" : "\(sitterName) shared an update",
-                                body: update.text,
-                                actor: sitterName,
-                                mood: update.mood,
-                                photos: update.photos),
-                at: 0)
-            hasUnreadNotifications = true
+        let count = update.photos.count
+        let name = currentUserName
+        let title: String = switch update.kind {
+        case .arrived: "\(name) arrived"
+        case .left: "\(name) left"
+        case .post: count > 0 ? "\(name) shared \(count) photo\(count == 1 ? "" : "s")" : "\(name) shared an update"
         }
+        notify(AppNotification(date: Date(), symbol: update.kind == .post ? "paper-plane" : "house", color: .pink,
+                               title: title,
+                               body: update.text,
+                               actor: name,
+                               actorColor: isOwner ? .boubaOrange : .purple,
+                               mood: update.mood,
+                               photos: update.photos))
     }
 
     func toggleCheckIn() {
@@ -176,14 +296,41 @@ final class AppStore {
         newlyAddedPetID = pet.id
     }
 
+    /// Removes a pet; the one after it (or before, at the end) becomes the selected pet. The last pet stays.
+    func deletePet(_ id: UUID) {
+        guard pets.count > 1, let i = pets.firstIndex(where: { $0.id == id }) else { return }
+        pets.remove(at: i)
+        if selectedPetID == id { selectedPetID = pets[min(i, pets.count - 1)].id }
+    }
+
+    /// Takes the signed-in caretaker off `id`'s care team. A caretaker looks after one pet here,
+    /// so leaving it signs them out; their entry is kept so joining again puts them back.
+    func leavePet(_ id: UUID) {
+        guard !isOwner, let i = pets.firstIndex(where: { $0.id == id }) else { return }
+        if let me = pets[i].caretakers.first(where: { $0.name == sitterName }) { leftCaretaker = me }
+        pets[i].caretakers.removeAll { $0.name == sitterName }
+        selectedTab = 0
+        role = .owner
+        hasOnboarded = false
+    }
+    /// The caretaker entry removed by `leavePet`, restored on the next join.
+    private var leftCaretaker: Caretaker?
+
     func joinAsCaretaker() {
+        selectedTab = 0
+        if !pets[0].caretakers.contains(where: { $0.name == sitterName }) {
+            pets[0].caretakers.append(leftCaretaker ?? Caretaker(name: sitterName, role: .regular))
+            leftCaretaker = nil
+        }
         role = .caretaker
         selectedPetID = pets[0].id
-        selectedDate = Date().startOfDay
+        // Open on today, or the nearest day of the stay when it hasn't started or has ended.
+        selectedDate = nearestViewableDay(to: Date())
         hasOnboarded = true
     }
 
     func startAsOwner() {
+        selectedTab = 0
         role = .owner
         selectedDate = Date().startOfDay
         hasOnboarded = true
@@ -266,12 +413,8 @@ extension AppStore {
             ],
             mustNotEat: ["Chocolate", "Grapes & raisins", "Cooked bones", "Onions & garlic"],
             medical: "Mild arthritis in his back legs — joint supplement every morning. No allergies.",
-            home: HomeAccess(address: "27-14 Jackson Ave, Apt 5C\nLong Island City, NY",
-                             entry: "Key is in the lockbox on the front gate",
-                             code: "4821",
-                             wifiName: "FelixFanClub",
-                             wifiPassword: "goodboy2024",
-                             notes: "Spare key with the doorman — ask for Luis."),
+            // Everything else comes from the shared Getting in details.
+            home: HomeAccess(notes: "Spare key with the doorman — ask for Luis."),
             vet: VetInfo(clinic: "LIC Animal Hospital", phone: "(718) 555-0142",
                          address: "10-40 Jackson Ave, Long Island City", permission: .anytime),
             contacts: [
@@ -303,7 +446,6 @@ extension AppStore {
             tasks: tasks.byTime,
             notes: [InstructionNote(title: "Feeding", body: "Automatic feeder dispenses at 7 AM and 6 PM. Just make sure it isn't jammed.", symbol: "bowl")],
             mustNotEat: ["Lilies (toxic!)", "Milk"],
-            home: HomeAccess(address: "27-14 Jackson Ave, Apt 5C\nLong Island City, NY", entry: "Lockbox on the front gate", code: "4821"),
             vet: VetInfo(clinic: "LIC Animal Hospital", phone: "(718) 555-0142", permission: .callFirst),
             contacts: [Contact(name: "Brian", relation: "Owner", phone: "(917) 555-0101")],
             caretakers: [Caretaker(name: "Kayla", role: .coOwner, color: .teal, photo: "avatar-kayla", canEditTasks: true)]
@@ -314,12 +456,20 @@ extension AppStore {
         let now = Date()
         return [
             AppNotification(date: now.adding(minutes: -35), symbol: "bowl", color: .petOrange,
-                            title: "Andrew completed Breakfast", body: "Felix ate it all.", actor: "Andrew", actorColor: .purple),
+                            title: "Andrew completed Breakfast", body: "Felix ate it all.", actor: "Andrew", actorColor: .purple,
+                            onTime: true),
             AppNotification(date: now.adding(minutes: -60 * 18), symbol: "paper-plane", color: .pink,
                             title: "Andrew shared 2 photos", body: "Felix made a new best friend at the dog run!", actor: "Andrew", actorColor: .purple,
-                            mood: "Playful", photos: [Photo(sample: 0), Photo(sample: 1)]),
+                            mood: "Playful", photos: [Photo(sample: 0), Photo(sample: 1)], isRead: true),
             AppNotification(date: now.adding(minutes: -60 * 26), symbol: "person-plus", color: .blue,
-                            title: "Andrew joined Felix's care team", body: "Access through \(Date().adding(days: 3).shortDay).", actor: "Andrew", actorColor: .purple),
+                            title: "Andrew joined Felix's care team", body: "Access through \(Date().adding(days: 3).shortDay).", actor: "Andrew", actorColor: .purple, isRead: true),
+            // What the caretaker sees: things the owner did.
+            AppNotification(date: now.adding(minutes: -60 * 3), symbol: "pencil", color: .blue,
+                            title: "Brian updated Walk", body: "Harness is on the hook by the door now.", actor: "Brian",
+                            audience: .caretaker),
+            AppNotification(date: now.adding(minutes: -60 * 20), symbol: "paper-plane", color: .pink,
+                            title: "Brian shared an update", body: "Thanks for taking such good care of Felix!", actor: "Brian",
+                            audience: .caretaker, isRead: true),
         ]
     }
 }

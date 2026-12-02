@@ -212,7 +212,8 @@ extension ShapeStyle where Self == Color {
         return Color(UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
     }
     /// Gray fill for inputs: text fields, photo pickers, the date calendar.
-    static var fieldFill: Color { Color(.systemGray6) }
+    /// Dark mode steps up to gray 5: sheets sit on an elevated #1C1C1E, where gray 6 vanished.
+    static var fieldFill: Color { adaptive(light: (242, 242, 247), dark: (44, 44, 46)) }
     /// Page background behind the white cards: a barely-there gray so the cards lift off it.
     /// Dark mode stays black; the card outlines carry the separation there.
     static var pageBackground: Color { adaptive(light: (250, 250, 251), dark: (0, 0, 0)) }

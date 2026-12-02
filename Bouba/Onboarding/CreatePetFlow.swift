@@ -57,6 +57,9 @@ struct CreatePetFlow: View {
     @State private var step = 0
     /// True while stepping back, so pages slide in from the left.
     @State private var goingBack = false
+    /// How far the current page has been pulled right by the edge swipe.
+    @State private var backDrag: CGFloat = 0
+    @State private var backSwipe = BackSwipe()
     @State private var species: Species = .dog
     @State private var name = ""
     @State private var breed = ""
@@ -69,6 +72,8 @@ struct CreatePetFlow: View {
     @State private var vetName = ""
     @State private var vetPhone = ""
     @State private var permission: VetPermission = .anytime
+    @State private var home = HomeAccess()
+    @State private var homePrefilled = false
     @State private var showAIComingSoon = false
     @State private var invite = Caretaker(name: "", role: .temporary,
                                           color: [Color.purple, .pink, .teal, .indigo, .mint, .blue].randomElement() ?? .purple,
@@ -78,10 +83,10 @@ struct CreatePetFlow: View {
     @State private var linkCopied = false
     @FocusState private var focusedField: Field?
 
-    private enum Field { case name, breed }
+    private enum Field { case name, breed, address, entry, code, wifiName, wifiPassword, homeNotes }
 
-    private let totalSteps = 7
-    private enum StepID { static let invite = 5, share = 6 }
+    private let totalSteps = 8
+    private enum StepID { static let home = 5, invite = 6, share = 7 }
     private var inviteName: String { invite.name.trimmingCharacters(in: .whitespaces) }
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
@@ -89,6 +94,12 @@ struct CreatePetFlow: View {
     }
 
     var body: some View {
+        content
+            // Flat cards here too when it opens as a sheet from the app.
+            .environment(\.flatCards, true)
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             ProgressView(value: Double(step + 1), total: Double(totalSteps))
                 .tint(Color.boubaOrange)
@@ -100,6 +111,7 @@ struct CreatePetFlow: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     stepContent
+                        .offset(x: backDrag)
                         .id(step)
                         .transition(reduceMotion ? .opacity
                                     : .asymmetric(insertion: .move(edge: goingBack ? .leading : .trailing).combined(with: .opacity),
@@ -130,16 +142,7 @@ struct CreatePetFlow: View {
             }
         }
         .background(OnboardingBackground())
-        // Hiding the system back button also turns off its edge swipe, so steps past the first get their own.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 20, coordinateSpace: .global)
-                .onEnded { value in
-                    guard step > 0, value.startLocation.x < 32,
-                          value.translation.width > 80,
-                          abs(value.translation.height) < value.translation.width else { return }
-                    go(to: step - 1)
-                }
-        )
+        .simultaneousGesture(edgeSwipeBack)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(step > 0)
         .toolbar {
@@ -149,6 +152,13 @@ struct CreatePetFlow: View {
                         go(to: step - 1)
                     }
                     .tint(Color.primary)
+                }
+            }
+            if step == StepID.home {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Skip") { skipHome() }
+                        .font(.bouba(.callout, .semibold))
+                        .tint(Color.primary)
                 }
             }
             if step == StepID.invite {
@@ -170,7 +180,7 @@ struct CreatePetFlow: View {
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self),
                    let image = UIImage(data: data) {
-                    withAnimation { photo = image }
+                    photo = image
                 }
             }
         }
@@ -223,16 +233,95 @@ struct CreatePetFlow: View {
         }
     }
 
+    /// Skipping clears anything half-typed, so a skipped step saves nothing.
+    private func skipHome() {
+        focusedField = nil
+        home = HomeAccess()
+        go(to: StepID.invite)
+    }
+
     /// Moves between steps. When the direction flips, the outgoing page needs one update with the
     /// new direction before it leaves, so the step changes on the next tick.
     private func go(to newStep: Int) {
         let back = newStep < step
+        // The outgoing page leaves from wherever the swipe left it; the incoming one arrives straight.
+        let change = { step = newStep; backDrag = 0 }
+        backSwipe.settle = nil
         if back == goingBack {
-            withAnimation(.snappy) { step = newStep }
+            withAnimation(.snappy, change)
         } else {
             goingBack = back
-            Task { @MainActor in withAnimation(.snappy) { step = newStep } }
+            Task { @MainActor in withAnimation(.snappy, change) }
         }
+    }
+
+    // MARK: Edge swipe back
+
+    /// Tracks one edge swipe, plus the spring-back after a cancelled one so it can be caught mid-flight.
+    private struct BackSwipe {
+        enum Phase { case idle, tracking, rejected }
+        var phase = Phase.idle
+        /// Where this drag started, so a new drag is spotted even if a cancelled one never ended.
+        var origin: CGPoint?
+        /// Page offset when the current drag began; non-zero when it caught a page that was settling.
+        var base: CGFloat = 0
+        /// The running spring-back: where it started and when.
+        var settle: (from: CGFloat, start: Date)?
+
+        static let spring = Spring.snappy
+
+        /// Where the spring-back has the page right now.
+        func settlingOffset(at now: Date = .now) -> CGFloat? {
+            guard let settle else { return nil }
+            let t = now.timeIntervalSince(settle.start)
+            guard t < Self.spring.settlingDuration else { return nil }
+            return Self.spring.value(fromValue: settle.from, toValue: 0, initialVelocity: 0, time: t)
+        }
+    }
+
+    /// Hiding the system back button also turns off its edge swipe, so steps past the first get their own.
+    /// The page follows the finger, and a page springing back can be grabbed again where it is.
+    private var edgeSwipeBack: some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .onChanged { value in
+                if backSwipe.origin != value.startLocation {
+                    backSwipe.origin = value.startLocation
+                    backSwipe.phase = .idle
+                }
+                if backSwipe.phase == .idle {
+                    let horizontal = value.translation.width > abs(value.translation.height)
+                    let caught = backSwipe.settlingOffset()
+                    // Start at the left edge, or anywhere while the page is still springing back.
+                    guard step > 0, horizontal, caught != nil || value.startLocation.x < 32 else {
+                        backSwipe.phase = .rejected
+                        return
+                    }
+                    backSwipe.phase = .tracking
+                    backSwipe.base = (caught ?? 0) - value.translation.width
+                    backSwipe.settle = nil
+                }
+                guard backSwipe.phase == .tracking else { return }
+                // A transaction without animation stops the spring-back and puts the page under the finger.
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    backDrag = max(backSwipe.base + value.translation.width, 0)
+                }
+            }
+            .onEnded { value in
+                defer { backSwipe.phase = .idle; backSwipe.origin = nil }
+                guard backSwipe.phase == .tracking else { return }
+                // A fast flick can deliver most of its movement only here, never through onChanged,
+                // so judge by the final translation rather than the last offset drawn.
+                let offset = max(backSwipe.base + value.translation.width, 0)
+                // Far enough, or a short flick still moving right on release.
+                if offset > 100 || (offset > 30 && value.velocity.width > 500) {
+                    go(to: step - 1)
+                } else {
+                    backSwipe.settle = (backDrag, .now)
+                    withAnimation(.spring(BackSwipe.spring)) { backDrag = 0 }
+                }
+            }
     }
 
     private func finish() {
@@ -252,6 +341,9 @@ struct CreatePetFlow: View {
             contacts: [Contact(name: store.ownerName, relation: "Owner", phone: "(917) 555-0101")]
         )
         pet.vet = VetInfo(clinic: vetName, phone: vetPhone, permission: permission)
+        // The first pet's details become the shared base; later pets keep only what they change.
+        if store.sharedHome.isEmpty { store.sharedHome = home.trimmed }
+        pet.home = home.overrides(relativeTo: store.sharedHome)
         if inviteCreated { pet.caretakers.append(invite) }
         store.addPet(pet)
         if isSheet {
@@ -270,6 +362,7 @@ struct CreatePetFlow: View {
         case 2: aboutStep
         case 3: routineStep
         case 4: emergencyStep
+        case StepID.home: homeStep
         case StepID.invite: inviteStep
         default: shareStep
         }
@@ -300,9 +393,11 @@ struct CreatePetFlow: View {
                         VStack(spacing: 8) {
                             Image(s.symbol)
                                 .font(.system(size: 38, weight: .semibold))
-                                .foregroundStyle(species == s ? Color.boubaOrange : Color.primary)
+                                .foregroundStyle(species == s ? Color.boubaOrange : Color.textTertiary)
                                 .frame(height: 50)
-                            Text(s.label).font(.bouba(.body, .semibold)).foregroundStyle(.primary)
+                            Text(s.label).font(.bouba(.body, .semibold))
+                                // Unselected options sit back in gray, like the Appearance tiles on Me.
+                                .foregroundStyle(species == s ? Color.primary : Color.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 22)
@@ -542,7 +637,7 @@ struct CreatePetFlow: View {
 
     private var emergencyStep: some View {
         VStack(alignment: .leading, spacing: 22) {
-            title("Just in case", Text("Caretakers can reach this anytime from the \(Image("warning")) button."))
+            title("Just in case", Text("Caretakers can open this anytime by tapping your pet's photo."))
 
             VStack(spacing: 10) {
                 TextField("Vet clinic", text: $vetName).fieldStyle()
@@ -570,6 +665,62 @@ struct CreatePetFlow: View {
                 }
                 .boubaFeedback(.boubaSelect, trigger: permission)
             }
+        }
+    }
+
+    // MARK: Getting in
+
+    private var homeStep: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            title("Getting in", store.sharedHome.isEmpty
+                  ? "Everything a caretaker needs at the door. Only people you invite can see it, and you can add it later."
+                  : "Filled in from your shared details on the Me tab. Change anything that's different for \(displayName).")
+
+            VStack(spacing: 16) {
+                TextField("Street, apartment", text: $home.address, axis: .vertical)
+                    .textContentType(.fullStreetAddress)
+                    .focused($focusedField, equals: .address)
+                    .labeledField("Address")
+                    .id(Field.address)
+                TextField("Buzzer, side door, key under the mat…", text: $home.entry, axis: .vertical)
+                    .focused($focusedField, equals: .entry)
+                    .labeledField("How to get in")
+                    .id(Field.entry)
+                TextField("Code", text: $home.code)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .focused($focusedField, equals: .code)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .wifiName }
+                    .labeledField("Door or lockbox code")
+                    .id(Field.code)
+                TextField("Network", text: $home.wifiName)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .focused($focusedField, equals: .wifiName)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .wifiPassword }
+                    .labeledField("Wi-Fi name")
+                    .id(Field.wifiName)
+                TextField("Password", text: $home.wifiPassword)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .focused($focusedField, equals: .wifiPassword)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .homeNotes }
+                    .labeledField("Wi-Fi password")
+                    .id(Field.wifiPassword)
+                TextField("Alarm, parking, trash day…", text: $home.notes, axis: .vertical)
+                    .focused($focusedField, equals: .homeNotes)
+                    .labeledField("Other notes")
+                    .id(Field.homeNotes)
+            }
+        }
+        .onAppear {
+            // Start from the shared Getting in details, once, so going back doesn't undo edits.
+            guard !homePrefilled else { return }
+            homePrefilled = true
+            if home.isEmpty { home = store.sharedHome }
         }
     }
 
@@ -614,7 +765,8 @@ struct CreatePetFlow: View {
                         .font(.boubaSecondary(.subhead))
                         .foregroundStyle(Color.textSecondary)
                 }
-                .transition(.opacity)
+                // Unfolds from under the role it belongs to instead of only fading in.
+                .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
             }
         }
         .animation(.snappy, value: invite.role)
@@ -650,15 +802,15 @@ struct CreatePetFlow: View {
                     UIPasteboard.general.string = invite.inviteURL.absoluteString
                     withAnimation { linkCopied = true }
                 } label: {
-                    Image(linkCopied ? "check" : "copy")
+                    Image(linkCopied ? "check-circle" : "copy")
                         .font(.system(size: 16, weight: .semibold))
                         // The copy icon swaps to a check as one symbol, not two overlapping images.
-                        .contentTransition(.symbolEffect(.replace))
+                        .contentTransition(.symbolEffect(.replace, options: .speed(2)))
                         .foregroundStyle(Color.textSecondary)
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
                 .accessibilityLabel(linkCopied ? "Invite link copied" : "Copy invite link")
                 .copiedFeedback($linkCopied)
                 ShareLink(item: invite.inviteURL,
@@ -670,7 +822,7 @@ struct CreatePetFlow: View {
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
                 .accessibilityLabel("Share invite link")
             }
             .fieldStyle()
