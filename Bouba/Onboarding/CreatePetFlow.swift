@@ -1,7 +1,8 @@
 import SwiftUI
 import PhotosUI
+import UniformTypeIdentifiers
 
-private struct RoutineSuggestion: Identifiable {
+struct RoutineSuggestion: Identifiable {
     let id: String
     let kind: TaskKind
     let title: String
@@ -74,7 +75,14 @@ struct CreatePetFlow: View {
     @State private var permission: VetPermission = .anytime
     @State private var home = HomeAccess()
     @State private var homePrefilled = false
-    @State private var showAIComingSoon = false
+    /// The note the owner scanned, if any. Its answers fill in every step.
+    @State private var scan: NoteScanResult?
+    @State private var showNoteSources = false
+    @State private var showCamera = false
+    @State private var showNotePhotos = false
+    @State private var notePhotoItem: PhotosPickerItem?
+    @State private var showNoteFiles = false
+    @State private var showScanner = false
     @State private var invite = Caretaker(name: "", role: .temporary,
                                           color: [Color.purple, .pink, .teal, .indigo, .mint, .blue].randomElement() ?? .purple,
                                           notifyOnComplete: true, isPending: true)
@@ -86,7 +94,7 @@ struct CreatePetFlow: View {
     private enum Field { case name, breed, address, entry, code, wifiName, wifiPassword, homeNotes }
 
     private let totalSteps = 8
-    private enum StepID { static let home = 5, invite = 6, share = 7 }
+    private enum StepID { static let routine = 3, home = 5, invite = 6, share = 7 }
     private var inviteName: String { invite.name.trimmingCharacters(in: .whitespaces) }
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
@@ -184,18 +192,73 @@ struct CreatePetFlow: View {
                 }
             }
         }
-        .onChange(of: species, initial: true) { _, newValue in
-            routine = Set(RoutineSuggestion.forSpecies(newValue).filter(\.selectedByDefault).map(\.id))
+        .onChange(of: species, initial: true) { _, _ in
+            routine = Set(routineOptions.filter(\.selectedByDefault).map(\.id))
         }
-        .alert("Coming soon", isPresented: $showAIComingSoon) {
-            Button("OK", role: .cancel) {}
+        .confirmationDialog("Scan your care notes", isPresented: $showNoteSources, titleVisibility: .visible) {
+            if CameraPicker.isAvailable {
+                Button("Take Photo") { showCamera = true }
+            }
+            Button("Photo Library") { showNotePhotos = true }
+            Button("Choose File") { showNoteFiles = true }
         } message: {
-            Text("Soon you'll be able to upload your notes or a doc, or let Bouba listen in on an intake call, and we'll fill this out for you.")
+            Text("A photo of a handwritten note, a screenshot or a doc all work.")
         }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker { _ in startScan() }
+                .ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $showNotePhotos, selection: $notePhotoItem, matching: .images)
+        .onChange(of: notePhotoItem) { _, item in
+            guard item != nil else { return }
+            notePhotoItem = nil
+            startScan()
+        }
+        .fileImporter(isPresented: $showNoteFiles, allowedContentTypes: [.image, .pdf, .plainText, .rtf]) { result in
+            if case .success = result { startScan() }
+        }
+        .fullScreenCover(isPresented: $showScanner) {
+            NoteScanView(onCancel: { showScanner = false }) { result in
+                apply(result)
+                showScanner = false
+            }
+        }
+    }
+
+    /// The routine options on the routine step: what the note said, or the usual ones for the species.
+    private var routineOptions: [RoutineSuggestion] {
+        if let scan, scan.species == species { return scan.routine }
+        return RoutineSuggestion.forSpecies(species)
+    }
+
+    /// Opens the scanning screen once the picker has finished sliding away, so the two don't collide.
+    private func startScan() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.45))
+            showScanner = true
+        }
+    }
+
+    /// Fills every step from the scanned note, then lands on the routine so the owner can check it.
+    private func apply(_ result: NoteScanResult) {
+        scan = result
+        species = result.species
+        routine = Set(result.routine.filter(\.selectedByDefault).map(\.id))
+        name = result.name
+        breed = result.breed
+        age = result.age
+        size = result.size
+        vetName = result.vetName
+        vetPhone = result.vetPhone
+        permission = result.permission
+        home = result.home
+        homePrefilled = true
+        go(to: StepID.routine)
     }
 
     private var primaryTitle: String {
         switch step {
+        case StepID.routine where scan?.species == species: return "Looks right"
         case StepID.invite: return "Create invite link"
         case StepID.share: return "Done"
         default: return "Continue"
@@ -325,7 +388,7 @@ struct CreatePetFlow: View {
     }
 
     private func finish() {
-        let suggestions = RoutineSuggestion.forSpecies(species).filter { routine.contains($0.id) }
+        let suggestions = routineOptions.filter { routine.contains($0.id) }
         var pet = Pet(
             name: name.trimmingCharacters(in: .whitespaces),
             species: species,
@@ -341,6 +404,10 @@ struct CreatePetFlow: View {
             contacts: [Contact(name: store.ownerName, relation: "Owner", phone: "(917) 555-0101")]
         )
         pet.vet = VetInfo(clinic: vetName, phone: vetPhone, permission: permission)
+        if let scan, scan.species == species {
+            pet.mustNotEat = scan.mustNotEat
+            pet.medical = scan.medical
+        }
         // The first pet's details become the shared base; later pets keep only what they change.
         if store.sharedHome.isEmpty { store.sharedHome = home.trimmed }
         pet.home = home.overrides(relativeTo: store.sharedHome)
@@ -360,7 +427,7 @@ struct CreatePetFlow: View {
         case 0: speciesStep
         case 1: nameStep
         case 2: aboutStep
-        case 3: routineStep
+        case StepID.routine: routineStep
         case 4: emergencyStep
         case StepID.home: homeStep
         case StepID.invite: inviteStep
@@ -417,21 +484,18 @@ struct CreatePetFlow: View {
             }
             .boubaFeedback(.boubaSelect, trigger: species)
 
-            Button { showAIComingSoon = true } label: {
+            Button { showNoteSources = true } label: {
                 HStack(alignment: .top, spacing: 14) {
-                    Image("sparkles")
+                    Image("note")
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(Color.purple)
                         .frame(width: 32)
                         .padding(.top, 2)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Already have care notes?").font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                        Text("Import a doc or record an intake call").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
+                        Text("Scan them and we'll fill this out for you").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
                     }
                     Spacer()
-                    Text("Soon").font(.bouba(.caption)).foregroundStyle(.purple)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Color.purple.opacity(0.12), in: Capsule())
                 }
                 .card(padding: 14)
             }
@@ -600,10 +664,15 @@ struct CreatePetFlow: View {
 
     private var routineStep: some View {
         VStack(alignment: .leading, spacing: 20) {
-            title("What does a typical day look like?", "Tap to add. You can fine-tune times and details later.")
+            if scan?.species == species {
+                title("Did we get \(displayName)'s day right?", "We read this from your note. Tap to add or remove, and fine-tune times later.")
+                scannedBanner
+            } else {
+                title("What does a typical day look like?", "Tap to add. You can fine-tune times and details later.")
+            }
 
             VStack(spacing: 10) {
-                ForEach(RoutineSuggestion.forSpecies(species)) { s in
+                ForEach(routineOptions) { s in
                     let isOn = routine.contains(s.id)
                     Button {
                         if isOn { routine.remove(s.id) } else { routine.insert(s.id) }
@@ -633,6 +702,23 @@ struct CreatePetFlow: View {
                 }
             }
         }
+    }
+
+    /// Tells the owner the rest of onboarding is filled in too, so they know to glance at it.
+    private var scannedBanner: some View {
+        HStack(spacing: 12) {
+            Image("note")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.textTertiary)
+                .frame(width: 28)
+            Text("We also filled in \(displayName)'s profile, vet and home details from your note.")
+                .font(.boubaSecondary(.subhead))
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private var emergencyStep: some View {
