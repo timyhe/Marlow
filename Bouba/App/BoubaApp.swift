@@ -307,7 +307,15 @@ struct TabActionButton: View {
     static var size: CGFloat { TabBarMetrics.height }
 
     var body: some View {
-        if store.isOwner {
+        if store.isOwner && !HiddenFeature.postUpdates {
+            // With posting hidden, the + adds a task in one tap, as on main.
+            Button(action: onAddTask) {
+                face("plus", label: "Add a task")
+            }
+            .buttonStyle(.glassProminent)
+            .buttonBorderShape(.circle)
+            .tint(Color.boubaOrange)
+        } else if store.isOwner {
             Button {
                 withAnimation(menuAnimation) { isMenuOpen.toggle() }
             } label: {
@@ -328,7 +336,7 @@ struct TabActionButton: View {
                         .transition(.scale(scale: 0.5, anchor: .bottomTrailing).combined(with: .opacity))
                 }
             }
-        } else {
+        } else if HiddenFeature.postUpdates {
             Button(action: onPostUpdate) {
                 face("paper-plane", label: "Post an update")
             }

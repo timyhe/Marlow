@@ -14,6 +14,8 @@ struct ActivityView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showEmergency = false
+    /// MOCK DATA: the bell's sheet (HiddenFeature.notifications).
+    @State private var showNotifications = false
     @State private var detailTask: CareTask?
     @State private var showNewTask = false
     @State private var toast: CompletionToast?
@@ -227,6 +229,7 @@ struct ActivityView: View {
                 store.newlyAddedPetID = nil
             }
             .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
+            .sheet(isPresented: $showNotifications) { NotificationsSheet().solidSheet() }
             .taskDetailSheet($detailTask, day: store.day)
             .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: store.pet.id).solidSheet() }
             .sheet(item: $noteFor) { info in
@@ -268,12 +271,22 @@ struct ActivityView: View {
             // Each button is its own 46pt glass circle, matching the pet photo on the left.
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    headerButton("warning", label: "Emergency info") { showEmergency = true }
+                    trailingHeaderButton
                         .glassEffect(.regular.interactive(), in: .circle)
                 }
             }
         }
         .padding(.top, 8)
+    }
+
+    /// Emergency info, or with HiddenFeature.notifications on, the bell (emergency info is then in
+    /// the pet drawer, as it was before the Supabase merge).
+    @ViewBuilder private var trailingHeaderButton: some View {
+        if HiddenFeature.notifications {
+            headerButton("bell", label: "Notifications", badge: store.hasUnreadMockNotifications) { showNotifications = true }
+        } else {
+            headerButton("warning", label: "Emergency info") { showEmergency = true }
+        }
     }
 
     // MARK: Glass header
@@ -298,7 +311,7 @@ struct ActivityView: View {
                 if calendarOpen {
                     Color.clear.frame(width: Self.headerHeight)
                 } else {
-                    headerButton("warning", label: "Emergency info") { showEmergency = true }
+                    trailingHeaderButton
                         .glassEffect(.regular.interactive(), in: .circle)
                         .glassEffectID("emergency", in: headerGlass)
                 }
@@ -764,7 +777,8 @@ struct ActivityView: View {
                     noteFor = toast
                     withAnimation(.snappy) { self.toast = nil }
                 } label: {
-                    Label("Add a note", image: "note-line")
+                    Label(HiddenFeature.completionDetails ? "Add photo or note" : "Add a note",
+                          image: HiddenFeature.completionDetails ? "camera-line" : "note-line")
                         .font(.bouba(.footnote, .semibold))
                         // The inherited tint is Color.primary, which is white in dark mode,
                         // so pair the fill and label explicitly like PrimaryButton does.

@@ -55,6 +55,43 @@ final class AppStore {
     /// backend has no dates on a relation, so access isn't limited to them.
     var mockStays: [PetID: [String: MockStay]] = [:]
 
+    /// MOCK DATA: quick answers and photos on completions, on this phone only.
+    var mockCompletionDetails: [OccurrenceID: MockCompletionDetail] = [:]
+    /// MOCK DATA: tasks' amounts and "Time sensitive", on this phone only.
+    var mockTaskTiming: [TaskID: MockTaskTiming] = [:]
+    /// MOCK DATA: each pet's emergency contacts, on this phone only. The creator is added first.
+    var mockContacts: [PetID: [MockContact]] = [:]
+    /// MOCK DATA: what an owner asks of each sitter, by pet and the sitter's number, on this phone only.
+    var mockSitterSettings: [PetID: [String: MockSitterSettings]] = [:]
+    /// MOCK DATA: when the notifications sheet was last closed, for the unread dots. On this phone only.
+    var mockNotificationsSeenAt = Date()
+
+    /// MOCK DATA: the current pet's notifications, newest first. Other people's completions come from
+    /// Supabase; updates are the ones posted on this phone. People only hear about what others do,
+    /// so on one phone the updates are your own, as a preview.
+    var mockNotifications: [MockNotification] {
+        let petID = pet.id
+        let myID = me?.id
+        let taskIDs = Set(tasks.filter { $0.petID == petID }.map(\.id))
+        let done: [MockNotification] = occurrences.values.compactMap { o in
+            guard taskIDs.contains(o.taskID), let at = o.completedAt, let by = o.completedBy, by != myID,
+                  let task = task(o.taskID) else { return nil }
+            let who = person(by)
+            return MockNotification(id: "done-\(o.taskID)-\(o.day)", date: at, symbol: task.kind.symbol,
+                                    color: task.kind.color, title: "\(who?.displayName ?? "Someone") did \(task.title)",
+                                    body: o.note, actor: who)
+        }
+        let posted: [MockNotification] = mockUpdates.filter { $0.petID == petID }.map { u in
+            MockNotification(id: u.id.uuidString, date: u.date, symbol: "paper-plane", color: .pink,
+                             title: "\(u.by) posted an update", body: u.text, actor: me, mood: u.mood, photos: u.photos)
+        }
+        return (done + posted).sorted { $0.date > $1.date }
+    }
+
+    var hasUnreadMockNotifications: Bool {
+        mockNotifications.contains { $0.date > mockNotificationsSeenAt }
+    }
+
     /// MOCK DATA: a pet's Getting in details, its own fields over the shared ones.
     func mockHome(for pet: PetID) -> HomeAccess {
         (mockPetHomes[pet] ?? HomeAccess()).filled(from: mockSharedHome)

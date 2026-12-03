@@ -128,7 +128,7 @@ struct MeetThePetView: View {
         var pages: [Page] = [.intro]
         if !store.routine(of: pet, on: pet.today).isEmpty { pages.append(.routine) }
         if !pet.mustNotEat.isEmpty || !pet.medical.isEmpty || pet.notes.count > 1 { pages.append(.important) }
-        if !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty || store.mockVetPermissions[pet.id] != nil { pages.append(.emergency) }
+        if !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty || (HiddenFeature.vetPermission && store.mockVetPermissions[pet.id] != nil) { pages.append(.emergency) }
         return pages
     }
 
@@ -359,7 +359,7 @@ struct MeetThePetView: View {
     private func emergencyCard(_ pet: Pet) -> some View {
         MeetCard(title: "If something's wrong") {
             // MOCK DATA: on this phone only (AppStore.mockVetPermissions).
-            if let permission = store.mockVetPermissions[pet.id] {
+            if HiddenFeature.vetPermission, let permission = store.mockVetPermissions[pet.id] {
                 VetPermissionCard(permission: permission)
             }
             if !pet.vetClinic.isEmpty {

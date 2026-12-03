@@ -70,7 +70,11 @@ extension Pet {
         Color(red: 0.20, green: 0.72, blue: 0.45),  // green
     ]
 
-    var color: Color { Self.palette[Int(id.rawValue.uuid.0) % Self.palette.count] }
+    var color: Color {
+        // MOCK DATA: a color picked in pet creation, on this phone only (see HiddenFeature.petColor).
+        if HiddenFeature.petColor, let picked = MockPetColors.picked[id] { return Self.palette[picked] }
+        return Self.palette[Int(id.rawValue.uuid.0) % Self.palette.count]
+    }
 
     var ageYears: Int { age(on: Date()) }
 

@@ -61,6 +61,9 @@ struct InviteCaretakerSheet: View {
                 if form.role == .sitter, let stay = form.stay {
                     store.mockStays[pet.id, default: [:]][phone.e164] = stay
                 }
+                if HiddenFeature.sitterSettings, form.role == .sitter {
+                    store.mockSitterSettings[pet.id, default: [:]][phone.e164] = form.settings
+                }
                 withAnimation(.boubaMove) { sent = form }
             } catch {
                 self.error = error.localizedDescription
@@ -77,6 +80,8 @@ struct InviteForm: Equatable {
     var role: Role = .sitter
     /// MOCK DATA: a sitter's dates, if they only help for a while. Not sent to the backend.
     var stay: MockStay?
+    /// MOCK DATA: what the owner asks of a sitter (HiddenFeature.sitterSettings). Not sent to the backend.
+    var settings = MockSitterSettings()
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
     var phone: PhoneNumber? { PhoneNumber(phoneText) }
@@ -110,6 +115,10 @@ struct InviteFormSections: View {
 
         if HiddenFeature.sitterStays, form.role == .sitter {
             StayDatesCard(stay: $form.stay)
+        }
+
+        if HiddenFeature.sitterSettings, form.role == .sitter {
+            SitterSettingsCards(settings: $form.settings)
         }
     }
 
@@ -350,6 +359,13 @@ struct MemberSheet: View {
                 StayDatesCard(stay: Binding(
                     get: { store.mockStays[petID]?[phone] },
                     set: { store.mockStays[petID, default: [:]][phone] = $0 }))
+            }
+
+            // MOCK DATA: what the owner asks of this sitter, on this phone only (AppStore.mockSitterSettings).
+            if HiddenFeature.sitterSettings, isOwner, member.role == .sitter, let phone = member.person.phone?.e164 {
+                SitterSettingsCards(settings: Binding(
+                    get: { store.mockSitterSettings[petID]?[phone] ?? MockSitterSettings() },
+                    set: { store.mockSitterSettings[petID, default: [:]][phone] = $0 }))
             }
 
             if !member.isJoined, isOwner, let phone = member.person.phone {

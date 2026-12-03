@@ -46,7 +46,7 @@ struct PetProfileView: View {
                         }
                     }
 
-                    if hasVetInfo(pet) || store.mockVetPermissions[pet.id] != nil {
+                    if hasVetInfo(pet) || (HiddenFeature.vetPermission && store.mockVetPermissions[pet.id] != nil) {
                         InfoCard(title: "Vet & medical") {
                             if !pet.vetClinic.isEmpty {
                                 KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
@@ -58,7 +58,7 @@ struct PetProfileView: View {
                                 KeyValueRow(symbol: "map-pin", label: "Vet address", value: pet.vetAddress, copyable: true)
                             }
                             // MOCK DATA: on this phone only (AppStore.mockVetPermissions).
-                            if let permission = store.mockVetPermissions[pet.id] {
+                            if HiddenFeature.vetPermission, let permission = store.mockVetPermissions[pet.id] {
                                 VStack(alignment: .leading, spacing: 6) {
                                     KeyValueRow(symbol: permission.symbol, label: "If something's wrong", value: permission.label)
                                     NoBackendTag()
@@ -256,6 +256,8 @@ struct EditPetSheet: View {
     @State private var loadedPermission = false
     /// MOCK DATA: this pet's Getting in details, saved to AppStore.mockPetHomes on this phone only.
     @State private var home = HomeAccess()
+    /// MOCK DATA: emergency contacts besides the owners, saved to AppStore.mockContacts.
+    @State private var contacts: [MockContact] = []
 
     private struct EditableNote: Identifiable {
         let id = UUID()
@@ -276,6 +278,7 @@ struct EditPetSheet: View {
         loadedPermission = true
         permission = store.mockVetPermissions[draft.id] ?? .callFirst
         home = store.mockHome(for: draft.id)
+        contacts = store.mockContacts[draft.id] ?? []
     }
 
     var body: some View {
@@ -386,9 +389,14 @@ struct EditPetSheet: View {
                     TextField("Conditions, allergies, meds", text: $draft.medical, axis: .vertical)
                         .lineLimit(3...8)
                         .labeledField("Medical notes")
-                    VetPermissionPicker(petName: draft.name, selection: $permission)
-                        .padding(.vertical, 6)
-                        .onAppear(perform: loadPermission)
+                    if HiddenFeature.vetPermission {
+                        VetPermissionPicker(petName: draft.name, selection: $permission)
+                            .padding(.vertical, 6)
+                    }
+                }
+
+                if HiddenFeature.emergencyContacts {
+                    EmergencyContactsFields(contacts: $contacts)
                 }
             }
             .onAppear(perform: loadPermission)
@@ -451,9 +459,12 @@ struct EditPetSheet: View {
         // Only a changed age moves the birthday, so an untouched one keeps its month.
         if age != originalAge { pet.bornOn = Pet.bornOn(yearsAgo: age, in: pet.zone) }
         let photo = photo
-        store.mockVetPermissions[pet.id] = permission
+        if HiddenFeature.vetPermission { store.mockVetPermissions[pet.id] = permission }
         if HiddenFeature.homeAccess {
             store.mockPetHomes[pet.id] = home.overrides(relativeTo: store.mockSharedHome)
+        }
+        if HiddenFeature.emergencyContacts {
+            store.mockContacts[pet.id] = contacts.isEmpty ? nil : contacts
         }
         dismiss()
         Task { await store.updatePet(pet, photo: photo) }

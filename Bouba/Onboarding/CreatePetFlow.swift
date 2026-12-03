@@ -66,6 +66,9 @@ struct CreatePetFlow: View {
     @State private var age = 3
     @State private var size: PetSize = .medium
     @State private var photo: UIImage?
+    /// MOCK DATA: the avatar color picked on the name step, an index into `Pet.palette`
+    /// (HiddenFeature.petColor). Kept in MockPetColors on this phone once the pet exists.
+    @State private var avatarColor = 0
     @State private var photoItem: PhotosPickerItem?
     @State private var routine: Set<String> = []
     @State private var vetName = ""
@@ -389,7 +392,8 @@ struct CreatePetFlow: View {
             Backend.NewTask(kind: $0.kind, title: $0.title, instructions: "", dueTime: $0.time)
         }, photo: photo)
         createdPetID = id
-        store.mockVetPermissions[id] = permission
+        if HiddenFeature.petColor { MockPetColors.picked[id] = avatarColor }
+        if HiddenFeature.vetPermission { store.mockVetPermissions[id] = permission }
         return id
     }
 
@@ -505,6 +509,7 @@ struct CreatePetFlow: View {
             }
             .boubaFeedback(.boubaSelect, trigger: species)
 
+            if HiddenFeature.noteScanner {
             Button { showNoteSources = true } label: {
                 HStack(alignment: .top, spacing: 14) {
                     Image("note")
@@ -525,7 +530,35 @@ struct CreatePetFlow: View {
             .buttonStyle(CardPressStyle())
             // Lifted with the app's usual card shadow, unlike the flat onboarding cards, so it stands apart.
             .environment(\.flatCards, false)
+            }
         }
+    }
+
+    /// MOCK DATA: the avatar color swatches (HiddenFeature.petColor).
+    private var colorPicker: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 14) {
+                ForEach(Pet.palette.indices, id: \.self) { i in
+                    let selected = avatarColor == i
+                    Button {
+                        avatarColor = i
+                    } label: {
+                        Circle()
+                            .fill(Pet.palette[i])
+                            .frame(width: 32, height: 32)
+                            .padding(4)
+                            .overlay(Circle().strokeBorder(selected ? Pet.palette[i] : .clear, lineWidth: 2.5))
+                    }
+                    .buttonStyle(InstantSelectStyle())
+                    .accessibilityLabel(["Orange", "Pink", "Purple", "Blue", "Teal", "Green"][i])
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            // One haptic for the row; on each swatch it fired once per swatch.
+            .boubaFeedback(.boubaTick, trigger: avatarColor)
+            NoBackendTag(detail: "Only kept on this phone")
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var nameStep: some View {
@@ -541,7 +574,7 @@ struct CreatePetFlow: View {
                                 Image(uiImage: photo).resizable().scaledToFill()
                             } else {
                                 ZStack {
-                                    Color.boubaOrange
+                                    HiddenFeature.petColor ? Pet.palette[avatarColor] : Color.boubaOrange
                                     Image(species.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(.white)
                                 }
                             }
@@ -561,6 +594,10 @@ struct CreatePetFlow: View {
                 }
                 .buttonStyle(PressableStyle())
                 Spacer()
+            }
+
+            if HiddenFeature.petColor {
+                colorPicker
             }
 
             TextField("Name", text: $name)
@@ -721,7 +758,9 @@ struct CreatePetFlow: View {
                 TextField("Vet phone", text: $vetPhone).keyboardType(.phonePad).fieldStyle()
             }
 
-            VetPermissionPicker(petName: displayName, selection: $permission)
+            if HiddenFeature.vetPermission {
+                VetPermissionPicker(petName: displayName, selection: $permission)
+            }
         }
     }
 

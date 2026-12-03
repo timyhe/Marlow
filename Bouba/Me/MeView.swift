@@ -44,7 +44,7 @@ struct MeView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(store.me?.displayName ?? "").font(.bouba(.title2)).foregroundStyle(.primary)
                             // MOCK DATA: a number changed in Edit profile shows here, on this phone only.
-                            if let phone = store.mockPhone ?? store.me?.phone {
+                            if let phone = (HiddenFeature.phoneChange ? store.mockPhone : nil) ?? store.me?.phone {
                                 Text(phone.formatted)
                                     .font(.boubaSecondary(.body))
                                     .foregroundStyle(Color.textSecondary)
@@ -261,6 +261,7 @@ private struct EditProfileView: View {
                             .padding(.horizontal, 4)
                     }
 
+                    if HiddenFeature.phoneChange {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Phone number").font(.bouba(.body, .semibold))
                         SignInPhoneField(text: $phone, focused: $phoneFocused)
@@ -270,6 +271,7 @@ private struct EditProfileView: View {
                             .padding(.horizontal, 4)
                         NoBackendTag(detail: "A new number is only kept on this phone. You still sign in with the old one")
                             .padding(.horizontal, 4)
+                    }
                     }
 
                     Spacer(minLength: 24)

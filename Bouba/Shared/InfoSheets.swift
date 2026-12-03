@@ -50,9 +50,12 @@ struct EmergencySheet: View {
                         }
                     }
                     // MOCK DATA: on this phone only (AppStore.mockVetPermissions).
-                    if let permission = store.mockVetPermissions[pet.id] {
+                    if HiddenFeature.vetPermission, let permission = store.mockVetPermissions[pet.id] {
                         VetPermissionCard(permission: permission)
                     }
+
+                    // MOCK DATA: contacts besides the owners (HiddenFeature.emergencyContacts).
+                    EmergencyContactsCard(petID: pet.id)
 
                     // The pet's other owners, to reach if something's wrong.
                     let owners = store.team(of: pet.id).filter { $0.role == .owner && $0.isJoined && $0.id != store.me?.id }

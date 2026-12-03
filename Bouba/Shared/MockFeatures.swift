@@ -203,16 +203,48 @@ struct PostUpdateSheet: View {
 
 // MARK: Hidden until the backend has them
 
-/// Features that are in the code but hidden, the same way the Supabase merge hid the ones it had
-/// nowhere to store. Unlike the mock features above, these show nowhere in the app. Turn one on to
-/// work on it; it then runs as mock data with a `NoBackendTag`, like the others.
+/// Every feature that's in the code but has no backend yet. All are off, so the app shows only
+/// what Supabase stores, the same way the Supabase merge hid what it had nowhere to keep. Turn one
+/// on to work on it: it then runs as mock data on this phone only (gone on relaunch, nobody else
+/// sees it) and shows a `NoBackendTag`. Each switch says what the backend needs before it can ship.
 enum HiddenFeature {
+    /// "Post an update" from the + menu (owners) or the paper-plane button (sitters). With it off,
+    /// the + adds a task in one tap and sitters get no button. Needs an updates table and delivery.
+    static let postUpdates = false
+    /// Reference photos on tasks, with the full-screen viewer. Needs photo paths on `care_tasks`.
+    static let taskPhotos = false
+    /// "If [pet] seems unwell, a caretaker can…". Needs a column on `pets`.
+    static let vetPermission = false
+    /// Changing your number from Edit profile. The backend refuses this on purpose (an invite to the
+    /// new number would need merging), so it may never come back in this form.
+    static let phoneChange = false
+    /// "Already have care notes?" in pet creation. Needs something that reads a real note.
+    static let noteScanner = false
     /// Shared and per-pet Getting in details (address, door code, Wi-Fi). Needs a home access table
     /// with tight permissions.
     static let homeAccess = false
     /// Sitters' dates: picked when inviting, shown on the care team and the Activity month calendar.
     /// Needs start and end dates on a sitter's relation.
     static let sitterStays = false
+    /// The bell in the Activity header and its sheet: other people's completions and posted updates,
+    /// with an unread dot. With it on, the bell takes the emergency button's place (emergency info
+    /// stays in the pet drawer). Needs push notifications and a read state per person.
+    static let notifications = false
+    /// A quick answer ("Ate it all", "30 min") and a photo when completing a task, beside the note
+    /// (the note itself is saved to Supabase). Needs answer and photo columns on occurrences.
+    static let completionDetails = false
+    /// A task's amount ("1 cup") and "Time sensitive" switch. Needs two columns on `care_tasks`.
+    static let taskTiming = false
+    /// Emergency contacts besides the owners (a neighbor, a backup sitter), added from the pet's edit
+    /// sheet and shown with call and text buttons on Emergency info. Needs a contacts table.
+    static let emergencyContacts = false
+    /// Picking a pet's avatar color in pet creation instead of the color from its id. Needs a
+    /// column on `pets`.
+    static let petColor = false
+    /// What an owner asks of a sitter: task-done alerts, photo updates, checking in and out, and
+    /// whether they can edit tasks or see Getting in. Needs columns on a relation, and the app to
+    /// act on them.
+    static let sitterSettings = false
 }
 
 // MARK: Getting in (home access)
@@ -377,7 +409,7 @@ struct StayDatesCard: View {
                     get: { stay != nil },
                     set: { on in withAnimation(.snappy) { stay = on ? (stay ?? .default) : nil } }))
                     .font(.bouba(.callout, .semibold))
-                    .tint(Color.boubaOrange)
+                    .tint(Color.toggleTint)
                     .formRow()
                 if stay != nil {
                     FormDivider()
@@ -391,5 +423,358 @@ struct StayDatesCard: View {
             NoBackendTag(detail: "Only kept on this phone. They can still see the pet every day.")
                 .padding(.horizontal, 16)
         }
+    }
+}
+
+// MARK: Pet color
+
+/// MOCK DATA: avatar colors picked in pet creation, as an index into `Pet.palette`, on this phone only.
+enum MockPetColors {
+    nonisolated(unsafe) static var picked: [PetID: Int] = [:]
+}
+
+// MARK: Completion details
+
+/// MOCK DATA: a quick answer and a photo on a completion. Kept in `AppStore.mockCompletionDetails`.
+struct MockCompletionDetail {
+    var option: String?
+    var photo: Photo?
+}
+
+extension TaskKind {
+    /// One-tap answers a caretaker can attach when completing.
+    var quickOptions: [String] {
+        switch self {
+        case .food: return ["Ate it all", "Ate some", "Didn't eat"]
+        case .water: return ["Refilled", "Cleaned bowl"]
+        case .medication: return ["Given", "Hidden in food", "Refused"]
+        case .bathroom: return ["Pee", "Poop", "Both", "Nothing"]
+        case .walk: return ["15 min", "30 min", "45 min", "1 hr"]
+        case .play: return ["10 min", "20 min", "30 min"]
+        case .litter: return ["Scooped", "Full change"]
+        case .treat: return ["1 treat", "2 treats"]
+        case .grooming: return ["Brushed", "Nails", "Bath"]
+        case .custom, .unknown: return []
+        }
+    }
+}
+
+/// The quick answer and photo of a completion, if any, for the task sheet and the history rows.
+struct MockCompletionDetailView: View {
+    @Environment(AppStore.self) private var store
+    let id: OccurrenceID
+    var photoSize: CGFloat = 120
+    @State private var lightbox: LightboxItem?
+
+    var body: some View {
+        if HiddenFeature.completionDetails, let detail = store.mockCompletionDetails[id],
+           detail.option != nil || detail.photo != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                if let option = detail.option {
+                    Tag(text: option, color: .ink, fillOpacity: 0.06)
+                }
+                if let photo = detail.photo {
+                    Button { lightbox = LightboxItem(photos: [photo], index: 0) } label: {
+                        PhotoView(photo: photo)
+                            .frame(width: photoSize, height: photoSize)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("Photo")
+                }
+            }
+            .photoLightbox($lightbox)
+        }
+    }
+}
+
+// MARK: Task timing
+
+/// MOCK DATA: a task's amount and whether it has to happen on time. Kept in `AppStore.mockTaskTiming`.
+struct MockTaskTiming: Equatable {
+    var amount = ""
+    var isTimeSensitive = false
+}
+
+// MARK: Emergency contacts
+
+/// MOCK DATA: someone to call if the owners can't be reached (a neighbor, a backup sitter). Kept in
+/// `AppStore.mockContacts`. The pet's owners already show on Emergency info from Supabase.
+struct MockContact: Identifiable {
+    let id = UUID()
+    var name: String
+    var relation: String
+    var phone: String
+}
+
+func smsURL(_ phone: String) -> URL? {
+    URL(string: "sms:\(phone.filter(\.isNumber))")
+}
+
+/// The Emergency contacts card on Emergency info, with text and call buttons.
+struct EmergencyContactsCard: View {
+    @Environment(AppStore.self) private var store
+    let petID: PetID
+
+    var body: some View {
+        let contacts = store.mockContacts[petID] ?? []
+        if HiddenFeature.emergencyContacts, !contacts.isEmpty {
+            InfoCard(title: "Emergency contacts") {
+                ForEach(contacts) { contact in
+                    HStack(spacing: 12) {
+                        InitialsAvatar(name: contact.name, size: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(contact.name).font(.bouba(.callout, .semibold))
+                            Text(contact.relation)
+                                .font(.boubaSecondary(.callout))
+                                .foregroundStyle(Color.textSecondary)
+                        }
+                        Spacer()
+                        HStack(spacing: 8) {
+                            contactButton("message", label: "Text \(contact.name)", url: smsURL(contact.phone))
+                            contactButton("phone", label: "Call \(contact.name)", url: telURL(contact.phone))
+                        }
+                    }
+                }
+                NoBackendTag(detail: "Only kept on this phone")
+            }
+        }
+    }
+
+    /// A round gray button that texts or calls a contact. The number itself stays off screen.
+    @ViewBuilder
+    private func contactButton(_ icon: String, label: String, url: URL?) -> some View {
+        if let url {
+            Link(destination: url) {
+                Image(icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .background(Color.fieldFill, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(label)
+        }
+    }
+}
+
+// MARK: Sitter settings
+
+enum PhotoFrequency: String, CaseIterable, Identifiable {
+    case none, daily, everyVisit, lots
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .none: return "Not needed"
+        case .daily: return "Once a day"
+        case .everyVisit: return "Every visit"
+        case .lots: return "As many as possible!"
+        }
+    }
+}
+
+/// MOCK DATA: what an owner asks of a sitter. Kept in `AppStore.mockSitterSettings` by pet and the
+/// sitter's number. Nothing acts on these yet.
+struct MockSitterSettings: Equatable {
+    var notifyOnComplete = true
+    var photoFrequency: PhotoFrequency = .daily
+    var checkInOut = false
+    var canEditTasks = false
+    var showHomeAccess = true
+}
+
+/// "Updates you'd like" and "Permissions" for a sitter's invite or their sheet.
+struct SitterSettingsCards: View {
+    @Binding var settings: MockSitterSettings
+
+    var body: some View {
+        FormCard("Updates you'd like") {
+            Toggle("Notify me when tasks are done", isOn: $settings.notifyOnComplete)
+                .tint(Color.toggleTint).formRow()
+            FormDivider()
+            MenuRow("Photo updates", selection: $settings.photoFrequency) {
+                ForEach(PhotoFrequency.allCases) { Text($0.label).tag($0) }
+            }
+            FormDivider()
+            Toggle("Check in & out of visits", isOn: $settings.checkInOut)
+                .tint(Color.toggleTint).formRow()
+        }
+        FormGroup("Permissions") {
+            CardRows {
+                Toggle("Can add & edit tasks", isOn: $settings.canEditTasks)
+                    .tint(Color.toggleTint).formRow()
+                FormDivider()
+                Toggle("Show home access details", isOn: $settings.showHomeAccess)
+                    .tint(Color.toggleTint).formRow()
+            }
+            NoBackendTag(detail: "Only kept on this phone. Nothing acts on these yet.")
+                .padding(.horizontal, 16)
+        }
+    }
+}
+
+// MARK: Notifications
+
+/// MOCK DATA: one line in the notifications sheet, built on this phone from other people's
+/// completions (real, from Supabase) and posted updates (mock). Nothing is pushed.
+struct MockNotification: Identifiable {
+    let id: String
+    var date: Date
+    var symbol: String
+    var color: Color
+    var title: String
+    var body: String
+    var actor: Person?
+    var mood: String?
+    var photos: [Photo] = []
+}
+
+struct NotificationsSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var lightbox: LightboxItem?
+    /// When the sheet opened, so the dots stay while it's open and clear once it's closed.
+    @State private var seenBefore = Date.distantPast
+
+    var body: some View {
+        let notifications = store.mockNotifications
+        NavigationStack {
+            Group {
+                if notifications.isEmpty {
+                    ContentUnavailableView("You're all caught up", image: "bell-off")
+                } else {
+                    List(notifications) { n in
+                        row(n, isNew: n.date > seenBefore)
+                            .padding(.vertical, 2)
+                            .listRowSeparator(n.id == notifications.first?.id ? .hidden : .automatic, edges: .top)
+                    }
+                    .listStyle(.plain)
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                NoBackendTag(detail: "Built on this phone. Nothing is pushed.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+            }
+            .navigationTitle("Notifications")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", icon: "cross") { dismiss() }
+                }
+            }
+            .photoLightbox($lightbox)
+            .onAppear { seenBefore = store.mockNotificationsSeenAt }
+            .onDisappear { store.mockNotificationsSeenAt = Date() }
+        }
+        .presentationDetents([.large])
+    }
+
+    /// Action icon and avatar side by side; the text sits under the avatar.
+    private func row(_ n: MockNotification, isNew: Bool) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(n.symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(n.color)
+                .frame(width: 36, height: 36)
+                .background(n.color.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                if let actor = n.actor {
+                    InitialsAvatar(person: actor, size: 36).accessibilityHidden(true)
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(Text(n.title).font(.bouba(.callout, .semibold))) \(Text(n.date.shortAgo).font(.boubaSecondary(.callout)).foregroundStyle(Color.textTertiary))")
+                            .accessibilityLabel("\(isNew ? "New, " : "")\(n.title), \(n.date.relativeDay) at \(n.date.timeString)")
+                        if !n.body.isEmpty {
+                            Text(n.body).font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if isNew {
+                        Circle()
+                            .fill(Color.boubaOrange)
+                            .frame(width: 8, height: 8)
+                            .padding(.top, 7)
+                            .accessibilityHidden(true)
+                    }
+                }
+                if let mood = n.mood {
+                    Tag(text: mood, color: .ink, symbol: MockPetUpdate.moodSymbol(mood), fillOpacity: 0.06)
+                        .accessibilityLabel("Mood: \(mood)")
+                }
+                if !n.photos.isEmpty {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 6) {
+                            ForEach(Array(n.photos.enumerated()), id: \.element.id) { i, photo in
+                                Button { lightbox = LightboxItem(photos: n.photos, index: i) } label: {
+                                    PhotoView(photo: photo)
+                                        .frame(width: 96, height: 96)
+                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                }
+                                .buttonStyle(PressableStyle())
+                                .accessibilityLabel("Photo \(i + 1) of \(n.photos.count)")
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// The pet edit sheet's Emergency contacts: each one with a remove button, then fields to add one.
+struct EmergencyContactsFields: View {
+    @Binding var contacts: [MockContact]
+    @State private var name = ""
+    @State private var relation = ""
+    @State private var phone = ""
+
+    var body: some View {
+        FormGroup("Emergency contacts", footer: Text("Besides the owners. Caretakers can text or call them from Emergency info.")) {
+            NoBackendTag(detail: "Only kept on this phone")
+            ForEach(contacts) { contact in
+                HStack(spacing: 12) {
+                    InitialsAvatar(name: contact.name, size: 36)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(contact.name).font(.bouba(.callout, .semibold))
+                        Text([contact.relation, contact.phone].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.boubaSecondary(.subhead))
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    Spacer()
+                    Button {
+                        withAnimation { contacts.removeAll { $0.id == contact.id } }
+                    } label: {
+                        Image("cross-circle").font(.system(size: 18)).foregroundStyle(Color.textTertiary)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("Remove \(contact.name)")
+                }
+            }
+            TextField("Name", text: $name).textContentType(.name).fieldStyle()
+            TextField("Neighbor, dog walker…", text: $relation).fieldStyle()
+            TextField("Phone", text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber).fieldStyle()
+            Button("Add contact", action: add)
+                .font(.bouba(.callout, .semibold))
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || phone.filter(\.isNumber).isEmpty)
+        }
+    }
+
+    private func add() {
+        withAnimation {
+            contacts.append(MockContact(name: name.trimmingCharacters(in: .whitespaces),
+                                        relation: relation.trimmingCharacters(in: .whitespaces),
+                                        phone: phone.trimmingCharacters(in: .whitespaces)))
+        }
+        name = ""; relation = ""; phone = ""
     }
 }
