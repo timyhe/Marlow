@@ -1,10 +1,10 @@
 import SwiftUI
 
+/// The "Done!" toast after completing a task, which offers to add a note.
 struct CompletionToast: Identifiable, Equatable {
     let id = UUID()
-    let taskID: UUID
-    let completionID: UUID
-    let title: String
+    let taskID: TaskID
+    let day: LocalDate
 }
 
 /// Home screen: today's care for the selected pet.
@@ -14,17 +14,14 @@ struct ActivityView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showEmergency = false
-    @State private var showNotifications = false
-    /// The task being dragged to a new spot, so its card can dim in place.
-    @State private var showPostUpdate = false
     @State private var detailTask: CareTask?
-    @State private var newTask: CareTask?
+    @State private var showNewTask = false
     @State private var toast: CompletionToast?
     /// True while the new-pet toast is on screen.
     @State private var showWelcome = false
-    @State private var detailsFor: CompletionToast?
+    @State private var noteFor: CompletionToast?
     /// Task cards currently on screen, so the Next task pill knows when the next one is out of view.
-    @State private var visibleTasks: Set<UUID> = []
+    @State private var visibleTasks: Set<TaskID> = []
     /// The pill's state from just before the page was pulled past its top or bottom edge. Rubber-banding
     /// pushes cards off screen for a moment; the pill holds still instead of popping up.
     @State private var pillWhileOverscrolled: Bool?
@@ -230,13 +227,16 @@ struct ActivityView: View {
                 store.newlyAddedPetID = nil
             }
             .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
-            .sheet(isPresented: $showNotifications) { NotificationsSheet().solidSheet() }
-            .sheet(isPresented: $showPostUpdate) { PostUpdateSheet().solidSheet() }
-            .taskDetailSheet($detailTask)
-            .sheet(item: $newTask) { task in TaskEditorSheet(task: task, isNew: true).solidSheet() }
-            .sheet(item: $detailsFor) { info in
-                CompletionDetailsSheet(taskID: info.taskID, completionID: info.completionID)
+            .taskDetailSheet($detailTask, day: store.day)
+            .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: store.pet.id).solidSheet() }
+            .sheet(item: $noteFor) { info in
+                CompletionNoteSheet(taskID: info.taskID, day: info.day)
                 .solidSheet()
+            }
+            // Another pet's toast or task sheet would be about the wrong pet.
+            .onChange(of: store.pet.id) {
+                toast = nil
+                detailTask = nil
             }
             // Outside the bottom overlay, so its pills and toasts sit above the custom tab bar.
             .tabBarInset()
@@ -268,11 +268,7 @@ struct ActivityView: View {
             // Each button is its own 46pt glass circle, matching the pet photo on the left.
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    if !store.isOwner {
-                        headerButton("paper-plane", label: "Post update") { showPostUpdate = true }
-                            .glassEffect(.regular.interactive(), in: .circle)
-                    }
-                    headerButton("bell", label: "Notifications", badge: store.hasUnreadNotifications) { showNotifications = true }
+                    headerButton("warning", label: "Emergency info") { showEmergency = true }
                         .glassEffect(.regular.interactive(), in: .circle)
                 }
             }
@@ -282,7 +278,7 @@ struct ActivityView: View {
 
     // MARK: Glass header
 
-    /// Pet photo (switch pet, emergency info) on the left, the date in the middle, the bell on the right.
+    /// Pet photo (switch pet) on the left, the date in the middle, emergency info on the right.
     /// All three are 46pt glass. The date pill opens into a month calendar over the top of the page.
     private var glassHeader: some View {
         GlassEffectContainer(spacing: 12) {
@@ -302,9 +298,9 @@ struct ActivityView: View {
                 if calendarOpen {
                     Color.clear.frame(width: Self.headerHeight)
                 } else {
-                    headerButton("bell", label: "Notifications", badge: store.hasUnreadNotifications) { showNotifications = true }
+                    headerButton("warning", label: "Emergency info") { showEmergency = true }
                         .glassEffect(.regular.interactive(), in: .circle)
-                        .glassEffectID("bell", in: headerGlass)
+                        .glassEffectID("emergency", in: headerGlass)
                 }
             }
             .frame(height: Self.headerHeight)
@@ -474,18 +470,20 @@ struct ActivityView: View {
     }
 
     private func taskRow(_ task: CareTask, on date: Date) -> some View {
-        TaskRow(
+        let day = Pet.day(for: date)
+        return TaskRow(
             task: task,
-            date: date,
-            onComplete: { complete(task) },
-            onUndo: { withAnimation(.snappy) { store.undoCompletion(taskID: task.id, on: store.selectedDate) } },
+            pet: store.pet,
+            day: day,
+            onComplete: { complete(task, on: day) },
+            onUndo: { undo(task, on: day) },
             onOpen: { detailTask = task }
         )
     }
 
     /// The list's last row: a dashed tile where the icon sits, then "Add a task".
     private var addTaskRow: some View {
-        Button { newTask = blankTask() } label: {
+        Button { showNewTask = true } label: {
             HStack(spacing: 14) {
                 Image("plus")
                     .font(.system(size: 18, weight: .semibold))
@@ -511,7 +509,7 @@ struct ActivityView: View {
         tracked(taskCard(task, on: store.selectedDate), id: task.id)
     }
 
-    private func tracked(_ view: some View, id: UUID) -> some View {
+    private func tracked(_ view: some View, id: TaskID) -> some View {
         view
             .id(id)
             .onScrollVisibilityChange(threshold: 0.5) { visible in
@@ -520,19 +518,33 @@ struct ActivityView: View {
     }
 
     private func taskCard(_ task: CareTask, on date: Date) -> some View {
-        TaskCard(
+        let day = Pet.day(for: date)
+        return TaskCard(
             task: task,
-            date: date,
-            onComplete: { complete(task) },
-            onUndo: { withAnimation(.snappy) { store.undoCompletion(taskID: task.id, on: store.selectedDate) } },
+            pet: store.pet,
+            day: day,
+            onComplete: { complete(task, on: day) },
+            onUndo: { undo(task, on: day) },
             onOpen: { detailTask = task }
         )
     }
 
-    private func complete(_ task: CareTask) {
+    private func undo(_ task: CareTask, on day: LocalDate) {
         withAnimation(.snappy) {
-            if let completionID = store.complete(task.id) {
-                toast = CompletionToast(taskID: task.id, completionID: completionID, title: task.title)
+            if toast?.taskID == task.id { toast = nil }
+        }
+        Task { await store.undoCompletion(task.id, on: day) }
+    }
+
+    private func complete(_ task: CareTask, on day: LocalDate) {
+        withAnimation(.snappy) {
+            toast = CompletionToast(taskID: task.id, day: day)
+        }
+        Task {
+            await store.complete(task.id, on: day)
+            // Refused (the reason is shown): the toast would offer a note on nothing.
+            if store.occurrence(task.id, on: day)?.completedBy != store.me?.id, toast?.taskID == task.id {
+                withAnimation(.snappy) { toast = nil }
             }
         }
     }
@@ -540,7 +552,7 @@ struct ActivityView: View {
     /// Sits in the grid as one more card: same corner, and sized by an invisible copy of a
     /// task card's layout so it always matches its neighbours, with or without an action button.
     private func addTaskButton(on date: Date) -> some View {
-        Button { newTask = blankTask() } label: {
+        Button { showNewTask = true } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: 44)
                 Spacer(minLength: 12)
@@ -548,7 +560,7 @@ struct ActivityView: View {
                     Text(" ").font(.bouba(.callout, .semibold))
                     Text(" ").font(.boubaSecondary(.subhead))
                 }
-                if date.startOfDay <= Date().startOfDay {
+                if !store.isFuture(Pet.day(for: date), for: store.pet) {
                     Spacer(minLength: 12)
                     Color.clear.frame(height: 44)
                 }
@@ -574,14 +586,12 @@ struct ActivityView: View {
         ContentUnavailableView {
             Label("No tasks yet", image: "clipboard")
         } description: {
-            Text("Add feeding, walks, meds and anything else \(store.pet.name) needs.")
+            Text(store.isOwner
+                 ? "Add feeding, walks, meds and anything else \(store.pet.name) needs."
+                 : "\(store.pet.name)'s owners haven't added any tasks for this day.")
                 .font(.boubaSecondary(.body))
         }
         .padding(.vertical, 30)
-    }
-
-    private func blankTask() -> CareTask {
-        CareTask(kind: .food, title: TaskKind.food.defaultTitle, hour: 9, minute: 0)
     }
 
     // MARK: Next task
@@ -589,9 +599,8 @@ struct ActivityView: View {
     /// Today's earliest task that isn't done yet.
     private var nextTask: CareTask? {
         guard Calendar.current.isDateInToday(store.selectedDate) else { return nil }
-        return store.pet.tasks
-            .filter { $0.completion(on: store.selectedDate) == nil }
-            .min { $0.minutesOfDay < $1.minutesOfDay }
+        return store.routine(of: store.pet, on: store.day)
+            .first { store.occurrence($0.id, on: store.day)?.completedBy == nil }
     }
 
     private var showsNextTaskPill: Bool {
@@ -606,7 +615,7 @@ struct ActivityView: View {
     /// Appears when today's next task is off screen and scrolls to it.
     @ViewBuilder private func nextTaskButton(proxy: ScrollViewProxy) -> some View {
         if showsNextTaskPill, let next = nextTask {
-            let tasks = store.pet.tasks
+            let tasks = store.routine(of: store.pet, on: store.day)
             let index = tasks.firstIndex { $0.id == next.id } ?? 0
             let lastVisible = tasks.indices.filter { visibleTasks.contains(tasks[$0].id) }.max() ?? -1
             Button {
@@ -635,15 +644,16 @@ struct ActivityView: View {
     /// look-only copy that doesn't track visibility for the Next task pill.
     @ViewBuilder
     private func dayContent(_ pet: Pet, on date: Date, live: Bool) -> some View {
+        let tasks = store.routine(of: pet, on: Pet.day(for: date))
         VStack(alignment: .leading, spacing: 16) {
-            if pet.tasks.isEmpty {
+            if tasks.isEmpty {
                 emptyState
             } else if store.activityLayout == .list {
-                taskList(pet.tasks, on: date, live: live)
+                taskList(tasks, on: date, live: live)
             } else {
-                taskGrid(pet.tasks, on: date, live: live)
+                taskGrid(tasks, on: date, live: live)
             }
-            if store.isOwner && pet.tasks.isEmpty {
+            if store.isOwner && tasks.isEmpty {
                 addTaskButton(on: date)
             }
         }
@@ -707,8 +717,6 @@ struct ActivityView: View {
     private func neighborDay(for dx: CGFloat) -> Date? {
         guard dx != 0 else { return nil }
         let next = store.selectedDate.startOfDay.adding(days: dx < 0 ? 1 : -1)
-        // A pet sitter can't go past the ends of their stay.
-        guard store.canView(next) else { return nil }
         // The calendar reaches any date; only the week strip has ends.
         if store.useNewActivityHeader { return next }
         guard let first = WeekStrip.days.first, let last = WeekStrip.days.last,
@@ -720,8 +728,7 @@ struct ActivityView: View {
 
     /// Appears once you leave today and takes you straight back.
     @ViewBuilder private var backToTodayButton: some View {
-        // Hidden for a pet sitter whose stay doesn't include today.
-        if !Calendar.current.isDateInToday(store.selectedDate), store.canView(Date()) {
+        if !Calendar.current.isDateInToday(store.selectedDate) {
             Button {
                 todayTaps += 1
                 store.selectDate(Date().startOfDay)
@@ -754,10 +761,10 @@ struct ActivityView: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Button {
-                    detailsFor = toast
+                    noteFor = toast
                     withAnimation(.snappy) { self.toast = nil }
                 } label: {
-                    Label("Add photo or note", image: "camera-line")
+                    Label("Add a note", image: "note-line")
                         .font(.bouba(.footnote, .semibold))
                         // The inherited tint is Color.primary, which is white in dark mode,
                         // so pair the fill and label explicitly like PrimaryButton does.
@@ -832,10 +839,11 @@ extension ActivityView {
     }
 
     private func welcomeDetail(for pet: Pet) -> String {
-        switch pet.tasks.count {
-        case 0: "Add a task to start the routine"
-        case 1: "1 task is ready for today"
-        default: "\(pet.tasks.count) tasks are ready for today"
+        let count = store.routine(of: pet, on: pet.today).count
+        switch count {
+        case 0: return "Add a task to start the routine"
+        case 1: return "1 task is ready for today"
+        default: return "\(count) tasks are ready for today"
         }
     }
 }
@@ -886,22 +894,26 @@ private struct ConfettiBurst: View {
 /// One task: icon, title, a single status line, and a full-width action.
 struct TaskCard: View {
     let task: CareTask
-    let date: Date
+    let pet: Pet
+    let day: LocalDate
     var onComplete: () -> Void
     var onUndo: () -> Void
     var onOpen: () -> Void
 
+    @Environment(AppStore.self) private var store
     @State private var confirmUndo = false
     @Environment(\.isSwipingDays) private var isSwiping
 
-    private var completion: Completion? { task.completion(on: date) }
+    private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
+    private var isDone: Bool { occurrence?.completedBy != nil }
+    private var isClaimed: Bool { !isDone && occurrence?.claimedBy != nil }
 
     /// Runs a tap unless it's the end of a day swipe that started on this card.
     private func tap(_ action: @escaping () -> Void) -> () -> Void {
         { if !isSwiping { action() } }
     }
-    private var isFuture: Bool { date.startOfDay > Date().startOfDay }
-    private var isLate: Bool { !isFuture && task.isLate(on: date) }
+    private var isFuture: Bool { store.isFuture(day, for: pet) }
+    private var isLate: Bool { !isFuture && store.isLate(task, on: day, of: pet) }
 
     var body: some View {
         // The whole card opens the task; the info and action buttons inside take their own taps.
@@ -940,7 +952,7 @@ struct TaskCard: View {
                     .minimumScaleFactor(0.85)
                 Text(statusText)
                     .font(.boubaSecondary(.subhead))
-                    .foregroundStyle(isLate && completion == nil ? Color.dangerText : Color.textSecondary)
+                    .foregroundStyle(isLate && !isClaimed ? Color.dangerText : Color.textSecondary)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -955,21 +967,29 @@ struct TaskCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    private var hasAction: Bool { completion != nil || !isFuture }
+    private var hasAction: Bool { isDone || !isFuture }
 
     private var statusText: String {
-        if let c = completion { return "Done at \(c.date.timeString)" }
+        if let occurrence, let at = occurrence.completedAt, let by = occurrence.completedBy {
+            return by == store.me?.id ? "Done at \(at.timeString)" : "\(store.person(by)?.displayName ?? "Done") at \(at.timeString)"
+        }
+        if let by = occurrence?.claimedBy {
+            return by == store.me?.id ? "You're on it" : "\(store.person(by)?.displayName ?? "Someone")'s on it"
+        }
         if isLate { return "Late · \(task.timeString)" }
         return task.timeString
     }
 
     @ViewBuilder private var actionButton: some View {
-        if completion != nil {
+        if let occurrence, isDone {
+            // Only whoever did it, or an owner, can undo it.
+            let canUndo = store.canUndo(occurrence, petID: pet.id)
             Button(action: tap { confirmUndo = true }) {
                 Label("Completed", image: "check-circle")
             }
             .buttonStyle(CardButtonStyle(isDone: true))
-            .accessibilityLabel("Completed. Tap to undo")
+            .disabled(!canUndo)
+            .accessibilityLabel(canUndo ? "Completed. Tap to undo" : "Completed")
         } else if !isFuture {
             Button("Complete", action: tap(onComplete))
                 .buttonStyle(CardButtonStyle())
@@ -983,19 +1003,23 @@ struct TaskCard: View {
 /// One task in the list layout: icon, title, a clock and time below, and a checkbox on the right.
 struct TaskRow: View {
     let task: CareTask
-    let date: Date
+    let pet: Pet
+    let day: LocalDate
     var onComplete: () -> Void
     var onUndo: () -> Void
     var onOpen: () -> Void
 
     static let iconSize: CGFloat = 44
 
+    @Environment(AppStore.self) private var store
     @State private var confirmUndo = false
     @Environment(\.isSwipingDays) private var isSwiping
 
-    private var completion: Completion? { task.completion(on: date) }
-    private var isFuture: Bool { date.startOfDay > Date().startOfDay }
-    private var isLate: Bool { !isFuture && task.isLate(on: date) }
+    private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
+    private var isDone: Bool { occurrence?.completedBy != nil }
+    private var isClaimed: Bool { !isDone && occurrence?.claimedBy != nil }
+    private var isFuture: Bool { store.isFuture(day, for: pet) }
+    private var isLate: Bool { !isFuture && store.isLate(task, on: day, of: pet) }
 
     /// Runs a tap unless it's the end of a day swipe that started on this row.
     private func tap(_ action: @escaping () -> Void) -> () -> Void {
@@ -1015,7 +1039,7 @@ struct TaskRow: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     HStack(spacing: 5) {
-                        Image(completion != nil ? "check-circle" : "clock")
+                        Image(isDone ? "check-circle" : "clock")
                             .font(.system(size: 13))
                             .foregroundStyle(statusColor)
                         Text(statusText)
@@ -1040,15 +1064,21 @@ struct TaskRow: View {
         }
     }
 
-    private var showsLate: Bool { isLate && completion == nil }
+    private var showsLate: Bool { isLate && !isDone && !isClaimed }
 
     private var statusColor: Color {
-        if completion != nil { return .boubaGreen }
+        if isDone { return .boubaGreen }
         return showsLate ? .dangerText : .textTertiary
     }
 
+    /// Same wording as the grid card's status line.
     private var statusText: String {
-        if let c = completion { return "Done at \(c.date.timeString)" }
+        if let occurrence, let at = occurrence.completedAt, let by = occurrence.completedBy {
+            return by == store.me?.id ? "Done at \(at.timeString)" : "\(store.person(by)?.displayName ?? "Done") at \(at.timeString)"
+        }
+        if let by = occurrence?.claimedBy {
+            return by == store.me?.id ? "You're on it" : "\(store.person(by)?.displayName ?? "Someone")'s on it"
+        }
         if isLate { return "Late · \(task.timeString)" }
         return task.timeString
     }
@@ -1056,7 +1086,9 @@ struct TaskRow: View {
     /// Filled ink with a check once done, an empty outline before; none on future days, like the grid.
     @ViewBuilder private var checkbox: some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-        if completion != nil {
+        if let occurrence, isDone {
+            // Only whoever did it, or an owner, can undo it.
+            let canUndo = store.canUndo(occurrence, petID: pet.id)
             Button(action: tap { confirmUndo = true }) {
                 Image("check")
                     .font(.system(size: 14, weight: .bold))
@@ -1067,7 +1099,8 @@ struct TaskRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
-            .accessibilityLabel("Completed. Tap to undo")
+            .disabled(!canUndo)
+            .accessibilityLabel(canUndo ? "Completed. Tap to undo" : "Completed")
         } else if !isFuture {
             Button(action: tap(onComplete)) {
                 shape
@@ -1106,21 +1139,32 @@ extension View {
     }
 }
 
-/// Full-width capsule button inside a card: gray to act, pale green once done.
+/// Full-width capsule button inside a card: gray to act, pale green once done, or orange for the
+/// main choice of a pair.
 struct CardButtonStyle: ButtonStyle {
     var isDone = false
+    var isProminent = false
     var minHeight: CGFloat = 44
+
+    private var foreground: Color {
+        isDone ? .onGreenTint : (isProminent ? .white : .primary)
+    }
+
+    private var fill: Color {
+        isDone ? Color.boubaGreen.opacity(0.12) : (isProminent ? .boubaOrange : .fieldFill)
+    }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.bouba(.callout, .semibold))
             .labelStyle(CardButtonLabelStyle(isDone: isDone))
-            .foregroundStyle(isDone ? Color.onGreenTint : Color.primary)
+            .foregroundStyle(foreground)
+            .tint(foreground)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity, minHeight: minHeight)
             .padding(.horizontal, 8)
-            .background(isDone ? Color.boubaGreen.opacity(0.12) : Color.fieldFill, in: Capsule())
+            .background(fill, in: Capsule())
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.boubaPress, value: configuration.isPressed)
@@ -1160,14 +1204,12 @@ struct WeekStrip: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(days, id: \.self) { day in
-                    let viewable = store.canView(day)
+                    let isSelected = Calendar.current.isDate(day, inSameDayAs: store.selectedDate)
                     DayCell(day: day,
-                            isSelected: Calendar.current.isDate(day, inSameDayAs: store.selectedDate),
-                            isViewable: viewable,
-                            carers: carers(on: day))
+                            isSelected: isSelected,
+                            carers: isSelected ? carers(on: day) : [])
                         .onTapGesture {
-                            guard viewable else { return }
-                            if !Calendar.current.isDate(day, inSameDayAs: store.selectedDate) { taps += 1 }
+                            if !isSelected { taps += 1 }
                             store.selectDate(day)
                         }
                         .onScrollVisibilityChange(threshold: 0.9) { visible in
@@ -1221,39 +1263,26 @@ struct WeekStrip: View {
     }
 }
 
-/// Someone shown under a date in the week strip.
-struct DayCarer: Hashable {
-    let name: String
-    let color: Color
-    let photo: String?
-    var customImage: UIImage? = nil
-}
-
 extension WeekStrip {
-    /// The sitter on duty that day; otherwise the owner and co-owners.
-    func carers(on day: Date) -> [DayCarer] {
-        let caretakers = store.pet.caretakers
-        if let sitter = caretakers.first(where: { $0.role == .temporary && $0.isActive(on: day) }) {
-            // A signed-in sitter sees their own picked photo.
-            let mine = !store.isOwner && sitter.name == store.sitterName
-            return [DayCarer(name: sitter.name, color: sitter.color, photo: sitter.photo,
-                             customImage: mine ? store.sitterImage : nil)]
+    /// Who's caring that day: whoever completed or is on the day's tasks, up to three.
+    func carers(on date: Date) -> [Person] {
+        let day = Pet.day(for: date)
+        var ids: [PersonID] = []
+        for task in store.routine(of: store.pet, on: day) {
+            guard let occurrence = store.occurrence(task.id, on: day) else { continue }
+            for id in [occurrence.completedBy, occurrence.claimedBy].compactMap({ $0 }) where !ids.contains(id) {
+                ids.append(id)
+            }
         }
-        let owner = DayCarer(name: store.ownerName, color: .boubaOrange, photo: store.ownerPhoto, customImage: store.ownerImage)
-        let coOwners = caretakers
-            .filter { $0.role == .coOwner && $0.isActive(on: day) }
-            .map { DayCarer(name: $0.name, color: $0.color, photo: $0.photo) }
-        return Array(([owner] + coOwners).prefix(3))
+        return ids.prefix(3).compactMap { store.person($0) }
     }
 }
 
 private struct DayCell: View {
     let day: Date
     let isSelected: Bool
-    /// False for days outside a pet sitter's stay: shown faded, and they can't be picked.
-    var isViewable = true
     /// Who's caring that day, shown as small avatars under the date.
-    var carers: [DayCarer]
+    var carers: [Person]
 
     private let avatarSize: CGFloat = 16
     static let width: CGFloat = TimelineMetrics.railWidth + 6
@@ -1294,7 +1323,6 @@ private struct DayCell: View {
             }
         }
         .padding(.top, pileHeight / 2)
-        .opacity(isViewable ? 1 : 0.35)
         .contentShape(Rectangle())
         // Selection styling never animates; the strip's sliding tile carries the motion.
         .transaction(value: isSelected) { $0.animation = nil }
@@ -1303,15 +1331,15 @@ private struct DayCell: View {
     // Overlapping facepile; each face gets a ring in the tile's color so they read as separate.
     private var facepile: some View {
         HStack(spacing: -pileOverlap) {
-            ForEach(carers, id: \.self) { carer in
-                InitialsAvatar(name: carer.name, color: carer.color, size: avatarSize, photo: carer.photo, customImage: carer.customImage)
+            ForEach(carers) { carer in
+                InitialsAvatar(person: carer, size: avatarSize)
                     .padding(1.5)
                     .background(Circle().fill(Color(.systemBackground)))
             }
         }
         .frame(height: pileHeight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(carers.map(\.name).formatted(.list(type: .and)) + " caring")
+        .accessibilityLabel(carers.map(\.displayName).formatted(.list(type: .and)) + " caring")
     }
 }
 

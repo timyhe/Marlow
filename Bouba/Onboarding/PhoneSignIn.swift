@@ -1,15 +1,35 @@
 import SwiftUI
+import Combine
 
 // MARK: - Phone number
 
 struct PhoneEntryView: View {
+    @Environment(AppStore.self) private var store
     @Binding var path: [OnboardingRoute]
 
     @State private var text = ""
+    @State private var sending = false
+    @State private var error: String?
     @FocusState private var focused: Bool
 
     private var digits: String { String(text.filter(\.isNumber).prefix(10)) }
-    private var isValid: Bool { digits.count == 10 }
+    private var phone: PhoneNumber? { digits.count == 10 ? PhoneNumber(digits) : nil }
+
+    private func send() {
+        guard let phone, !sending else { return }
+        sending = true
+        error = nil
+        Task {
+            do {
+                try await store.sendCode(to: phone)
+                path.append(.verify(phone))
+            } catch {
+                self.error = error.localizedDescription
+                Haptics.play(.boubaError)
+            }
+            sending = false
+        }
+    }
 
     /// Formats up to 10 digits as (555) 555-5555.
     static func format(_ digits: String) -> String {
@@ -31,14 +51,60 @@ struct PhoneEntryView: View {
                     .foregroundStyle(Color.textSecondary)
             }
 
-            PhoneNumberField(text: $text, focused: $focused)
+            HStack(spacing: 10) {
+                Text("🇺🇸 +1")
+                    .font(.bouba(.title3))
+                    .fieldStyle()
+
+                // The field holds raw digits (rewriting it while typing drops keystrokes);
+                // the formatted number is drawn on top.
+                ZStack(alignment: .leading) {
+                    TextField("", text: $text)
+                        .keyboardType(.phonePad)
+                        .textContentType(.telephoneNumber)
+                        .focused($focused)
+                        .foregroundStyle(.clear)
+                        .tint(.clear)
+                        .onChange(of: text) { oldValue, newValue in
+                            error = nil
+                            // Only rewrite on overflow, so normal typing is never interrupted.
+                            let all = newValue.filter(\.isNumber)
+                            // Autofill or paste drops in a whole number at once, often with its
+                            // country code ("+1 (555) 555-5555"). The +1 sits beside the field, so keep
+                            // the last 10 digits. Typed one at a time, an 11th digit is just ignored.
+                            let pasted = newValue.count - oldValue.count > 1
+                            let clean = String(pasted && all.count > 10 ? all.suffix(10) : all.prefix(10))
+                            if clean != newValue { text = clean }
+                        }
+                    HStack(spacing: 1) {
+                        Text(digits.isEmpty ? "" : Self.format(digits))
+                        if focused {
+                            Capsule().fill(Color.ink).frame(width: 2, height: 24)
+                                .phaseAnimator([1.0, 0.0]) { view, phase in view.opacity(phase) }
+                                    animation: { _ in .easeInOut(duration: 0.5) }
+                        }
+                        if digits.isEmpty {
+                            Text("(555) 555-5555").foregroundStyle(Color.textSecondary)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+                .font(.bouba(.title3))
+                .contentShape(Rectangle())
+                .onTapGesture { focused = true }
+                .fieldStyle()
+            }
+
+            if let error {
+                Text(error)
+                    .font(.bouba(.footnote))
+                    .foregroundStyle(Color.dangerText)
+            }
 
             Spacer()
 
-            PrimaryButton(title: "Send code") {
-                path.append(.verify(digits))
-            }
-            .disabled(!isValid)
+            PrimaryButton(title: "Send code", isLoading: sending, action: send)
+                .disabled(phone == nil)
         }
         .padding(24)
         .background(OnboardingBackground())
@@ -52,75 +118,19 @@ struct PhoneEntryView: View {
     }
 }
 
-// MARK: - Phone field
-
-/// The +1 badge and a 10-digit number field drawn as (555) 555-5555. Used to sign in and to change
-/// the number from Edit profile. `text` holds raw digits only.
-struct PhoneNumberField: View {
-    @Binding var text: String
-    var focused: FocusState<Bool>.Binding
-
-    private var digits: String { String(text.filter(\.isNumber).prefix(10)) }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text("🇺🇸 +1")
-                .font(.bouba(.title3))
-                .fieldStyle()
-
-            // The field holds raw digits (rewriting it while typing drops keystrokes);
-            // the formatted number is drawn on top.
-            ZStack(alignment: .leading) {
-                TextField("", text: $text)
-                    .keyboardType(.phonePad)
-                    .textContentType(.telephoneNumber)
-                    .focused(focused)
-                    .foregroundStyle(.clear)
-                    .tint(.clear)
-                    .onChange(of: text) { oldValue, newValue in
-                        // Only rewrite on overflow, so normal typing is never interrupted.
-                        let all = newValue.filter(\.isNumber)
-                        // Autofill or paste drops in a whole number at once, often with its
-                        // country code ("+1 (555) 555-5555"). The +1 sits beside the field, so keep
-                        // the last 10 digits. Typed one at a time, an 11th digit is just ignored.
-                        let pasted = newValue.count - oldValue.count > 1
-                        let clean = String(pasted && all.count > 10 ? all.suffix(10) : all.prefix(10))
-                        if clean != newValue { text = clean }
-                    }
-                HStack(spacing: 1) {
-                    Text(digits.isEmpty ? "" : PhoneEntryView.format(digits))
-                    if focused.wrappedValue {
-                        Capsule().fill(Color.ink).frame(width: 2, height: 24)
-                            .phaseAnimator([1.0, 0.0]) { view, phase in view.opacity(phase) }
-                                animation: { _ in .easeInOut(duration: 0.5) }
-                    }
-                    if digits.isEmpty {
-                        Text("(555) 555-5555").foregroundStyle(Color.textSecondary)
-                    }
-                }
-                .allowsHitTesting(false)
-            }
-            .font(.bouba(.title3))
-            .contentShape(Rectangle())
-            .onTapGesture { focused.wrappedValue = true }
-            .fieldStyle()
-        }
-    }
-}
-
 // MARK: - Verification code
 
 struct VerifyCodeView: View {
-    /// The number the code went to, as 10 digits.
-    let phone: String
-    /// Runs once the code is accepted.
-    let onVerified: () -> Void
+    @Environment(AppStore.self) private var store
+    let phone: PhoneNumber
+    @Binding var path: [OnboardingRoute]
 
     @State private var code = ""
     @State private var verifying = false
+    @State private var error: String?
     @State private var secondsLeft = 30
     @State private var resent = false
-    @FocusState private var focused: Bool
+    @State private var focused = false
     @Namespace private var cursor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -131,23 +141,21 @@ struct VerifyCodeView: View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Enter the code").boubaFont(.largeTitle)
-                Text("Sent to +1 \(PhoneEntryView.format(phone))")
+                Text("Sent to \(phone.formatted)")
                     .font(.boubaSecondary(.body))
                     .foregroundStyle(Color.textSecondary)
             }
 
             ZStack {
-                // Hidden field drives the boxes and supports SMS autofill.
-                TextField("", text: $code)
-                    .keyboardType(.numberPad)
-                    .textContentType(.oneTimeCode)
-                    .focused($focused)
-                    .opacity(0.01)
-                    .onChange(of: code) { _, newValue in
-                        let clean = String(newValue.filter(\.isNumber).prefix(length))
-                        if clean != newValue { code = clean }
-                        if clean.count == length { verify() }
-                    }
+                // Hidden field drives the boxes and supports SMS autofill. UIKit underneath: a
+                // SwiftUI field fed six digits in a burst (as autofill does) sometimes never
+                // reported the last one, and the code sat complete without submitting.
+                OneTimeCodeField(code: $code, length: length, isFocused: $focused) { complete in
+                    error = nil
+                    verify(complete)
+                }
+                .frame(height: 1)
+                .opacity(0.01)
 
                 HStack(spacing: 10) {
                     ForEach(0..<length, id: \.self) { index in
@@ -160,6 +168,12 @@ struct VerifyCodeView: View {
                 .onTapGesture { focused = true }
             }
 
+            if let error {
+                Text(error)
+                    .font(.bouba(.footnote))
+                    .foregroundStyle(Color.dangerText)
+            }
+
             Group {
                 if secondsLeft > 0 {
                     Text(resent ? "New code sent. Resend again in \(secondsLeft)s" : "Resend code in \(secondsLeft)s")
@@ -170,6 +184,11 @@ struct VerifyCodeView: View {
                         resent = true
                         secondsLeft = 30
                         code = ""
+                        error = nil
+                        Task {
+                            do { try await store.sendCode(to: phone) }
+                            catch { self.error = error.localizedDescription }
+                        }
                     }
                     .font(.bouba(.subhead, .semibold))
                     .foregroundStyle(Color.boubaOrangeText)
@@ -182,18 +201,14 @@ struct VerifyCodeView: View {
             // Stays above the keyboard. The code verifies itself once all digits are in,
             // so the button only shows progress and never needs a tap.
             PrimaryButton(title: verifying ? "Verifying…" : "Continue", isLoading: verifying, haptic: nil) {
-                verify()
+                verify(code)
             }
             .disabled(code.count < length || verifying)
         }
         .padding(24)
         .background(OnboardingBackground())
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            // Coming back from the next screen: start over with a fresh code.
-            if verifying { verifying = false; code = "" }
-            focused = true
-        }
+        .onAppear { focused = true }
         .onReceive(timer) { _ in
             if secondsLeft > 0 { secondsLeft -= 1 }
         }
@@ -229,25 +244,86 @@ struct VerifyCodeView: View {
         }
     }
 
-    private func verify() {
-        guard !verifying else { return }
+    private func verify(_ code: String) {
+        guard !verifying, code.count == length else { return }
         verifying = true
+        error = nil
         Task {
-            try? await Task.sleep(for: .seconds(0.8))
-            // Stay in the verifying state through the push. Clearing it first re-enabled the
-            // button (the code is complete), flashing it orange for a frame. Reset in onAppear instead.
-            onVerified()
+            do {
+                try await store.verify(phone, code: code)
+                // Someone with pets goes straight in; everyone else confirms their name first.
+                if !store.finishedOnboarding { path.append(.name) }
+            } catch {
+                self.error = error.localizedDescription
+                self.code = ""
+                Haptics.play(.boubaError)
+            }
+            verifying = false
         }
+    }
+}
+
+/// The code screen's hidden input: a number pad that accepts up to `length` digits, offers the
+/// texted code above the keyboard, and calls `onComplete` with the code in the same step the last
+/// digit lands.
+private struct OneTimeCodeField: UIViewRepresentable {
+    @Binding var code: String
+    let length: Int
+    @Binding var isFocused: Bool
+    var onComplete: (String) -> Void
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.keyboardType = .numberPad
+        field.textContentType = .oneTimeCode
+        field.delegate = context.coordinator
+        field.tintColor = .clear
+        field.textColor = .clear
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.parent = self
+        if field.text != code { field.text = code }
+        if isFocused && !field.isFirstResponder {
+            // Once the push has landed; raising the keyboard mid-transition stalls it.
+            DispatchQueue.main.async { field.becomeFirstResponder() }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: OneTimeCodeField
+        init(parent: OneTimeCodeField) { self.parent = parent }
+
+        func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange,
+                       replacementString string: String) -> Bool {
+            let current = field.text ?? ""
+            guard let swiftRange = Range(range, in: current) else { return false }
+            let proposed = current.replacingCharacters(in: swiftRange, with: string)
+            let clean = String(proposed.filter { ("0"..."9").contains($0) }.prefix(parent.length))
+            field.text = clean
+            parent.code = clean
+            if clean.count == parent.length { parent.onComplete(clean) }
+            return false
+        }
+
+        func textFieldDidBeginEditing(_ field: UITextField) { parent.isFocused = true }
     }
 }
 
 // MARK: - Your name
 
 /// Asked right after sign-in, before anything about the pet, so the app can greet and credit them.
+/// Someone invited by an owner sees the name the owner typed, to confirm or fix.
 struct NameEntryView: View {
+    @Environment(AppStore.self) private var store
     @Binding var path: [OnboardingRoute]
 
     @State private var name = ""
+    @State private var saving = false
+    @State private var error: String?
     @FocusState private var focused: Bool
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -267,24 +343,49 @@ struct NameEntryView: View {
                 .autocorrectionDisabled()
                 .focused($focused)
                 .submitLabel(.continue)
-                .onSubmit(next)
+                .onSubmit(save)
                 .font(.bouba(.title3))
                 .fieldStyle()
 
+            if let error {
+                Text(error)
+                    .font(.bouba(.footnote))
+                    .foregroundStyle(Color.dangerText)
+            }
+
             Spacer()
 
-            PrimaryButton(title: "Continue", action: next)
+            PrimaryButton(title: "Continue", isLoading: saving, action: save)
                 .disabled(trimmed.isEmpty)
         }
         .padding(24)
         .background(OnboardingBackground())
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { focused = true }
+        // Signed in by now, so there's no going back to the code.
+        .navigationBarBackButtonHidden()
+        .onAppear {
+            if name.isEmpty { name = store.myName }
+            focused = true
+        }
     }
 
-    private func next() {
-        guard !trimmed.isEmpty else { return }
-        // Not saved yet: the next step decides whether this is the owner's or the sitter's name.
-        path.append(.choice(name: trimmed))
+    private func save() {
+        guard !trimmed.isEmpty, !saving else { return }
+        saving = true
+        error = nil
+        Task {
+            do {
+                try await store.updateProfile(name: trimmed, photo: nil)
+                focused = false
+                if store.pets.isEmpty {
+                    path.append(.choice)
+                } else {
+                    store.finishedOnboarding = true
+                }
+            } catch {
+                self.error = error.localizedDescription
+            }
+            saving = false
+        }
     }
 }

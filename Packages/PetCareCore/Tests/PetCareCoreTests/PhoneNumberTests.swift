@@ -10,8 +10,18 @@ struct PhoneNumberTests {
         #expect(PhoneNumber(typed)?.e164 == "+19175550101")
     }
 
+    /// What iOS hands over when a number is pasted or autofilled from Contacts or Messages.
+    @Test(arguments: ["+1\u{00A0}(917)\u{00A0}555-0101", "(917) 555\u{2011}0101", "917\u{2013}555\u{2014}0101",
+                      "\u{202A}+1 (917) 555-0101\u{202C}", "\u{200E}(917) 555-0101", "\u{2068}917 555 0101\u{2069}",
+                      "\u{FEFF}9175550101", "\u{FF0B}1 \u{FF08}917\u{FF09} 555 0101", "917\u{202F}555\u{2009}0101",
+                      "917\u{2212}555\u{2212}0101", "\u{00A0}917 555 0101\u{00A0}"])
+    func pastedNumbersBecomeE164(pasted: String) {
+        #expect(PhoneNumber(pasted)?.e164 == "+19175550101")
+    }
+
     @Test(arguments: ["", "555-0101", "917-555-01010", "call me", "917-555-O101", "+0 917 555 0101",
-                      "+1", "+1234567", "+1234567890123456", "(017) 555-0101", "++19175550101"])
+                      "+1", "+1234567", "+1234567890123456", "(017) 555-0101", "++19175550101",
+                      "917 555 0101 x12", "917\u{00A0}555\u{00A0}O101"])
     func junkIsRejected(typed: String) {
         #expect(PhoneNumber(typed) == nil)
     }

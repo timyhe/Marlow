@@ -17,7 +17,6 @@ struct PetDrawerHost: ViewModifier {
     @State private var screenWidth: CGFloat = 393
     @State private var showEmergency = false
     @State private var showAddPet = false
-    @State private var showJoin = false
     /// The pet waiting on the leave or delete confirmation.
     @State private var removal: PetRemoval?
     /// True while a swipe on the drawer itself is under the finger, so the row it started on doesn't
@@ -86,7 +85,6 @@ struct PetDrawerHost: ViewModifier {
                     // passed through zero made the list flicker.
                     PetDrawer(onEmergency: { showEmergency = true },
                               onAddPet: addPet,
-                              onJoinPet: joinPet,
                               onProfile: openProfile,
                               onPick: pick,
                               onRemove: { removal = $0 })
@@ -108,18 +106,6 @@ struct PetDrawerHost: ViewModifier {
             }
             .petRemovalConfirmation($removal)
             .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
-            // Caretakers join another pet from an invite link or code, as from the Me tab.
-            .sheet(isPresented: $showJoin) {
-                NavigationStack {
-                    JoinInviteView(onFinish: { showJoin = false })
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Cancel", icon: "cross") { showJoin = false }
-                            }
-                        }
-                }
-                .solidSheet()
-            }
             .sheet(isPresented: $showAddPet) {
                 NavigationStack { CreatePetFlow(isSheet: true) }
                     .solidSheet()
@@ -238,12 +224,6 @@ struct PetDrawerHost: ViewModifier {
         close()
     }
 
-    private func joinPet() {
-        guard !drawerSwiping else { return }
-        close()
-        showJoin = true
-    }
-
     private func addPet() {
         guard !drawerSwiping else { return }
         close()
@@ -270,7 +250,6 @@ private struct PetDrawer: View {
     @Namespace private var selection
     var onEmergency: () -> Void
     var onAddPet: () -> Void
-    var onJoinPet: () -> Void
     var onProfile: () -> Void
     var onPick: (Pet) -> Void
     var onRemove: (PetRemoval) -> Void
@@ -306,24 +285,24 @@ private struct PetDrawer: View {
             }
             .scrollBounceBehavior(.basedOnSize)
 
-            // Owners add a pet; caretakers join one they've been invited to.
-            Button(action: store.isOwner ? onAddPet : onJoinPet) {
-                    HStack(spacing: 10) {
-                        Image(store.isOwner ? "plus" : "link")
-                            .font(.system(size: 20, weight: .semibold))
-                        Text(store.isOwner ? "Add pet" : "Join pet")
-                            .font(.bouba(.title3, .semibold))
-                    }
-                    .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity)
-                    // Same height and distance from the bottom as the tab bar, so the two line up.
-                    .frame(height: TabBarMetrics.height)
-                    .background(Capsule().fill(Color.primary.opacity(0.08)))
-                    .contentShape(Capsule())
+            // Anyone can add a pet of their own, sitters included.
+            Button(action: onAddPet) {
+                HStack(spacing: 10) {
+                    Image("plus")
+                        .font(.system(size: 20, weight: .semibold))
+                    Text("Add pet")
+                        .font(.bouba(.title3, .semibold))
                 }
-                .buttonStyle(PressableStyle())
-                .padding(.horizontal, 12)
-                .padding(.bottom, TabBarMetrics.inset)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity)
+                // Same height and distance from the bottom as the tab bar, so the two line up.
+                .frame(height: TabBarMetrics.height)
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(PressableStyle())
+            .padding(.horizontal, 12)
+            .padding(.bottom, TabBarMetrics.inset)
         }
         .padding(.horizontal, 16)
         // Measured from the screen's bottom edge, like the tab bar.
@@ -378,16 +357,18 @@ private struct PetDrawer: View {
                     Circle().frame(width: 4, height: 4)
                 }
             }
-            .foregroundStyle(Color.textSecondary)
+            .foregroundStyle(.primary)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         }
         .accessibilityLabel("More for \(store.pet.name)")
     }
 
-    /// "Brian’s Goldendoodle", or "Brian’s dog" without a breed.
+    /// "Brian’s Goldendoodle", or "Brian’s dog" without a breed. Your own pets just say what they are.
     private func subtitle(_ pet: Pet) -> String {
-        "\(store.ownerName)’s \(pet.breed.isEmpty ? pet.species.label.lowercased() : pet.breed)"
+        let kind = pet.breed.isEmpty ? pet.species.label : pet.breed
+        guard !store.isOwner(of: pet.id), let owner = store.ownerName(of: pet.id) else { return kind }
+        return "\(owner)’s \(pet.breed.isEmpty ? kind.lowercased() : kind)"
     }
 }
 

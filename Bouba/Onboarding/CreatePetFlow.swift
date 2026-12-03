@@ -1,6 +1,5 @@
 import SwiftUI
 import PhotosUI
-import UniformTypeIdentifiers
 
 struct RoutineSuggestion: Identifiable {
     let id: String
@@ -11,7 +10,7 @@ struct RoutineSuggestion: Identifiable {
     let amount: String
     var selectedByDefault = true
 
-    var timeString: String { Date().at(hour: hour, minute: minute).timeString }
+    var time: TimeOfDay { TimeOfDay(hour: hour, minute: minute) }
 
     static func forSpecies(_ species: Species) -> [RoutineSuggestion] {
         switch species {
@@ -37,7 +36,7 @@ struct RoutineSuggestion: Identifiable {
                 .init(id: "brush", kind: .grooming, title: "Brushing", hour: 20, minute: 0, amount: "", selectedByDefault: false),
                 .init(id: "meds", kind: .medication, title: "Medication", hour: 8, minute: 0, amount: "", selectedByDefault: false),
             ]
-        case .other:
+        case .other, .unknown:
             return [
                 .init(id: "feed", kind: .food, title: "Feed", hour: 8, minute: 0, amount: ""),
                 .init(id: "water", kind: .water, title: "Fresh water", hour: 8, minute: 0, amount: ""),
@@ -68,34 +67,21 @@ struct CreatePetFlow: View {
     @State private var size: PetSize = .medium
     @State private var photo: UIImage?
     @State private var photoItem: PhotosPickerItem?
-    @State private var avatarColor = 0
     @State private var routine: Set<String> = []
     @State private var vetName = ""
     @State private var vetPhone = ""
-    @State private var permission: VetPermission = .anytime
-    @State private var home = HomeAccess()
-    @State private var homePrefilled = false
-    /// The note the owner scanned, if any. Its answers fill in every step.
-    @State private var scan: NoteScanResult?
-    @State private var showNoteSources = false
-    @State private var showCamera = false
-    @State private var showNotePhotos = false
-    @State private var notePhotoItem: PhotosPickerItem?
-    @State private var showNoteFiles = false
-    @State private var showScanner = false
-    @State private var invite = Caretaker(name: "", role: .temporary,
-                                          color: [Color.purple, .pink, .teal, .indigo, .mint, .blue].randomElement() ?? .purple,
-                                          notifyOnComplete: true, isPending: true)
-    /// Set once the owner creates the invite link, so the caretaker is saved with the pet.
-    @State private var inviteCreated = false
-    @State private var linkCopied = false
+    @State private var invite = InviteForm()
+    /// Set once the pet is saved, which happens on the invite step (an invite needs the pet).
+    /// After that there's no going back to change what was saved.
+    @State private var createdPetID: PetID?
+    @State private var saving = false
+    @State private var error: String?
     @FocusState private var focusedField: Field?
 
-    private enum Field { case name, breed, address, entry, code, wifiName, wifiPassword, homeNotes }
+    private enum Field { case name, breed, inviteName }
 
-    private let totalSteps = 8
-    private enum StepID { static let routine = 3, home = 5, invite = 6, share = 7 }
-    private var inviteName: String { invite.name.trimmingCharacters(in: .whitespaces) }
+    private let totalSteps = 7
+    private enum StepID { static let routine = 3, invite = 5, share = 6 }
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? "your pet" : trimmed
@@ -116,28 +102,32 @@ struct CreatePetFlow: View {
                 .animation(.snappy, value: step)
 
             ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    stepContent
-                        .offset(x: backDrag)
-                        .id(step)
-                        .transition(reduceMotion ? .opacity
-                                    : .asymmetric(insertion: .move(edge: goingBack ? .leading : .trailing).combined(with: .opacity),
-                                                  removal: .move(edge: goingBack ? .trailing : .leading).combined(with: .opacity)))
+            ZStack {
+                // Each step gets its own scroll view, so a new page always starts at the top
+                // while the outgoing one leaves from wherever it was scrolled.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        stepContent
+                    }
+                    .padding(24)
+                    // Room to scroll the last field above the floating button while the keyboard is up.
+                    .padding(.bottom, 72)
                 }
-                .padding(24)
-                // Room to scroll the last field above the floating button while the keyboard is up.
-                .padding(.bottom, 72)
+                .scrollDismissesKeyboard(.interactively)
+                .scrollEdgeEffectHidden(true, for: .bottom)
+                .offset(x: backDrag)
+                .id(step)
+                .transition(reduceMotion ? .opacity
+                            : .asymmetric(insertion: .move(edge: goingBack ? .leading : .trailing).combined(with: .opacity),
+                                          removal: .move(edge: goingBack ? .trailing : .leading).combined(with: .opacity)))
             }
-            .scrollDismissesKeyboard(.interactively)
             // The button floats over the content, so fields scroll beneath it instead of being cut off by a band.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                PrimaryButton(title: primaryTitle) { advance() }
+                PrimaryButton(title: primaryTitle, isLoading: saving) { advance() }
                     .disabled(primaryDisabled)
                     .padding(.horizontal, 24)
                 .padding(.bottom, 12)
             }
-            .scrollEdgeEffectHidden(true, for: .bottom)
             // Keep the focused field clear of the keyboard and the floating button.
             .onChange(of: focusedField) { _, field in
                 guard let field else { return }
@@ -154,7 +144,7 @@ struct CreatePetFlow: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(step > 0)
         .toolbar {
-            if step > 0 {
+            if step > 0 && createdPetID == nil {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Back", icon: "chevron-left") {
                         go(to: step - 1)
@@ -162,18 +152,12 @@ struct CreatePetFlow: View {
                     .tint(Color.primary)
                 }
             }
-            if step == StepID.home {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Skip") { skipHome() }
-                        .font(.bouba(.callout, .semibold))
-                        .tint(Color.primary)
-                }
-            }
             if step == StepID.invite {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Skip") { finish() }
+                    Button("Skip") { skipInvite() }
                         .font(.bouba(.callout, .semibold))
                         .tint(Color.primary)
+                        .disabled(saving)
                 }
             }
             if isSheet {
@@ -195,71 +179,17 @@ struct CreatePetFlow: View {
         .onChange(of: species, initial: true) { _, _ in
             routine = Set(routineOptions.filter(\.selectedByDefault).map(\.id))
         }
-        .confirmationDialog("Scan your care notes", isPresented: $showNoteSources, titleVisibility: .visible) {
-            if CameraPicker.isAvailable {
-                Button("Take Photo") { showCamera = true }
-            }
-            Button("Photo Library") { showNotePhotos = true }
-            Button("Choose File") { showNoteFiles = true }
-        } message: {
-            Text("A photo of a handwritten note, a screenshot or a doc all work.")
-        }
-        .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { _ in startScan() }
-                .ignoresSafeArea()
-        }
-        .photosPicker(isPresented: $showNotePhotos, selection: $notePhotoItem, matching: .images)
-        .onChange(of: notePhotoItem) { _, item in
-            guard item != nil else { return }
-            notePhotoItem = nil
-            startScan()
-        }
-        .fileImporter(isPresented: $showNoteFiles, allowedContentTypes: [.image, .pdf, .plainText, .rtf]) { result in
-            if case .success = result { startScan() }
-        }
-        .fullScreenCover(isPresented: $showScanner) {
-            NoteScanView(onCancel: { showScanner = false }) { result in
-                apply(result)
-                showScanner = false
-            }
-        }
+        .onChange(of: invite) { error = nil }
     }
 
     /// The routine options on the routine step: what the note said, or the usual ones for the species.
     private var routineOptions: [RoutineSuggestion] {
-        if let scan, scan.species == species { return scan.routine }
-        return RoutineSuggestion.forSpecies(species)
-    }
-
-    /// Opens the scanning screen once the picker has finished sliding away, so the two don't collide.
-    private func startScan() {
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.45))
-            showScanner = true
-        }
-    }
-
-    /// Fills every step from the scanned note, then lands on the routine so the owner can check it.
-    private func apply(_ result: NoteScanResult) {
-        scan = result
-        species = result.species
-        routine = Set(result.routine.filter(\.selectedByDefault).map(\.id))
-        name = result.name
-        breed = result.breed
-        age = result.age
-        size = result.size
-        vetName = result.vetName
-        vetPhone = result.vetPhone
-        permission = result.permission
-        home = result.home
-        homePrefilled = true
-        go(to: StepID.routine)
+        RoutineSuggestion.forSpecies(species)
     }
 
     private var primaryTitle: String {
         switch step {
-        case StepID.routine where scan?.species == species: return "Looks right"
-        case StepID.invite: return "Create invite link"
+        case StepID.invite: return "Send invite"
         case StepID.share: return "Done"
         default: return "Continue"
         }
@@ -268,16 +198,15 @@ struct CreatePetFlow: View {
     private var primaryDisabled: Bool {
         switch step {
         case 1: return name.trimmingCharacters(in: .whitespaces).isEmpty
-        case StepID.invite: return inviteName.isEmpty
+        case StepID.invite: return !invite.isComplete
         default: return false
         }
     }
 
     private func advance() {
         if step == StepID.invite {
-            invite.name = inviteName
-            if invite.role == .coOwner { invite.canEditTasks = true }
-            inviteCreated = true
+            sendInvite()
+            return
         }
         if step < totalSteps - 1 {
             if focusedField != nil {
@@ -294,13 +223,6 @@ struct CreatePetFlow: View {
         } else {
             finish()
         }
-    }
-
-    /// Skipping clears anything half-typed, so a skipped step saves nothing.
-    private func skipHome() {
-        focusedField = nil
-        home = HomeAccess()
-        go(to: StepID.invite)
     }
 
     /// Moves between steps. When the direction flips, the outgoing page needs one update with the
@@ -355,7 +277,7 @@ struct CreatePetFlow: View {
                     let horizontal = value.translation.width > abs(value.translation.height)
                     let caught = backSwipe.settlingOffset()
                     // Start at the left edge, or anywhere while the page is still springing back.
-                    guard step > 0, horizontal, caught != nil || value.startLocation.x < 32 else {
+                    guard step > 0, createdPetID == nil, horizontal, caught != nil || value.startLocation.x < 32 else {
                         backSwipe.phase = .rejected
                         return
                     }
@@ -387,36 +309,69 @@ struct CreatePetFlow: View {
             }
     }
 
-    private func finish() {
+    /// Saves the pet once: its details, starter routine and photo, with you as its owner.
+    private func createPetIfNeeded() async throws -> PetID {
+        if let createdPetID { return createdPetID }
         let suggestions = routineOptions.filter { routine.contains($0.id) }
-        var pet = Pet(
-            name: name.trimmingCharacters(in: .whitespaces),
-            species: species,
-            breed: breed,
-            age: age,
-            size: size,
-            photo: photo,
-            color: Self.avatarColors[avatarColor],
-            tasks: suggestions.map {
-                CareTask(kind: $0.kind, title: $0.title, hour: $0.hour, minute: $0.minute, amount: $0.amount,
-                         isTimeSensitive: $0.kind == .medication)
-            },
-            contacts: [Contact(name: store.ownerName, relation: "Owner", phone: "(917) 555-0101")]
-        )
-        pet.vet = VetInfo(clinic: vetName, phone: vetPhone, permission: permission)
-        if let scan, scan.species == species {
-            pet.mustNotEat = scan.mustNotEat
-            pet.medical = scan.medical
+        let pet = Pet(
+            id: PetID(), name: name.trimmingCharacters(in: .whitespaces), species: species,
+            breed: breed.trimmingCharacters(in: .whitespaces), bornOn: Pet.bornOn(yearsAgo: age), size: size,
+            timeZone: TimeZone.current.identifier, photoPath: nil, mustNotEat: [], medical: "", notes: [],
+            vetClinic: vetName.trimmingCharacters(in: .whitespaces), vetPhone: vetPhone.trimmingCharacters(in: .whitespaces),
+            vetAddress: "", createdAt: Date())
+        let id = try await store.createPet(pet, routine: suggestions.map {
+            Backend.NewTask(kind: $0.kind, title: $0.title, instructions: "", dueTime: $0.time)
+        }, photo: photo)
+        createdPetID = id
+        return id
+    }
+
+    private func sendInvite() {
+        guard let phone = invite.phone, !saving else { return }
+        saving = true
+        error = nil
+        focusedField = nil
+        Task {
+            do {
+                let id = try await createPetIfNeeded()
+                try await store.invite(to: id, phone: phone, name: invite.trimmedName, role: invite.role)
+                go(to: StepID.share)
+            } catch {
+                self.error = error.localizedDescription
+                Haptics.play(.boubaError)
+            }
+            saving = false
         }
-        // The first pet's details become the shared base; later pets keep only what they change.
-        if store.sharedHome.isEmpty { store.sharedHome = home.trimmed }
-        pet.home = home.overrides(relativeTo: store.sharedHome)
-        if inviteCreated { pet.caretakers.append(invite) }
-        store.addPet(pet)
+    }
+
+    private func skipInvite() {
+        guard !saving else { return }
+        saving = true
+        error = nil
+        focusedField = nil
+        Task {
+            do {
+                _ = try await createPetIfNeeded()
+                finish()
+            } catch {
+                self.error = error.localizedDescription
+                Haptics.play(.boubaError)
+            }
+            saving = false
+        }
+    }
+
+    /// Opens the new pet in Activity, which welcomes it.
+    private func finish() {
+        guard let createdPetID else { return }
+        store.selectedPetID = createdPetID
+        store.selectedDate = Date().startOfDay
+        store.selectedTab = 0
+        store.newlyAddedPetID = createdPetID
         if isSheet {
             dismiss()
         } else {
-            store.startAsOwner()
+            store.finishedOnboarding = true
         }
     }
 
@@ -429,7 +384,6 @@ struct CreatePetFlow: View {
         case 2: aboutStep
         case StepID.routine: routineStep
         case 4: emergencyStep
-        case StepID.home: homeStep
         case StepID.invite: inviteStep
         default: shareStep
         }
@@ -453,7 +407,7 @@ struct CreatePetFlow: View {
             title("Who are we\ncaring for?")
 
             HStack(spacing: 12) {
-                ForEach(Species.allCases) { s in
+                ForEach(Species.choices, id: \.self) { s in
                     Button {
                         species = s
                     } label: {
@@ -483,25 +437,6 @@ struct CreatePetFlow: View {
                 }
             }
             .boubaFeedback(.boubaSelect, trigger: species)
-
-            Button { showNoteSources = true } label: {
-                HStack(alignment: .top, spacing: 14) {
-                    Image("note")
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(Color.textTertiary)
-                        .frame(width: 32)
-                        .padding(.top, 2)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Already have care notes?").font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                        Text("Scan them and we'll fill this out for you").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
-                    }
-                    Spacer()
-                }
-                .card(padding: 14)
-            }
-            .buttonStyle(CardPressStyle())
-            // Lifted with the app's usual card shadow, unlike the flat onboarding cards, so it stands apart.
-            .environment(\.flatCards, false)
         }
     }
 
@@ -518,7 +453,7 @@ struct CreatePetFlow: View {
                                 Image(uiImage: photo).resizable().scaledToFill()
                             } else {
                                 ZStack {
-                                    Self.avatarColors[avatarColor]
+                                    Color.boubaOrange
                                     Image(species.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(.white)
                                 }
                             }
@@ -540,8 +475,6 @@ struct CreatePetFlow: View {
                 Spacer()
             }
 
-            colorPicker
-
             TextField("Name", text: $name)
                 .textInputAutocapitalization(.words)
                 .focused($focusedField, equals: .name)
@@ -552,41 +485,6 @@ struct CreatePetFlow: View {
                 .fieldStyle()
                 .id(Field.name)
         }
-    }
-
-    /// Avatar colors to pick from; orange (index 0) is the default.
-    static let avatarColors: [Color] = [
-        .boubaOrange,  // the brand orange
-        Color(red: 1.0, green: 0.42, blue: 0.68),   // pink
-        Color(red: 0.56, green: 0.40, blue: 0.95),  // purple
-        Color(red: 0.20, green: 0.58, blue: 1.0),   // blue
-        Color(red: 0.10, green: 0.68, blue: 0.70),  // teal
-        Color(red: 0.20, green: 0.72, blue: 0.45),  // green
-    ]
-
-    private var colorPicker: some View {
-        HStack(spacing: 14) {
-            ForEach(Self.avatarColors.indices, id: \.self) { i in
-                let selected = avatarColor == i
-                Button {
-                    avatarColor = i
-                } label: {
-                    Circle()
-                        .fill(Self.avatarColors[i])
-                        .frame(width: 32, height: 32)
-                        .padding(4)
-                        .overlay(
-                            Circle().strokeBorder(selected ? Self.avatarColors[i] : .clear, lineWidth: 2.5)
-                        )
-                }
-                .buttonStyle(InstantSelectStyle())
-                .accessibilityLabel(["Orange", "Pink", "Purple", "Blue", "Teal", "Green"][i])
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        // One haptic for the row; on each swatch it fired once per swatch.
-        .boubaFeedback(.boubaTick, trigger: avatarColor)
-        .frame(maxWidth: .infinity)
     }
 
     private var aboutStep: some View {
@@ -635,7 +533,7 @@ struct CreatePetFlow: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Size").font(.bouba(.body, .semibold))
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(PetSize.allCases) { s in
+                    ForEach(PetSize.choices, id: \.self) { s in
                         Button {
                             size = s
                         } label: {
@@ -666,12 +564,7 @@ struct CreatePetFlow: View {
 
     private var routineStep: some View {
         VStack(alignment: .leading, spacing: 20) {
-            if scan?.species == species {
-                title("Did we get \(displayName)'s day right?", "We read this from your note. Tap to add or remove, and fine-tune times later.")
-                scannedBanner
-            } else {
-                title("What does a typical day look like?", "Tap to add. You can fine-tune times and details later.")
-            }
+            title("What does a typical day look like?", "Tap to add. You can fine-tune times and details later.")
 
             VStack(spacing: 10) {
                 ForEach(routineOptions) { s in
@@ -686,7 +579,7 @@ struct CreatePetFlow: View {
                                 .instantSelection()
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.title).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                                Text([s.timeString, s.amount].filter { !$0.isEmpty }.joined(separator: " · "))
+                                Text(s.time.timeString)
                                     .font(.boubaSecondary(.callout))
                                     .foregroundStyle(Color.textSecondary)
                             }
@@ -706,89 +599,14 @@ struct CreatePetFlow: View {
         }
     }
 
-    /// Tells the owner the rest of onboarding is filled in too, so they know to glance at it.
-    private var scannedBanner: some View {
-        HStack(spacing: 12) {
-            Image("note")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Color.textTertiary)
-                .frame(width: 28)
-            Text("We also filled in \(displayName)'s profile, vet and home details from your note.")
-                .font(.boubaSecondary(.subhead))
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
     private var emergencyStep: some View {
         VStack(alignment: .leading, spacing: 22) {
-            title("Just in case", Text("Caretakers can open this anytime by tapping your pet's photo."))
+            title("Just in case", Text("Caretakers can open this anytime from Emergency info on the Activity screen."))
 
             VStack(spacing: 10) {
                 TextField("Vet clinic", text: $vetName).fieldStyle()
                 TextField("Vet phone", text: $vetPhone).keyboardType(.phonePad).fieldStyle()
             }
-
-            VetPermissionPicker(petName: displayName, selection: $permission)
-        }
-    }
-
-    // MARK: Getting in
-
-    private var homeStep: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            title("Getting in", store.sharedHome.isEmpty
-                  ? "Everything a caretaker needs at the door. Only people you invite can see it, and you can add it later."
-                  : "Filled in from your shared details on the Me tab. Change anything that's different for \(displayName).")
-
-            VStack(spacing: 16) {
-                TextField("Street, apartment", text: $home.address, axis: .vertical)
-                    .textContentType(.fullStreetAddress)
-                    .focused($focusedField, equals: .address)
-                    .labeledField("Address")
-                    .id(Field.address)
-                TextField("Buzzer, side door, key under the mat…", text: $home.entry, axis: .vertical)
-                    .focused($focusedField, equals: .entry)
-                    .labeledField("How to get in")
-                    .id(Field.entry)
-                TextField("Code", text: $home.code)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .focused($focusedField, equals: .code)
-                    .submitLabel(.next)
-                    .onSubmit { focusedField = .wifiName }
-                    .labeledField("Door or lockbox code")
-                    .id(Field.code)
-                TextField("Network", text: $home.wifiName)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .focused($focusedField, equals: .wifiName)
-                    .submitLabel(.next)
-                    .onSubmit { focusedField = .wifiPassword }
-                    .labeledField("Wi-Fi name")
-                    .id(Field.wifiName)
-                TextField("Password", text: $home.wifiPassword)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .focused($focusedField, equals: .wifiPassword)
-                    .submitLabel(.next)
-                    .onSubmit { focusedField = .homeNotes }
-                    .labeledField("Wi-Fi password")
-                    .id(Field.wifiPassword)
-                TextField("Alarm, parking, trash day…", text: $home.notes, axis: .vertical)
-                    .focused($focusedField, equals: .homeNotes)
-                    .labeledField("Other notes")
-                    .id(Field.homeNotes)
-            }
-        }
-        .onAppear {
-            // Start from the shared Getting in details, once, so going back doesn't undo edits.
-            guard !homePrefilled else { return }
-            homePrefilled = true
-            if home.isEmpty { home = store.sharedHome }
         }
     }
 
@@ -798,14 +616,27 @@ struct CreatePetFlow: View {
         VStack(alignment: .leading, spacing: 22) {
             title("Invite someone to help?", "Share \(displayName)'s care with a sitter or co-owner. You can always do this later.")
 
-            TextField("Their name", text: $invite.name)
-                .textContentType(.name)
-                .textInputAutocapitalization(.words)
-                .submitLabel(.done)
-                .fieldStyle()
+            VStack(spacing: 10) {
+                TextField("Their name", text: $invite.name)
+                    .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+                    .focused($focusedField, equals: .inviteName)
+                    .submitLabel(.done)
+                    .fieldStyle()
+                    .id(Field.inviteName)
+                PhoneNumberField(text: $invite.phoneText)
+                    .fieldStyle()
+                Text(error ?? (PhoneFormat.isHopeless(invite.phoneText)
+                               ? "Enter a 10-digit US number, or start with + and the country code."
+                               : "They'll join by signing in to Bouba with this number."))
+                    .font(.boubaSecondary(.footnote))
+                    .foregroundStyle(error == nil ? Color.textSecondary : Color.dangerText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+            }
 
             VStack(spacing: 10) {
-                ForEach([CaretakerRole.temporary, .coOwner]) { role in
+                ForEach([Role.sitter, .owner], id: \.self) { role in
                     SelectionCard(isSelected: invite.role == role, radius: 18, padding: 14) {
                         invite.role = role
                     } content: {
@@ -815,7 +646,7 @@ struct CreatePetFlow: View {
                                 .foregroundStyle(Color.boubaOrange)
                                 .frame(width: 30)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(role.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
+                                Text(role.inviteLabel).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
                                 Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                                     .multilineTextAlignment(.leading)
                             }
@@ -824,76 +655,20 @@ struct CreatePetFlow: View {
                 }
                 .boubaFeedback(.boubaSelect, trigger: invite.role)
             }
-
-            if invite.role == .temporary {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("How long are they caring for \(displayName)?").font(.bouba(.body, .semibold))
-                    RangeCalendar(start: $invite.start, end: $invite.end)
-                    Text(sitterLength)
-                        .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(Color.textSecondary)
-                }
-                // Unfolds from under the role it belongs to instead of only fading in.
-                .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
-            }
         }
-        .animation(.snappy, value: invite.role)
-    }
-
-    private var sitterLength: String {
-        let days = (Calendar.current.dateComponents([.day], from: invite.start.startOfDay, to: invite.end.startOfDay).day ?? 0) + 1
-        return "\(days) day\(days == 1 ? "" : "s"). Access ends automatically after \(invite.end.shortDay)."
     }
 
     // MARK: Share
 
-    private var inviteMessage: String {
-        "Hi \(inviteName)! I'm using Bouba to share everything about caring for \(displayName). Tap to join: \(invite.inviteURL.absoluteString)"
-    }
-
     private var shareStep: some View {
         VStack(alignment: .leading, spacing: 22) {
-            title("Send \(inviteName) the link", "They'll meet \(displayName) and see everything you've set up.")
+            title("\(invite.trimmedName) is invited!",
+                  "When they sign in to Bouba with \(invite.phone?.formatted ?? "their number"), they'll meet \(displayName) and see everything you've set up. Send them a text so they know.")
 
-            HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("bouba.app/join/\(invite.inviteCode)")
-                        .font(.bouba(.body, .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(invite.role == .temporary ? "\(invite.role.label) · \(invite.accessSummary)" : invite.role.label)
-                        .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(Color.textSecondary)
-                }
-                Spacer(minLength: 8)
-                Button {
-                    UIPasteboard.general.string = invite.inviteURL.absoluteString
-                    withAnimation { linkCopied = true }
-                } label: {
-                    Image(linkCopied ? "check-circle" : "copy")
-                        .font(.system(size: 16, weight: .semibold))
-                        // The copy icon swaps to a check as one symbol, not two overlapping images.
-                        .contentTransition(.symbolEffect(.replace, options: .speed(2)))
-                        .foregroundStyle(Color.textSecondary)
-                        .frame(width: 36, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel(linkCopied ? "Invite link copied" : "Copy invite link")
-                .copiedFeedback($linkCopied)
-                ShareLink(item: invite.inviteURL,
-                          subject: Text("Help care for \(displayName)"),
-                          message: Text(inviteMessage)) {
-                    Image("share")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.textSecondary)
-                        .frame(width: 36, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("Share invite link")
+            if let phone = invite.phone {
+                // Done below is the step's main action, so this one is glass.
+                TextInviteButton(name: invite.trimmedName, phone: phone, petName: displayName, isPrimary: false)
             }
-            .fieldStyle()
         }
     }
 }

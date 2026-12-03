@@ -1,95 +1,106 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Join with invite
+// MARK: - Invites
 
-struct JoinInviteView: View {
+/// Pets your number has been invited to. During onboarding, joining opens "Meet <pet>" over
+/// everything; later (from Me) it opens inside the sheet this sits in.
+struct InvitesView: View {
     @Environment(AppStore.self) private var store
-    var onFinish: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    /// Closes the sheet this sits in, once a joined pet has been met. Nil during onboarding.
+    var onFinish: (() -> Void)? = nil
 
-    @State private var code = ""
-    @State private var showMeet = false
-    @State private var invalid = false
-    @State private var joinAttempts = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var normalizedCode: String {
-        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (trimmed.split(separator: "/").last.map(String.init) ?? trimmed).uppercased()
-    }
+    @State private var joining: PetID?
+    @State private var met: PetID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Join with an invite").boubaFont(.largeTitle)
-                Text("Paste the link the owner sent you, or type the 6-character code.")
-                    .font(.boubaSecondary(.body))
-                    .foregroundStyle(Color.textSecondary)
-            }
-
-            TextField("bouba.app/join/…", text: $code)
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .fieldStyle()
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(invalid ? Color.red : Color.clear, lineWidth: 1.5)
-                )
-                // A wrong code shakes the field once, alongside the error haptic. Reduce Motion keeps
-                // the red outline and haptic and drops the shake.
-                .keyframeAnimator(initialValue: 0.0, trigger: joinAttempts) { view, x in
-                    view.offset(x: invalid && !reduceMotion ? x : 0)
-                } keyframes: { _ in
-                    CubicKeyframe(-8, duration: 0.06)
-                    CubicKeyframe(8, duration: 0.06)
-                    CubicKeyframe(-5, duration: 0.06)
-                    CubicKeyframe(5, duration: 0.06)
-                    CubicKeyframe(0, duration: 0.06)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(store.invites.isEmpty ? "Waiting for an invite" : "You're invited!")
+                        .boubaFont(.largeTitle)
+                    Text(store.invites.isEmpty ? emptyDetail : "Join to see the routine and start helping.")
+                        .font(.boubaSecondary(.body))
+                        .foregroundStyle(Color.textSecondary)
                 }
 
-            HStack(spacing: 10) {
-                Button("Paste", icon: "paste-line") {
-                    code = UIPasteboard.general.string ?? ""
-                }
-                .font(.bouba(.subhead, .semibold))
-                .buttonStyle(.glass)
-                .tint(Color.primary)
-
-                Button("Use demo code") { code = "bouba.app/join/FX7K2Q" }
-                    .font(.bouba(.subhead, .semibold))
-                    .buttonStyle(.glass)
-                    .tint(Color.primary)
-            }
-
-            if invalid {
-                Text("Enter the 6-character code from your invite, like FX7K2Q.")
-                    .font(.bouba(.footnote))
-                    .foregroundStyle(Color.dangerText)
-            }
-
-            Spacer()
-
-            PrimaryButton(title: "Join", haptic: nil) {
-                joinAttempts += 1
-                if normalizedCode.count == 6 {
-                    invalid = false
-                    // During onboarding the intro opens as a modal from the root; joining
-                    // another pet later pushes it inside the join sheet.
-                    if store.hasOnboarded { showMeet = true } else { store.showingMeet = true }
-                } else {
-                    invalid = true
+                ForEach(store.invites) { invite in
+                    inviteCard(invite)
                 }
             }
-            .disabled(code.isEmpty)
-            // Joining feels like any primary step; a bad code gets the error haptic instead, never both.
-            .boubaFeedback(trigger: joinAttempts) { _, _ in invalid ? .boubaError : .boubaPrimary }
+            .padding(24)
+            .animation(.snappy, value: store.invites)
         }
-        .padding(24)
         .background(OnboardingBackground())
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $showMeet) {
-            MeetThePetView(onFinish: onFinish)
-                .navigationBarBackButtonHidden()
+        .navigationDestination(isPresented: Binding(get: { met != nil }, set: { if !$0 { met = nil } })) {
+            if let met {
+                MeetThePetView(petID: met, onFinish: { onFinish?() })
+                    .navigationBarBackButtonHidden()
+            }
+        }
+        // Invites arrive live, but a pull also checks.
+        .refreshable { await store.reload() }
+    }
+
+    private var emptyDetail: String {
+        let number = store.me?.phone?.formatted ?? "your number"
+        return "Ask the owner to invite \(number) from their pet's profile in Bouba. It'll show up here."
+    }
+
+    private func inviteCard(_ invite: Invite) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                PetAvatar(photoPath: invite.photoPath, species: invite.species,
+                          color: Pet.palette[Int(invite.petID.rawValue.uuid.0) % Pet.palette.count], size: 56)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(invite.petName).font(.bouba(.title3))
+                    Text(inviteDetail(invite))
+                        .font(.boubaSecondary(.callout))
+                        .foregroundStyle(Color.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 10) {
+                Button("Decline") {
+                    Task { await store.decline(invite) }
+                }
+                .buttonStyle(CardButtonStyle())
+                .disabled(joining != nil)
+                Button {
+                    join(invite)
+                } label: {
+                    if joining == invite.petID {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("Join")
+                    }
+                }
+                .buttonStyle(CardButtonStyle(isProminent: true))
+                .disabled(joining != nil)
+            }
+        }
+        .card(padding: 16)
+    }
+
+    private func inviteDetail(_ invite: Invite) -> String {
+        let who = invite.invitedByName.isEmpty ? "The owner" : invite.invitedByName
+        return "\(who) invited you as \(invite.role == .owner ? "a co-owner" : "a pet sitter")"
+    }
+
+    private func join(_ invite: Invite) {
+        joining = invite.petID
+        Task {
+            if await store.accept(invite) {
+                Haptics.play(.boubaPrimary)
+                if store.finishedOnboarding {
+                    met = invite.petID
+                } else {
+                    store.meetPetID = invite.petID
+                }
+            }
+            joining = nil
         }
     }
 }
@@ -98,7 +109,7 @@ struct JoinInviteView: View {
 
 struct MeetThePetView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    let petID: PetID
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var onFinish: () -> Void
 
@@ -107,13 +118,27 @@ struct MeetThePetView: View {
     /// True while the drag is far enough to flip; the haptic fires as it turns on.
     @State private var pastThreshold = false
 
-    private let pageCount = 5
+    private enum Page { case intro, routine, important, emergency }
+
+    private var pet: Pet { store.pets.first { $0.id == petID } ?? store.pet }
+
+    /// The cards worth showing: the routine, important and emergency ones only when there's
+    /// something on them.
+    private var pages: [Page] {
+        var pages: [Page] = [.intro]
+        if !store.routine(of: pet, on: pet.today).isEmpty { pages.append(.routine) }
+        if !pet.mustNotEat.isEmpty || !pet.medical.isEmpty || pet.notes.count > 1 { pages.append(.important) }
+        if !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty { pages.append(.emergency) }
+        return pages
+    }
+
+    private var pageCount: Int { pages.count }
     private let threshold: CGFloat = 90
     private let flip = Animation.spring(duration: 0.4, bounce: 0)
 
     var body: some View {
         // The invite in this prototype always points at the sample pet.
-        let pet = store.pets[0]
+        let pet = pet
 
         VStack(spacing: 0) {
             // An invisible copy of every card sets the stack's height to the tallest one;
@@ -146,7 +171,6 @@ struct MeetThePetView: View {
                     if page < pageCount - 1 {
                         withAnimation(flip) { page += 1 }
                     } else {
-                        store.joinAsCaretaker()
                         onFinish()
                     }
                 }
@@ -159,7 +183,8 @@ struct MeetThePetView: View {
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button(role: .close) { dismiss() }
+                // You've already joined by now, so closing just moves on.
+                Button(role: .close) { onFinish() }
             }
             ToolbarItem(placement: .principal) {
                 Text("Meet \(pet.name)").font(.bouba(.body, .semibold))
@@ -230,12 +255,11 @@ struct MeetThePetView: View {
 
     @ViewBuilder
     private func cardContent(_ index: Int, pet: Pet) -> some View {
-        switch index {
-        case 0: introCard(pet)
-        case 1: routineCard(pet)
-        case 2: mustKnowCard(pet)
-        case 3: homeCard(pet)
-        default: emergencyCard(pet)
+        switch pages[index] {
+        case .intro: introCard(pet)
+        case .routine: routineCard(pet)
+        case .important: mustKnowCard(pet)
+        case .emergency: emergencyCard(pet)
         }
     }
 
@@ -272,9 +296,7 @@ struct MeetThePetView: View {
                 .frame(height: 280)
                 .frame(maxWidth: .infinity)
                 .overlay {
-                    if let photo = pet.photo {
-                        Image(uiImage: photo).resizable().scaledToFill()
-                    } else {
+                    StoredPhoto(path: pet.photoPath) {
                         pet.color
                             .overlay {
                                 Image(pet.species.symbol)
@@ -299,8 +321,9 @@ struct MeetThePetView: View {
     }
 
     private func routineCard(_ pet: Pet) -> some View {
-        MeetCard(title: "Here's my routine") {
-            ForEach(pet.tasks.sorted { $0.minutesOfDay < $1.minutesOfDay }.prefix(7)) { task in
+        let routine = store.routine(of: pet, on: pet.today)
+        return MeetCard(title: "Here's my routine") {
+            ForEach(routine.prefix(7)) { task in
                 HStack(spacing: 12) {
                     IconTile(kind: task.kind, size: 32)
                     Text(task.title).font(.bouba(.subhead, .semibold)).lineLimit(1)
@@ -308,61 +331,41 @@ struct MeetThePetView: View {
                     Text(task.timeString).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                 }
             }
+            if routine.count > 7 {
+                Text("and \(routine.count - 7) more")
+                    .font(.boubaSecondary(.subhead))
+                    .foregroundStyle(Color.textSecondary)
+            }
         }
     }
 
     private func mustKnowCard(_ pet: Pet) -> some View {
         MeetCard(title: "The important stuff") {
-            ForEach(pet.tasks.filter(\.isTimeSensitive)) { task in
-                HStack(alignment: .top, spacing: 12) {
-                    IconTile(kind: task.kind, size: 32)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(task.title) · \(task.timeString)").font(.bouba(.subhead, .semibold))
-                        if !task.instructions.isEmpty {
-                            Text(task.instructions).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary).lineLimit(3)
-                        }
-                    }
-                }
-            }
             if !pet.mustNotEat.isEmpty {
-                Text("Never feed me").font(.bouba(.subhead, .semibold)).padding(.top, 4)
+                Text("Never feed me").font(.bouba(.subhead, .semibold))
                 FlowLayout {
                     ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
                 }
             }
-        }
-    }
-
-    private func homeCard(_ pet: Pet) -> some View {
-        let home = store.home(for: pet)
-        return MeetCard(title: "Where I live") {
-            KeyValueRow(symbol: "map-pin", label: "Address", value: home.address, copyable: true)
-            KeyValueRow(symbol: "door-closed", label: "Entry", value: home.entry)
-            KeyValueRow(symbol: "lock", label: "Lockbox code", value: home.code, secret: true)
-            if !home.wifiName.isEmpty {
-                KeyValueRow(symbol: "wifi", label: "Wi-Fi · \(home.wifiName)", value: home.wifiPassword, secret: true, copyable: true)
+            if !pet.medical.isEmpty {
+                KeyValueRow(symbol: "first-aid", label: "Medical notes", value: pet.medical)
+            }
+            ForEach(Array(pet.notes.dropFirst().enumerated()), id: \.offset) { _, note in
+                KeyValueRow(symbol: "info", label: note.title, value: note.body)
             }
         }
     }
 
     private func emergencyCard(_ pet: Pet) -> some View {
         MeetCard(title: "If something's wrong") {
-            HStack(alignment: .top, spacing: 12) {
-                Image(pet.vet.permission.symbol)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Color.onGreenTint)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(pet.vet.permission.label).font(.bouba(.subhead, .semibold))
-                    Text(pet.vet.permission.detail).font(.boubaSecondary(.subhead))
-                }
-                .foregroundStyle(Color.onGreenTint)
+            if !pet.vetClinic.isEmpty {
+                KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            KeyValueRow(symbol: "cross-box", label: "Vet", value: "\(pet.vet.clinic)\n\(pet.vet.phone)")
-            if !pet.vet.address.isEmpty {
-                KeyValueRow(symbol: "map-pin", label: "Clinic address", value: pet.vet.address, copyable: true)
+            if !pet.vetPhone.isEmpty {
+                KeyValueRow(symbol: "phone", label: "Vet phone", value: pet.vetPhone, copyable: true)
+            }
+            if !pet.vetAddress.isEmpty {
+                KeyValueRow(symbol: "map-pin", label: "Address", value: pet.vetAddress, copyable: true)
             }
             if !pet.medical.isEmpty {
                 KeyValueRow(symbol: "pill", label: "Medical notes", value: pet.medical)

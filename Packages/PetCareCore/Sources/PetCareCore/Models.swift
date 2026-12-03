@@ -4,7 +4,7 @@ import Foundation
 // column, named in camelCase. Read and write them with `JSONDecoder.database` and
 // `JSONEncoder.database`.
 
-public struct Person: Codable, Hashable, Sendable {
+public struct Person: Codable, Hashable, Sendable, Identifiable {
     public var id: PersonID
     public var phone: PhoneNumber?   // nil only when deleted
     public var name: String
@@ -23,7 +23,7 @@ public struct Person: Codable, Hashable, Sendable {
     }
 }
 
-public struct Pet: Codable, Hashable, Sendable {
+public struct Pet: Codable, Hashable, Sendable, Identifiable {
     public var id: PetID
     public var name: String
     public var species: Species
@@ -91,7 +91,7 @@ public struct PetRelation: Codable, Hashable, Sendable {
     }
 }
 
-public struct CareTask: Codable, Hashable, Sendable {
+public struct CareTask: Codable, Hashable, Sendable, Identifiable {
     public var id: TaskID
     public var petID: PetID
     public var kind: TaskKind
@@ -114,7 +114,7 @@ public struct CareTask: Codable, Hashable, Sendable {
     }
 }
 
-public struct TaskOccurrence: Codable, Hashable, Sendable {
+public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
     public var taskID: TaskID
     public var day: LocalDate        // a day in the pet's time zone
     public var claimedBy: PersonID?

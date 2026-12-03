@@ -26,57 +26,44 @@ struct EmergencySheet: View {
                         }
                     }
 
-                    // No heading: the clinic row inside says what this card is.
-                    InfoCard(title: "") {
-                        HStack(alignment: .top, spacing: 12) {
-                            Image(pet.vet.permission.symbol)
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(Color.onGreenTint)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(pet.vet.permission.label).font(.bouba(.callout, .semibold))
-                                Text(pet.vet.permission.detail).font(.boubaSecondary(.callout))
+                    if hasVet(pet) {
+                        // No heading: the clinic row inside says what this card is.
+                        InfoCard(title: "") {
+                            if !pet.vetClinic.isEmpty {
+                                KeyValueRow(symbol: "cross-box", label: "Clinic", value: pet.vetClinic)
                             }
-                            .foregroundStyle(Color.onGreenTint)
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-
-                        if !pet.vet.clinic.isEmpty {
-                            KeyValueRow(symbol: "cross-box", label: "Clinic", value: pet.vet.clinic)
-                        }
-                        if !pet.vet.address.isEmpty {
-                            KeyValueRow(symbol: "map-pin", label: "Address", value: pet.vet.address, copyable: true)
-                        }
-
-                        if let url = telURL(pet.vet.phone), !pet.vet.phone.isEmpty {
-                            Link(destination: url) {
-                                Label("Call \(pet.vet.phone)", image: "phone-line")
-                                    .font(.bouba(.title3))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 6)
+                            if !pet.vetAddress.isEmpty {
+                                KeyValueRow(symbol: "map-pin", label: "Address", value: pet.vetAddress, copyable: true)
                             }
-                            .buttonStyle(.glassProminent)
-                            .tint(Color.dangerText)
-                            .controlSize(.large)
+
+                            if let url = telURL(pet.vetPhone), !pet.vetPhone.isEmpty {
+                                Link(destination: url) {
+                                    Label("Call \(pet.vetPhone)", image: "phone-line")
+                                        .font(.bouba(.title3))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
+                                }
+                                .buttonStyle(.glassProminent)
+                                .tint(Color.dangerText)
+                                .controlSize(.large)
+                            }
                         }
                     }
 
-                    if !pet.contacts.isEmpty {
-                        InfoCard(title: "Emergency contacts") {
-                            ForEach(pet.contacts) { contact in
+                    // The pet's other owners, to reach if something's wrong.
+                    let owners = store.team(of: pet.id).filter { $0.role == .owner && $0.isJoined && $0.id != store.me?.id }
+                    if !owners.isEmpty {
+                        InfoCard(title: owners.count == 1 ? "Owner" : "Owners") {
+                            ForEach(owners) { owner in
                                 HStack(spacing: 12) {
-                                    InitialsAvatar(name: contact.name, color: .boubaOrange, size: 40)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(contact.name).font(.bouba(.callout, .semibold))
-                                        Text(contact.relation)
-                                            .font(.boubaSecondary(.callout))
-                                            .foregroundStyle(Color.textSecondary)
-                                    }
+                                    InitialsAvatar(person: owner.person, size: 40)
+                                    Text(owner.person.displayName).font(.bouba(.callout, .semibold))
                                     Spacer()
-                                    HStack(spacing: 8) {
-                                        contactButton("message", label: "Text \(contact.name)", url: smsURL(contact.phone))
-                                        contactButton("phone", label: "Call \(contact.name)", url: telURL(contact.phone))
+                                    if let phone = owner.person.phone {
+                                        HStack(spacing: 8) {
+                                            contactButton("message", label: "Text \(owner.person.displayName)", url: URL(string: "sms:\(phone.e164)"))
+                                            contactButton("phone", label: "Call \(owner.person.displayName)", url: URL(string: "tel:\(phone.e164)"))
+                                        }
                                     }
                                 }
                             }
@@ -107,6 +94,10 @@ struct EmergencySheet: View {
         }
     }
 
+    private func hasVet(_ pet: Pet) -> Bool {
+        !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty || !pet.vetAddress.isEmpty
+    }
+
     /// A round gray button that texts or calls a contact. The number itself stays off screen.
     @ViewBuilder
     private func contactButton(_ icon: String, label: String, url: URL?) -> some View {
@@ -125,112 +116,3 @@ struct EmergencySheet: View {
     }
 }
 
-func smsURL(_ phone: String) -> URL? {
-    URL(string: "sms:\(phone.filter(\.isNumber))")
-}
-
-// MARK: - Notifications
-
-struct NotificationsSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var lightbox: LightboxItem?
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if store.notifications.isEmpty {
-                    ContentUnavailableView("You're all caught up", image: "bell-off")
-                } else {
-                    List(store.notifications) { n in
-                        // Action icon and avatar side by side; the text sits under the avatar.
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(n.symbol)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(n.color)
-                                .frame(width: 36, height: 36)
-                                .background(n.color.opacity(0.14), in: Circle())
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 8) {
-                                if let actor = n.actor {
-                                    InitialsAvatar(name: actor, color: n.actorColor, size: 36)
-                                        .accessibilityHidden(true)
-                                }
-                                HStack(alignment: .top, spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("\(Text(n.title).font(.bouba(.callout, .semibold))) \(Text(n.date.shortAgo).font(.boubaSecondary(.callout)).foregroundStyle(Color.textTertiary))")
-                                            .accessibilityLabel("\(n.isRead ? "" : "New, ")\(n.title), \(n.date.relativeDay) at \(n.date.timeString)")
-                                        if !n.body.isEmpty {
-                                            Text(n.body).font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
-                                        }
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    if !n.isRead {
-                                        // New since the sheet was last closed; centered on the title's first line.
-                                        Circle()
-                                            .fill(Color.boubaOrange)
-                                            .frame(width: 8, height: 8)
-                                            .padding(.top, 7)
-                                            .accessibilityHidden(true)
-                                    }
-                                }
-                                if n.mood != nil || n.onTime != nil {
-                                    HStack(spacing: 6) {
-                                        if let onTime = n.onTime {
-                                            if onTime {
-                                                // Same colors as a task card's Completed button.
-                                                Tag(text: "On time", color: .onGreenTint, symbol: "clock",
-                                                    iconColor: .boubaGreen, fill: .boubaGreen)
-                                            } else {
-                                                // The time-sensitive alarm clock, as on the task.
-                                                Tag(text: "Late", color: .dangerText, symbol: "clock-alert")
-                                            }
-                                        }
-                                        if let mood = n.mood {
-                                            Tag(text: mood, color: .ink, symbol: PetUpdate.moodSymbol(mood), fillOpacity: 0.06)
-                                                .accessibilityLabel("Mood: \(mood)")
-                                        }
-                                    }
-                                }
-                                if !n.photos.isEmpty {
-                                    ScrollView(.horizontal) {
-                                        HStack(spacing: 6) {
-                                            ForEach(Array(n.photos.enumerated()), id: \.element.id) { i, photo in
-                                                Button {
-                                                    lightbox = LightboxItem(photos: n.photos, index: i)
-                                                } label: {
-                                                    PhotoView(photo: photo)
-                                                        .frame(width: 96, height: 96)
-                                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                                }
-                                                .buttonStyle(PressableStyle())
-                                                .accessibilityLabel("Photo \(i + 1) of \(n.photos.count)")
-                                            }
-                                        }
-                                    }
-                                    .scrollIndicators(.hidden)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .padding(.vertical, 2)
-                        // No line above the first notification, right under the title.
-                        .listRowSeparator(n.id == store.notifications.first?.id ? .hidden : .automatic, edges: .top)
-                    }
-                    .listStyle(.plain)
-                }
-            }
-            .navigationTitle("Notifications")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", icon: "cross") { dismiss() }
-                }
-            }
-            .photoLightbox($lightbox)
-            // The dots stay while the sheet is open and clear once it's closed.
-            .onDisappear { store.markNotificationsRead() }
-        }
-        .presentationDetents([.large])
-    }
-}

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The month calendar the Activity header's date pill opens into. Pet sitters' stays show as
-/// bands in their color, with a key underneath. Tapping a day goes to it.
+/// The month calendar the Activity header's date pill opens into. Tapping a day goes to it.
 struct HeaderCalendar: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,10 +13,8 @@ struct HeaderCalendar: View {
 
     private let calendar = Calendar.current
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
-    /// The 32pt day circle sits in a 40pt stay band (4pt of band above and below it), and the band
-    /// leaves 3pt to the row's edge. Rows sit flush, so weeks of a stay are 6pt apart.
+    /// The 32pt day circle with room around it. Rows sit flush.
     private static let rowHeight: CGFloat = 46
-    private static let bandHeight: CGFloat = 40
 
     var body: some View {
         VStack(spacing: 6) {
@@ -67,12 +64,6 @@ struct HeaderCalendar: View {
             }
             .padding(.horizontal, 10)
             .clipped()
-
-            if !staysThisMonth.isEmpty {
-                staysKey
-                    .padding(.horizontal, 18)
-                    .padding(.top, 4)
-            }
         }
         .padding(.bottom, 14)
         .onAppear {
@@ -85,11 +76,9 @@ struct HeaderCalendar: View {
     private func dayCell(_ day: Date, column: Int) -> some View {
         let isSelected = calendar.isDate(day, inSameDayAs: store.selectedDate)
         let isToday = calendar.isDateInToday(day)
-        let stay = stay(on: day)
-        let viewable = store.canView(day)
 
         return Button { onPick(day) } label: {
-            let textColor: Color = isSelected ? (stay == nil ? Color.onInk : .white) : Color.primary
+            let textColor: Color = isSelected ? Color.onInk : Color.primary
             Text(day.formatted(.dateTime.day()))
                 .font(.bouba(.callout, isSelected ? .semibold : .regular))
                 .monospacedDigit()
@@ -101,81 +90,15 @@ struct HeaderCalendar: View {
                         Circle().fill(textColor).frame(width: 4, height: 4).padding(.bottom, 3)
                     }
                 }
-                // Inside a stay, the selected day takes a deeper shade of the stay's color.
-                .background { if isSelected { Circle().fill(stay.map { Self.deepShade($0.color) } ?? Color.ink) } }
+                .background { if isSelected { Circle().fill(Color.ink) } }
                 .frame(maxWidth: .infinity, minHeight: Self.rowHeight)
-                .background { if let stay { band(for: stay, day: day, column: column) } }
                 .contentShape(Rectangle())
-                // Days outside a pet sitter's stay fade back and can't be picked.
-                .opacity(viewable ? 1 : 0.3)
         }
         // No press shrink: a scaling view inside the glass makes it draw a box behind the cell.
         .buttonStyle(.glassLabel)
-        .disabled(!viewable)
-        .accessibilityLabel(accessibilityLabel(day, stay: stay))
+        .accessibilityLabel(isToday ? "Today, \(day.formatted(date: .complete, time: .omitted))"
+                                    : day.formatted(date: .complete, time: .omitted))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    /// The stay's band, rounded where the stay starts or ends and where a week row breaks it.
-    private func band(for stay: Caretaker, day: Date, column: Int) -> some View {
-        let roundsLeading = calendar.isDate(day, inSameDayAs: stay.start) || column == 0 || isFirstOfMonth(day)
-        let roundsTrailing = calendar.isDate(day, inSameDayAs: stay.end) || column == 6 || isLastOfMonth(day)
-        let r = Self.bandHeight / 2
-        return UnevenRoundedRectangle(topLeadingRadius: roundsLeading ? r : 0,
-                                      bottomLeadingRadius: roundsLeading ? r : 0,
-                                      bottomTrailingRadius: roundsTrailing ? r : 0,
-                                      topTrailingRadius: roundsTrailing ? r : 0,
-                                      style: .continuous)
-            .fill(stay.color.opacity(0.2))
-            .frame(height: Self.bandHeight)
-            // Pulled in at the stay's ends so the band hugs the end days' circles (about 5pt of band each side).
-            .padding(.leading, roundsLeading ? 4 : 0)
-            .padding(.trailing, roundsTrailing ? 4 : 0)
-    }
-
-    /// The stay's color, darkened a little so white text on it stays readable.
-    private static func deepShade(_ color: Color) -> Color {
-        Color(UIColor(color).resolvedColor(with: .current).darkened(by: 0.18))
-    }
-
-    // MARK: Stays
-
-    /// Pet sitters with dates. Co-owners and regular sitters are always on, so they don't band the month.
-    private var stays: [Caretaker] {
-        store.pet.caretakers
-            .filter { $0.role == .temporary && !$0.isPending }
-            .sorted { $0.start < $1.start }
-    }
-
-    private func stay(on day: Date) -> Caretaker? {
-        stays.first { $0.isActive(on: day) }
-    }
-
-    private var staysThisMonth: [Caretaker] {
-        guard let interval = calendar.dateInterval(of: .month, for: month) else { return [] }
-        return stays.filter { $0.start < interval.end && $0.end.startOfDay >= interval.start }
-    }
-
-    private var staysKey: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(staysThisMonth) { stay in
-                HStack(spacing: 8) {
-                    InitialsAvatar(name: stay.name, color: stay.color, size: 22, photo: stay.photo)
-                    Text(stay.name)
-                        .font(.bouba(.footnote, .semibold))
-                    Text("\(stay.start.formatted(.dateTime.month(.abbreviated).day())) – \(stay.end.formatted(.dateTime.month(.abbreviated).day()))")
-                        .font(.boubaSecondary(.footnote))
-                        .foregroundStyle(Color.textSecondary)
-                    Spacer(minLength: 0)
-                    Capsule()
-                        .fill(stay.color.opacity(0.2))
-                        .frame(width: 22, height: 12)
-                        .accessibilityHidden(true)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Paging
@@ -188,8 +111,6 @@ struct HeaderCalendar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .opacity(canPage(by: offset) ? 1 : 0.3)
-        .disabled(!canPage(by: offset))
         .accessibilityLabel(label)
     }
 
@@ -200,15 +121,7 @@ struct HeaderCalendar: View {
             removal: .move(edge: pagingForward ? .leading : .trailing).combined(with: .opacity))
     }
 
-    /// A pet sitter can only page between the months their stay touches.
-    private func canPage(by offset: Int) -> Bool {
-        guard let range = store.viewableDays,
-              let target = calendar.date(byAdding: .month, value: offset, to: month) else { return true }
-        return target >= range.lowerBound.startOfMonth && target <= range.upperBound.startOfMonth
-    }
-
     private func page(by offset: Int) {
-        guard canPage(by: offset) else { return }
         let target = calendar.date(byAdding: .month, value: offset, to: month) ?? month
         let forward = offset > 0
         if forward == pagingForward {
@@ -221,19 +134,6 @@ struct HeaderCalendar: View {
     }
 
     // MARK: Helpers
-
-    private func isFirstOfMonth(_ day: Date) -> Bool { calendar.component(.day, from: day) == 1 }
-
-    private func isLastOfMonth(_ day: Date) -> Bool {
-        calendar.component(.month, from: day.adding(days: 1)) != calendar.component(.month, from: day)
-    }
-
-    private func accessibilityLabel(_ day: Date, stay: Caretaker?) -> String {
-        let formatted = day.formatted(date: .complete, time: .omitted)
-        let date = calendar.isDateInToday(day) ? "Today, \(formatted)" : formatted
-        guard let stay else { return date }
-        return "\(date), \(stay.name) caring"
-    }
 
     private var weekdaySymbols: [String] {
         let symbols = calendar.veryShortStandaloneWeekdaySymbols
@@ -257,13 +157,5 @@ struct HeaderCalendar: View {
 extension Date {
     var startOfMonth: Date {
         Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: self)) ?? self
-    }
-}
-
-private extension UIColor {
-    func darkened(by amount: CGFloat) -> UIColor {
-        var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard getHue(&h, saturation: &sat, brightness: &b, alpha: &a) else { return self }
-        return UIColor(hue: h, saturation: sat, brightness: max(b - amount, 0), alpha: a)
     }
 }

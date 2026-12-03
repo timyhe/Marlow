@@ -20,6 +20,20 @@ struct BoubaApp: App {
 }
 
 /// The app's light/dark setting, chosen on the Me tab. Stored in UserDefaults so it survives relaunch.
+/// How the Activity page lays out the day's tasks, chosen on the Me tab. Stored in UserDefaults.
+enum ActivityLayout: String, CaseIterable, Identifiable {
+    case grid, list
+    var id: String { rawValue }
+    static let storageKey = "activityLayout"
+
+    var title: String {
+        switch self {
+        case .grid: "Grid"
+        case .list: "List"
+        }
+    }
+}
+
 enum AppAppearance: String, CaseIterable, Identifiable {
     case light, dark, system
     var id: String { rawValue }
@@ -50,31 +64,26 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// How the Activity page lays out the day's tasks, chosen on the Me tab. Stored in UserDefaults.
-enum ActivityLayout: String, CaseIterable, Identifiable {
-    case grid, list
-    var id: String { rawValue }
-    static let storageKey = "activityLayout"
-
-    var title: String {
-        switch self {
-        case .grid: "Grid"
-        case .list: "List"
-        }
-    }
-}
-
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var showsApp: Bool {
+        store.isSignedIn && store.finishedOnboarding && !store.pets.isEmpty
+    }
 
     var body: some View {
         let _ = AlloFont.setContentSize(dynamicTypeSize)
         ZStack {
             // Finishing onboarding slides it down off the screen (a fade with Reduce Motion), revealing the
-            // Activity screen already in place underneath. Replaying onboarding brings it back the same way.
-            if store.hasOnboarded {
+            // Activity screen already in place underneath.
+            if store.phase == .launching {
+                LaunchView()
+            } else if let error = store.loadError, !store.hasLoaded {
+                LoadFailedView(message: error)
+            } else if showsApp {
                 MainTabView()
                     // Swipe in from the left edge, or tap the pet's photo, for the pets drawer.
                     .petDrawer()
@@ -85,18 +94,71 @@ struct RootView: View {
                     .zIndex(1)
             }
         }
-        .animation(.boubaScreen, value: store.hasOnboarded)
-        // Swipe in from the right edge for the prototype's debug switches.
+        .animation(.boubaScreen, value: showsApp)
+        // Swipe in from the right edge for the debug switches.
         .debugPanel()
-        .fullScreenCover(isPresented: Bindable(store).showingMeet) {
-            NavigationStack {
-                MeetThePetView(onFinish: { store.showingMeet = false })
+        // Meeting a pet just joined during onboarding opens over everything, so finishing can
+        // reveal the app that's already underneath.
+        .fullScreenCover(isPresented: Binding(
+            get: { store.meetPetID != nil },
+            set: { if !$0 { store.meetPetID = nil } }
+        )) {
+            if let petID = store.meetPetID {
+                NavigationStack {
+                    MeetThePetView(petID: petID, onFinish: {
+                        store.finishedOnboarding = true
+                        store.meetPetID = nil
+                    })
+                }
             }
+        }
+        .alert("Couldn't save that", isPresented: Binding(
+            get: { store.alertMessage != nil },
+            set: { if !$0 { store.alertMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(store.alertMessage ?? "")
+        }
+        .onChange(of: scenePhase) { old, new in
+            if new == .active && old == .background { store.becameActive() }
         }
         .font(.bouba(.body))
         .onChange(of: store.appearance, initial: true) { _, new in new.apply() }
         // Allo is built at a fixed size per text-size setting, so rebuild the tree when it changes.
         .id(dynamicTypeSize)
+    }
+}
+
+/// Shown for the moment it takes to find a stored session and load it.
+private struct LaunchView: View {
+    var body: some View {
+        ZStack {
+            Color(.systemBackground).ignoresSafeArea()
+            OrbitHero.bubble("dog", color: .boubaOrange, size: 128)
+        }
+    }
+}
+
+/// The first load failed, usually because the phone is offline.
+private struct LoadFailedView: View {
+    @Environment(AppStore.self) private var store
+    let message: String
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Can't reach Bouba", image: "warning")
+        } description: {
+            Text(message).font(.boubaSecondary(.body))
+        } actions: {
+            Button("Try again") { store.retryLoad() }
+                .font(.bouba(.callout, .semibold))
+                .buttonStyle(.glass)
+            Button("Sign out") { Task { await store.signOut() } }
+                .font(.bouba(.callout, .semibold))
+                .foregroundStyle(Color.textSecondary)
+        }
+        .background(Color(.systemBackground))
     }
 }
 
@@ -113,9 +175,7 @@ struct MainTabView: View {
             store.selectedTab = tab
         }
     }
-    @State private var showPostUpdate = false
-    @State private var newTask: CareTask?
-    @State private var actionMenuOpen = false
+    @State private var showNewTask = false
 
     /// With the action button on, the system tab bar is swapped for `GlassTabBar`, which leaves room for
     /// the orange button beside it (the system bar has no slot for one).
@@ -138,17 +198,6 @@ struct MainTabView: View {
             .tabBarMinimizeBehavior(.never)
             .onAppear { Haptics.prepare() }
             .tint(Color.primary)
-            .overlay {
-                // The owner's action menu closes on a tap anywhere else.
-                if actionMenuOpen {
-                    Color.black.opacity(0.001)
-                        .ignoresSafeArea()
-                        .onTapGesture {
-                            withAnimation(.spring(duration: 0.3, bounce: 0.15)) { actionMenuOpen = false }
-                        }
-                        .accessibilityHidden(true)
-                }
-            }
             .overlay(alignment: .bottom) {
                 if customBar {
                     GlassTabBar(selection: selection, items: [
@@ -156,7 +205,10 @@ struct MainTabView: View {
                         .init(title: store.pet.name, symbol: petSymbol, tag: 1),
                         .init(title: "Me", symbol: "person-circle", tag: 2),
                     ]) {
-                        TabActionButton(isMenuOpen: $actionMenuOpen, onAddTask: addTask, onPostUpdate: { showPostUpdate = true })
+                        // Owners add a task from anywhere. Sitters can't change the routine, so they get none.
+                        if store.isOwner {
+                            TabActionButton(onAddTask: addTask)
+                        }
                     }
                     .overlay { if store.activityCalendarOpen { calendarDim } }
                     .padding(.horizontal, TabBarMetrics.inset)
@@ -165,8 +217,12 @@ struct MainTabView: View {
                 }
             }
         }
-        .sheet(isPresented: $showPostUpdate) { PostUpdateSheet().solidSheet() }
-        .sheet(item: $newTask) { task in TaskEditorSheet(task: task, isNew: true).solidSheet() }
+        // Reaches the screen's bottom edge, so the bar above can sit 21pt from it like the system bar.
+        // The pages inside still see the safe area. Without this the bar's own `ignoresSafeArea` had
+        // nothing to ignore, the bar sat 34pt higher than `tabBarInset` assumes, and the pages' bottom
+        // pills and toasts slid under it.
+        .ignoresSafeArea(.container, edges: .bottom)
+        .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: store.pet.id).solidSheet() }
     }
 
     /// A tab's page. Under the custom bar, the system bar is hidden and the page keeps clear of the custom one.
@@ -199,7 +255,7 @@ struct MainTabView: View {
 
     private func addTask() {
         store.selectedTab = 0
-        newTask = CareTask(kind: .food, title: TaskKind.food.defaultTitle, hour: 9, minute: 0)
+        showNewTask = true
     }
 
     /// The pet's species icon, e.g. "dog".
@@ -227,93 +283,24 @@ struct MainTabView: View {
     }
 }
 
-/// The primary action beside the tab bar, in orange glass. Caretakers post an update in one tap;
-/// owners get a menu that opens out of the button: add a task or post an update.
-///
-/// The owner's menu is drawn here rather than with the system `Menu`: iOS holds back a sheet until a
-/// system menu has finished closing, so picking an item there opened its sheet only after a visible pause.
+/// The primary action beside the tab bar, in orange glass: an owner adds a task to the routine.
 struct TabActionButton: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Binding var isMenuOpen: Bool
     var onAddTask: () -> Void
-    var onPostUpdate: () -> Void
 
     static var size: CGFloat { TabBarMetrics.height }
 
     var body: some View {
-        if store.isOwner {
-            Button {
-                withAnimation(menuAnimation) { isMenuOpen.toggle() }
-            } label: {
-                // One plus that rotates 45° into an ×, rather than swapping
-                // images, so the icon visibly morphs as the menu opens and closes.
-                face("plus", label: isMenuOpen ? "Close" : "Add")
-                    .rotationEffect(.degrees(isMenuOpen ? 45 : 0))
-                    .animation(menuAnimation, value: isMenuOpen)
-            }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.circle)
-            .tint(Color.boubaOrange)
-            .overlay(alignment: .bottomTrailing) {
-                if isMenuOpen {
-                    menu
-                        .fixedSize()
-                        .offset(y: -(Self.size + 10))
-                        .transition(.scale(scale: 0.5, anchor: .bottomTrailing).combined(with: .opacity))
-                }
-            }
-        } else {
-            Button(action: onPostUpdate) {
-                face("paper-plane", label: "Post an update")
-            }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.circle)
-            .tint(Color.boubaOrange)
+        Button(action: onAddTask) {
+            Image("plus")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: Self.size - 14, height: Self.size - 14)
+                .contentShape(Circle())
+                .accessibilityLabel("Add a task")
         }
-    }
-
-    private var menuAnimation: Animation? {
-        reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.15)
-    }
-
-    private var menu: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            menuRow("Post an update", icon: "paper-plane-line", action: onPostUpdate)
-            Divider().padding(.horizontal, 16)
-            menuRow("Add a task", icon: "clipboard-line", action: onAddTask)
-        }
-        .padding(.vertical, 6)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .accessibilityAction(.escape) { withAnimation(menuAnimation) { isMenuOpen = false } }
-    }
-
-    /// Closes the menu and runs the action in the same tap, so its sheet opens straight away.
-    private func menuRow(_ title: LocalizedStringKey, icon: String, action: @escaping () -> Void) -> some View {
-        Button {
-            withAnimation(menuAnimation) { isMenuOpen = false }
-            action()
-        } label: {
-            HStack(spacing: 12) {
-                Image(icon).font(.system(size: 19, weight: .medium))
-                Text(title).font(.bouba(.body, .semibold))
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(Color.primary)
-            .padding(.horizontal, 18)
-            .frame(width: 220, height: 50, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(InstantSelectStyle())
-    }
-
-    private func face(_ symbol: String, label: String) -> some View {
-        Image(symbol)
-            .font(.system(size: 22, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: Self.size - 14, height: Self.size - 14)
-            .contentShape(Circle())
-            .accessibilityLabel(label)
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.circle)
+        .tint(Color.boubaOrange)
     }
 }
 
