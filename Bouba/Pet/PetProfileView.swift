@@ -42,7 +42,6 @@ struct PetProfileView: View {
                     if HiddenFeature.homeAccess, store.isOwner && !home.isEmpty {
                         InfoCard(title: "Getting in") {
                             HomeAccessRows(home: home)
-                            NoBackendTag(detail: "Caretakers don't see this yet")
                         }
                     }
 
@@ -61,7 +60,6 @@ struct PetProfileView: View {
                             if HiddenFeature.vetPermission, let permission = store.mockVetPermissions[pet.id] {
                                 VStack(alignment: .leading, spacing: 6) {
                                     KeyValueRow(symbol: permission.symbol, label: "If something's wrong", value: permission.label)
-                                    NoBackendTag()
                                 }
                             }
                             if !pet.medical.isEmpty {
@@ -374,7 +372,6 @@ struct EditPetSheet: View {
                 if HiddenFeature.homeAccess {
                 FormGroup("Getting in",
                           footer: Text("Starts from the shared details on the Me tab. Change a field to set it for \(draft.name) only, or clear it to go back to the shared one.")) {
-                    NoBackendTag(detail: "Only kept on this phone, and caretakers don't see it yet")
                     HomeAccessFields(home: $home)
                 }
                 }

@@ -4,36 +4,8 @@ import SwiftUI
 //
 // MOCK DATA ONLY. These features were designed before the app was wired to Supabase, and the
 // backend has nowhere to keep them yet. They run on this phone only: nothing here is sent to
-// Supabase, so it's gone on relaunch (unless noted) and nobody else sees it. Each one shows a
-// `NoBackendTag` so testers know. To wire one up, give it a column or table in the backend and
-// replace the `mock…` store property it reads.
-
-/// Marks a feature that only works on this phone for now: nothing about it is saved to the backend.
-struct NoBackendTag: View {
-    var text = "No backend yet"
-    /// Why it matters here, e.g. "Only kept on this phone".
-    var detail: String? = nil
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(text)
-                .font(.bouba(.caption, .semibold))
-                .foregroundStyle(Color.textSecondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .overlay {
-                    Capsule().strokeBorder(Color(.systemGray3), style: StrokeStyle(lineWidth: 1, dash: [3, 2.5]))
-                }
-            if let detail {
-                Text(detail)
-                    .font(.boubaSecondary(.caption))
-                    .foregroundStyle(Color.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
+// Supabase, so it's gone on relaunch (unless noted) and nobody else sees it. To wire one up, give
+// it a column or table in the backend and replace the `mock…` store property it reads.
 
 // MARK: Vet permission
 
@@ -90,7 +62,6 @@ struct VetPermissionPicker: View {
                 }
             }
             .boubaFeedback(.boubaSelect, trigger: selection)
-            NoBackendTag(detail: "Only kept on this phone")
         }
     }
 }
@@ -114,7 +85,6 @@ struct VetPermissionCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            NoBackendTag()
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -161,7 +131,6 @@ struct PostUpdateSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    NoBackendTag(detail: "Updates aren't sent to anyone yet")
 
                     EditablePhotoGrid(photos: $photos, maxCount: 6, emptyTitle: "Add photos of \(store.pet.name)")
 
@@ -207,7 +176,7 @@ struct PostUpdateSheet: View {
 /// it had nowhere to keep. All start off, so the app shows only what Supabase stores. In development
 /// builds, the debug panel's Hidden features section turns them on (kept across launches); in any
 /// other build they're always off. A feature that's on runs as mock data on this phone only (gone on
-/// relaunch, nobody else sees it) and shows a `NoBackendTag`. Each says what the backend needs.
+/// relaunch, nobody else sees it). Each says what the backend needs.
 enum HiddenFeature {
     /// "If [pet] seems unwell, a caretaker can…". Needs a column on `pets`.
     static var vetPermission: Bool { isOn(.vetPermission) }
@@ -451,7 +420,6 @@ struct EditSharedHomeSheet: View {
     var body: some View {
         NavigationStack {
             SheetForm {
-                NoBackendTag(detail: "Only kept on this phone, and caretakers don't see it yet")
                 FormGroup("", footer: Text("Every pet uses these unless you've changed a field on that pet's profile.")) {
                     HomeAccessFields(home: $draft)
                 }
@@ -520,8 +488,6 @@ struct StayDatesCard: View {
                         .padding(.vertical, 12)
                 }
             }
-            NoBackendTag(detail: "Only kept on this phone. They can still see the pet every day.")
-                .padding(.horizontal, 16)
         }
     }
 }
@@ -636,7 +602,6 @@ struct EmergencyContactsCard: View {
                         }
                     }
                 }
-                NoBackendTag(detail: "Only kept on this phone")
             }
         }
     }
@@ -708,8 +673,6 @@ struct SitterSettingsCards: View {
                 Toggle("Show home access details", isOn: $settings.showHomeAccess)
                     .tint(Color.toggleTint).formRow()
             }
-            NoBackendTag(detail: "Only kept on this phone. Nothing acts on these yet.")
-                .padding(.horizontal, 16)
         }
     }
 }
@@ -751,12 +714,6 @@ struct NotificationsSheet: View {
                     }
                     .listStyle(.plain)
                 }
-            }
-            .safeAreaInset(edge: .top) {
-                NoBackendTag(detail: "Built on this phone. Nothing is pushed.")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
             }
             .navigationTitle("Notifications")
             .navigationBarTitleDisplayMode(.inline)
@@ -837,7 +794,6 @@ struct EmergencyContactsFields: View {
 
     var body: some View {
         FormGroup("Emergency contacts", footer: Text("Besides the owners. Caretakers can text or call them from Emergency info.")) {
-            NoBackendTag(detail: "Only kept on this phone")
             ForEach(contacts) { contact in
                 HStack(spacing: 12) {
                     InitialsAvatar(name: contact.name, size: 36)

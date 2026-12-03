@@ -197,8 +197,8 @@ private struct DebugPanel: View {
             .font(.bouba(.callout, .semibold))
             .foregroundStyle(Color.primary)
             .frame(minHeight: 44)
-            .disabled(addingSamples || hasSamplePets)
-            Text(hasSamplePets
+            .disabled(addingSamples || store.hasSamplePets)
+            Text(store.hasSamplePets
                  ? "Both are on your account. Delete one from its edit sheet to add it again."
                  : "Saved to your account with their routines, vet and notes. Amounts, contacts and Getting in are mock data, shown when those hidden features are on.")
                 .font(.boubaSecondary(.footnote))
@@ -212,9 +212,6 @@ private struct DebugPanel: View {
         }
     }
 
-    private var hasSamplePets: Bool {
-        ["Felix", "Mochi"].allSatisfy { name in store.pets.contains { $0.name == name } }
-    }
     #endif
 
     private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

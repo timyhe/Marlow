@@ -60,7 +60,7 @@ struct MeView: View {
                                 PetAvatar(pet: pet, size: InfoCardMetrics.iconColumn)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(pet.name).font(.bouba(.callout, .semibold))
-                                    Text("\(store.isOwner(of: pet.id) ? "Owner" : "Sitter") · \(pet.subtitle)")
+                                    Text("\(store.isOwner(of: pet.id) ? "Owner" : "Sitter") · \(pet.breed.isEmpty ? pet.species.label : pet.breed)")
                                         .font(.boubaSecondary(.subhead))
                                         .foregroundStyle(Color.textSecondary)
                                 }
@@ -178,8 +178,6 @@ struct MeView: View {
                 .font(.boubaSecondary(.footnote))
                 .foregroundStyle(Color.textSecondary)
                 .padding(.horizontal, 4)
-            NoBackendTag(detail: "Only kept on this phone")
-                .padding(.horizontal, 4)
         }
     }
 
@@ -268,8 +266,6 @@ private struct EditProfileView: View {
                         Text(phoneChanged ? "We'll text a code to your new number to confirm it." : "Used to sign in.")
                             .font(.boubaSecondary(.footnote))
                             .foregroundStyle(Color.textSecondary)
-                            .padding(.horizontal, 4)
-                        NoBackendTag(detail: "A new number is only kept on this phone. You still sign in with the old one")
                             .padding(.horizontal, 4)
                     }
                     }

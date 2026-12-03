@@ -26,7 +26,17 @@ extension AppStore {
         var home: HomeAccess?
     }
 
-    /// Adds Felix and Mochi to your account, skipping one you already have by name.
+    /// Whether both sample pets are on your account. Matched by name and breed, so your own pet
+    /// called Felix doesn't count as the sample one.
+    var hasSamplePets: Bool {
+        [Self.felix, Self.mochi].allSatisfy(hasSample)
+    }
+
+    private func hasSample(_ sample: SamplePet) -> Bool {
+        pets.contains { $0.name == sample.pet.name && $0.breed == sample.pet.breed }
+    }
+
+    /// Adds Felix and Mochi to your account, skipping one that's already there.
     func addSamplePets() async throws {
         if mockSharedHome.isEmpty {
             mockSharedHome = HomeAccess(address: "27-14 Jackson Ave, Apt 5C\nLong Island City, NY",
@@ -35,7 +45,7 @@ extension AppStore {
                                         wifiName: "FelixFanClub",
                                         wifiPassword: "goodboy2024")
         }
-        for sample in [Self.felix, Self.mochi] where !pets.contains(where: { $0.name == sample.pet.name }) {
+        for sample in [Self.felix, Self.mochi] where !hasSample(sample) {
             let id = try await createPet(sample.pet, routine: sample.tasks.map {
                 Backend.NewTask(kind: $0.kind, title: $0.title, instructions: $0.instructions,
                                 dueTime: TimeOfDay(hour: $0.hour, minute: $0.minute))

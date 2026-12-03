@@ -392,7 +392,6 @@ struct TaskEditorSheet: View {
                 if HiddenFeature.taskTiming, taskID != nil {
                     FormGroup("") {
                         TextField("1 cup, 30 min…", text: $timing.amount).labeledField("Amount")
-                        NoBackendTag(detail: "Amount and timing are only kept on this phone")
                     }
                 }
 
@@ -407,7 +406,6 @@ struct TaskEditorSheet: View {
                 if HiddenFeature.taskPhotos, taskID != nil {
                     FormGroup("Photos") {
                         EditablePhotoGrid(photos: $photos)
-                        NoBackendTag(detail: "Only kept on this phone until the app restarts")
                     }
                 }
 
@@ -589,7 +587,5 @@ struct CompletionNoteSheet: View {
         }
         EditablePhotoGrid(photos: $photos, maxCount: 1, emptyTitle: "Add a photo")
             .padding(.vertical, 6)
-        NoBackendTag(detail: "The answer and photo are only kept on this phone. The note is saved.")
-            .padding(.bottom, 6)
     }
 }

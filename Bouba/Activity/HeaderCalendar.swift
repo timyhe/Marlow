@@ -179,7 +179,6 @@ struct HeaderCalendar: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            NoBackendTag(detail: "Dates are only kept on this phone")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

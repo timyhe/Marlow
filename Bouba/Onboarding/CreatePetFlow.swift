@@ -520,8 +520,6 @@ struct CreatePetFlow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Already have care notes?").font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
                         Text("Scan them and we'll fill this out for you").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
-                        NoBackendTag(detail: "Every scan fills in the same sample pet")
-                            .padding(.top, 6)
                     }
                     Spacer()
                 }
@@ -556,7 +554,6 @@ struct CreatePetFlow: View {
             }
             // One haptic for the row; on each swatch it fired once per swatch.
             .boubaFeedback(.boubaTick, trigger: avatarColor)
-            NoBackendTag(detail: "Only kept on this phone")
         }
         .frame(maxWidth: .infinity)
     }
@@ -741,7 +738,6 @@ struct CreatePetFlow: View {
                     .font(.boubaSecondary(.subhead))
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                NoBackendTag(detail: "A sample note, not yours")
             }
         }
         .padding(14)

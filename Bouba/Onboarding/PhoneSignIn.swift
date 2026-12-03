@@ -164,10 +164,6 @@ struct VerifyCodeView: View {
                 Text("Sent to \(phone.formatted)")
                     .font(.boubaSecondary(.body))
                     .foregroundStyle(Color.textSecondary)
-                if onMockVerified != nil {
-                    NoBackendTag(detail: "No code is sent. Any 6 digits work")
-                        .padding(.top, 4)
-                }
             }
 
             ZStack {
