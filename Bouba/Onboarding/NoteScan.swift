@@ -116,29 +116,30 @@ struct NoteScanView: View {
             Spacer(minLength: 16)
 
             ScanningNote(isScanning: !done, reduceMotion: reduceMotion)
-                .padding(.horizontal, 40)
+                .frame(maxWidth: 220)
+                // The check pops in over the middle of the note when it's done, upright even though the paper is tilted.
+                .overlay {
+                    if done {
+                        doneCheck
+                            .transition(reduceMotion ? .opacity
+                                        : .scale(scale: 0.4).combined(with: .opacity))
+                    }
+                }
+                .animation(reduceMotion ? .boubaFade : .spring(duration: 0.45, bounce: 0.4), value: done)
 
             Spacer(minLength: 16)
 
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    if done {
-                        Image("check-circle")
-                            .foregroundStyle(Color.boubaOrange)
-                            .transition(.scale.combined(with: .opacity))
-                    }
-                    Text(done ? "Got it" : "Scanning note…")
-                        .contentTransition(.opacity)
+            // Title and subtitle swap together as one block, drifting up as they cross-fade.
+            ZStack {
+                if done {
+                    statusText(title: "Got it", subtitle: "Let's check what we found.")
+                        .transition(textSwap)
+                } else {
+                    statusText(title: "Scanning note…", subtitle: Self.statuses[statusIndex])
+                        .transition(textSwap)
                 }
-                .boubaFont(.largeTitle)
-
-                Text(done ? "Let's check what we found." : Self.statuses[statusIndex])
-                    .font(.boubaSecondary(.body))
-                    .foregroundStyle(Color.textSecondary)
-                    .contentTransition(.opacity)
-                    .id(done ? -1 : statusIndex)
-                    .transition(.opacity)
             }
+            .animation(.spring(duration: 0.5, bounce: 0), value: done)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 24)
             .padding(.bottom, 56)
@@ -147,26 +148,54 @@ struct NoteScanView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(OnboardingBackground())
         .toolbar {
-            if !done {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", icon: "cross") { onCancel() }
-                        .tint(Color.primary)
-                }
+            // Kept in place and faded out when done, so the toolbar never collapses and shifts the note.
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", icon: "cross") { onCancel() }
+                    .tint(Color.primary)
+                    .opacity(done ? 0 : 1)
+                    .disabled(done)
+                    .animation(.boubaFade, value: done)
             }
         }
         .boubaFeedback(.boubaPrimary, trigger: done)
         .task { await run() }
     }
 
+    private var doneCheck: some View {
+        Image("check-circle")
+            .font(.system(size: 64, weight: .semibold))
+            .foregroundStyle(Color.boubaOrange)
+            // White disc behind so the check reads cleanly on the paper.
+            .background(Circle().fill(.white).padding(6))
+            .shadow(color: Color.boubaOrange.opacity(0.35), radius: 14, y: 6)
+    }
+
+    private var textSwap: AnyTransition {
+        reduceMotion ? .opacity
+            : .asymmetric(insertion: .opacity.combined(with: .offset(y: 10)),
+                          removal: .opacity.combined(with: .offset(y: -10)))
+    }
+
+    private func statusText(title: String, subtitle: String) -> some View {
+        VStack(spacing: 8) {
+            Text(title).boubaFont(.largeTitle)
+            Text(subtitle)
+                .font(.boubaSecondary(.body))
+                .foregroundStyle(Color.textSecondary)
+                .contentTransition(.opacity)
+                .animation(.boubaFade, value: subtitle)
+        }
+    }
+
     /// Steps through the status lines, then finishes. Pretend timing until the backend does the reading.
     private func run() async {
         for i in Self.statuses.indices {
-            withAnimation(.boubaFade) { statusIndex = i }
+            statusIndex = i
             try? await Task.sleep(for: .seconds(1.1))
             if Task.isCancelled { return }
         }
-        withAnimation(.boubaMove) { done = true }
-        try? await Task.sleep(for: .seconds(0.9))
+        done = true
+        try? await Task.sleep(for: .seconds(1.2))
         if Task.isCancelled { return }
         onFinish(.sample)
     }
@@ -180,8 +209,8 @@ private struct ScanningNote: View {
     private static let paper = Color(red: 1.0, green: 0.976, blue: 0.91)
     private static let rule = Color(red: 0.55, green: 0.70, blue: 0.86).opacity(0.45)
     private static let margin = Color(red: 0.93, green: 0.42, blue: 0.42).opacity(0.55)
-    private static let lineHeight: CGFloat = 27
-    private static let topInset: CGFloat = 44
+    private static let lineHeight: CGFloat = 20
+    private static let topInset: CGFloat = 32
 
     var body: some View {
         paper
@@ -219,7 +248,7 @@ private struct ScanningNote: View {
                 Rectangle()
                     .fill(Self.margin)
                     .frame(width: 1.5)
-                    .offset(x: 30)
+                    .offset(x: 24)
 
             }
         }
@@ -229,10 +258,10 @@ private struct ScanningNote: View {
         Rectangle()
             .fill(Color.white.opacity(0.55))
             .overlay(Rectangle().fill(Color(red: 0.95, green: 0.9, blue: 0.75).opacity(0.35)))
-            .frame(width: 92, height: 26)
+            .frame(width: 68, height: 20)
             .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
             .rotationEffect(.degrees(4))
-            .offset(y: -11)
+            .offset(y: -8)
     }
 
     private enum LaserPart { case glow, beam }

@@ -130,6 +130,7 @@ struct HistoryView: View {
 private struct HistoryCompletionRow: View {
     let task: CareTask
     let completion: Completion
+    @State private var lightbox: LightboxItem?
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -150,11 +151,18 @@ private struct HistoryCompletionRow: View {
                     Text(completion.note).font(.bouba(.subhead))
                 }
                 if let photo = completion.photo {
-                    PhotoView(photo: photo)
-                        .frame(height: 180)
-                        .frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .padding(.top, 4)
+                    Button {
+                        lightbox = LightboxItem(photos: [photo], index: 0)
+                    } label: {
+                        PhotoView(photo: photo)
+                            .frame(height: 180)
+                            .frame(maxWidth: .infinity)
+                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("Photo")
+                    .padding(.top, 4)
+                    .photoLightbox($lightbox)
                 }
             }
             Spacer(minLength: 0)
@@ -184,6 +192,7 @@ private struct VisitRow: View {
 
 struct UpdateCard: View {
     let update: PetUpdate
+    @State private var lightbox: LightboxItem?
     private let grid = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
 
     var body: some View {
@@ -201,16 +210,20 @@ struct UpdateCard: View {
             }
 
             if update.photos.count == 1, let photo = update.photos.first {
-                PhotoView(photo: photo)
-                    .frame(height: 240)
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                photoButton(photo, index: 0) {
+                    PhotoView(photo: photo)
+                        .frame(height: 240)
+                        .frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                }
             } else if update.photos.count > 1 {
                 LazyVGrid(columns: grid, spacing: 6) {
-                    ForEach(update.photos) { photo in
-                        PhotoView(photo: photo)
-                            .frame(height: 160)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    ForEach(Array(update.photos.enumerated()), id: \.element.id) { i, photo in
+                        photoButton(photo, index: i) {
+                            PhotoView(photo: photo)
+                                .frame(height: 160)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
                     }
                 }
             }
@@ -220,6 +233,15 @@ struct UpdateCard: View {
             }
         }
         .staticCard()
+        .photoLightbox($lightbox)
+    }
+
+    private func photoButton<L: View>(_ photo: Photo, index: Int, @ViewBuilder label: () -> L) -> some View {
+        Button {
+            lightbox = LightboxItem(photos: update.photos, index: index)
+        } label: { label() }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("Photo \(index + 1) of \(update.photos.count)")
     }
 }
 
@@ -229,47 +251,15 @@ struct PostUpdateSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    @State private var items: [PhotosPickerItem] = []
-    @State private var images: [UIImage] = []
+    @State private var photos: [Photo] = []
     @State private var text = ""
     @State private var mood: String?
-
-    private let grid = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    PhotosPicker(selection: $items, maxSelectionCount: 6, matching: .images) {
-                        if images.isEmpty {
-                            VStack(spacing: 10) {
-                                Image("photos")
-                                    .font(.system(size: 34))
-                                Text("Add photos of \(store.pet.name)")
-                                    .font(.bouba(.callout, .semibold))
-                            }
-                            .foregroundStyle(Color.textSecondary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 180)
-                            .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        } else {
-                            LazyVGrid(columns: grid, spacing: 8) {
-                                ForEach(images.indices, id: \.self) { i in
-                                    // Fill a fixed cell rather than sizing the image: a wide photo set to
-                                    // fill 110pt tall overflowed its column and pushed the grid off the edge.
-                                    Color.clear
-                                        .frame(height: 110)
-                                        .frame(maxWidth: .infinity)
-                                        .overlay { Image(uiImage: images[i]).resizable().scaledToFill() }
-                                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                }
-                            }
-                        }
-                    }
-                    .buttonStyle(PressableStyle())
-                    // The picker sizes to its label, so pin it to the full width and the leading edge,
-                    // in line with the mood chips and note below.
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    EditablePhotoGrid(photos: $photos, maxCount: 6, emptyTitle: "Add photos of \(store.pet.name)")
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("How's \(store.pet.name) doing?").font(.bouba(.body, .semibold))
@@ -296,23 +286,11 @@ struct PostUpdateSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Post", icon: "paper-plane") {
                         store.post(PetUpdate(date: Date(), by: store.currentUserName, text: text, mood: mood,
-                                             photos: images.map { Photo(image: $0) }))
+                                             photos: photos))
                         dismiss()
                     }
-                    .disabled(images.isEmpty && text.isEmpty && mood == nil)
+                    .disabled(photos.isEmpty && text.isEmpty && mood == nil)
                     .tint(Color.boubaOrange)
-                }
-            }
-            .onChange(of: items) { _, newItems in
-                Task {
-                    var loaded: [UIImage] = []
-                    for item in newItems {
-                        if let data = try? await item.loadTransferable(type: Data.self),
-                           let image = UIImage(data: data) {
-                            loaded.append(image)
-                        }
-                    }
-                    images = loaded
                 }
             }
         }

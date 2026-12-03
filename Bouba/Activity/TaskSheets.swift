@@ -3,22 +3,73 @@ import PhotosUI
 
 // MARK: - Task detail
 
+extension View {
+    /// Presents `TaskDetailSheet` for `task`, opened at exactly the height of its content.
+    func taskDetailSheet(_ task: Binding<CareTask?>) -> some View {
+        modifier(TaskDetailPresenter(task: task))
+    }
+}
+
+/// A sheet only honors the detents it has when it first presents; changing them afterwards
+/// (as the content measures itself) is ignored and it stays at medium. So this lays out an
+/// invisible copy of the content first, then presents the sheet already sized to it.
+private struct TaskDetailPresenter: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @Binding var task: CareTask?
+    @State private var measuring = false
+    @State private var shown: CareTask?
+    @State private var contentHeight: CGFloat?
+
+    func body(content: Content) -> some View {
+        content
+            .background(alignment: .top) {
+                if measuring, let task, let live = store.task(task.id) {
+                    TaskDetailBody(task: live)
+                        .padding(.horizontal, TaskDetailSheet.sideInset)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hidden()
+                        .allowsHitTesting(false)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            guard measuring else { return }
+                            measuring = false
+                            contentHeight = height
+                            shown = task
+                        }
+                }
+            }
+            .onChange(of: task?.id) { _, id in measuring = id != nil && shown == nil }
+            .sheet(item: $shown, onDismiss: { task = nil }) { task in
+                TaskDetailSheet(taskID: task.id, contentHeight: contentHeight).solidSheet()
+            }
+    }
+}
+
 struct TaskDetailSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let taskID: UUID
+    /// The content's height, measured before presenting, so short tasks open hugging it.
+    var contentHeight: CGFloat? = nil
 
     @State private var editing: CareTask?
     @State private var detailsFor: CompletionToast?
-    /// Full height of the scroll content plus its insets, so the sheet can hug it.
-    @State private var fittedHeight: CGFloat?
-    @State private var detent: PresentationDetent = .medium
+
+    /// The floating sheet's inset from each screen edge, so the measuring copy wraps text the same.
+    static let sideInset: CGFloat = 9
+    /// Added to the content's height for a sheet that hugs it: the inline nav bar and drag
+    /// indicator above (~66pt), less the ~22pt the floating sheet adds below a `.height` detent,
+    /// leaving the content's own 20pt padding as the bottom margin. Measured on iOS 27.
+    private static let chromeHeight: CGFloat = 44
 
     var body: some View {
         NavigationStack {
             Group {
                 if let task = store.task(taskID) {
-                    content(task)
+                    ScrollView {
+                        TaskDetailBody(task: task) { detailsFor = $0 }
+                    }
+                    // The content's own 20pt bottom padding is the margin, so skip the bottom safe area.
+                    .ignoresSafeArea(.container, edges: .bottom)
                 } else {
                     ContentUnavailableView("Task removed", image: "trash")
                 }
@@ -44,113 +95,123 @@ struct TaskDetailSheet: View {
                 .solidSheet()
             }
         }
-        .presentationDetents([smallDetent, .large], selection: $detent)
+        .presentationDetents([smallDetent, .large])
         .presentationDragIndicator(.visible)
-    }
-
-    /// Half the screen, the system's medium height.
-    private var halfScreen: CGFloat {
-        let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }.first
-        return (screen ?? 874) / 2
     }
 
     /// Opens small: hugging short content, or at half height when there's more, then drags up to full.
     private var smallDetent: PresentationDetent {
-        guard let fittedHeight, fittedHeight < halfScreen else { return .medium }
-        return .height(fittedHeight)
+        guard let contentHeight else { return .medium }
+        let fitted = (contentHeight + Self.chromeHeight).rounded()
+        let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }.first ?? 874
+        return fitted < screen / 2 ? .height(fitted) : .medium
     }
+}
 
-    private func content(_ task: CareTask) -> some View {
+/// The detail sheet's content, also laid out invisibly beforehand to size the sheet.
+private struct TaskDetailBody: View {
+    @Environment(AppStore.self) private var store
+    let task: CareTask
+    var onDetails: (CompletionToast) -> Void = { _ in }
+    @State private var lightbox: LightboxItem?
+
+    var body: some View {
         let today = store.selectedDate
         let done = task.completion(on: today)
         let isFuture = today.startOfDay > Date().startOfDay
 
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 12) {
-                    IconTile(kind: task.kind, size: 50)
-                    // The schedule is the headline; timing is a quieter note under it, in orange
-                    // (plus its own icon and words) only when it has to happen on time.
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Daily at \(task.timeString)")
-                            .font(.bouba(.body, .semibold))
-                        HStack(spacing: 4) {
-                            Image(task.isTimeSensitive ? "clock-alert" : "clock")
-                            Text(task.isTimeSensitive ? "Time sensitive" : "Flexible timing")
-                        }
-                        .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(task.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
-                        .accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 12) {
+                IconTile(kind: task.kind, size: 50)
+                // The schedule is the headline; timing is a quieter note under it, in orange
+                // (plus its own icon and words) only when it has to happen on time.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Daily at \(task.timeString)")
+                        .font(.bouba(.body, .semibold))
+                    HStack(spacing: 4) {
+                        Image(task.isTimeSensitive ? "clock-alert" : "clock")
+                        Text(task.isTimeSensitive ? "Time sensitive" : "Flexible timing")
                     }
-                }
-
-                if !task.amount.isEmpty || !task.instructions.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if !task.amount.isEmpty {
-                            KeyValueRow(symbol: "weight", label: "Amount", value: task.amount)
-                        }
-                        if !task.instructions.isEmpty {
-                            KeyValueRow(symbol: "quote", label: "How to", value: task.instructions)
-                        }
-                    }
-                    .staticCard()
-                }
-
-                if let done {
-                    HStack(spacing: 10) {
-                        Image("check-circle").foregroundStyle(Color.boubaGreen)
-                        Text("Done by \(done.by) at \(done.date.timeString)")
-                            .font(.bouba(.subhead, .semibold))
-                            .foregroundStyle(Color.onGreenTint)
-                        Spacer()
-                        Button("Add details") {
-                            detailsFor = CompletionToast(taskID: task.id, completionID: done.id, title: task.title)
-                        }
-                        .font(.bouba(.footnote, .semibold))
-                        .buttonStyle(.glass)
-                    }
-                    .padding(14)
-                    .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                } else if !isFuture {
-                    PrimaryButton(title: "Mark complete", icon: "check-circle") {
-                        withAnimation {
-                            if let id = store.complete(task.id) {
-                                detailsFor = CompletionToast(taskID: task.id, completionID: id, title: task.title)
-                            }
-                        }
-                    }
-                }
-
-                let history = task.completions.filter { $0.date <= Date() }.sorted { $0.date > $1.date }.prefix(8)
-                if !history.isEmpty {
-                    Text("Recent").font(.bouba(.title3)).padding(.top, 4)
-                    // Laid out like the notifications list: plain rows split by hairlines, no card.
-                    VStack(spacing: 0) {
-                        ForEach(Array(history)) { c in
-                            if c.id != history.first?.id { Hairline() }
-                            CompletionRow(completion: c)
-                                .padding(.vertical, 12)
-                        }
-                    }
-                    .padding(.top, -8)
+                    .font(.boubaSecondary(.subhead))
+                    .foregroundStyle(task.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
+                    .accessibilityElement(children: .combine)
                 }
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if !task.amount.isEmpty || !task.instructions.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    if !task.amount.isEmpty {
+                        KeyValueRow(symbol: "weight", label: "Amount", value: task.amount)
+                    }
+                    if !task.instructions.isEmpty {
+                        KeyValueRow(symbol: "quote", label: "How to", value: task.instructions)
+                    }
+                }
+                .staticCard()
+            }
+
+            if !task.photos.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(task.photos.enumerated()), id: \.element.id) { i, photo in
+                            Button {
+                                lightbox = LightboxItem(photos: task.photos, index: i)
+                            } label: {
+                                PhotoView(photo: photo)
+                                    .frame(width: 110, height: 110)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityLabel("Photo \(i + 1) of \(task.photos.count)")
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+                .photoLightbox($lightbox)
+            }
+
+            if let done {
+                HStack(spacing: 10) {
+                    Image("check-circle").foregroundStyle(Color.boubaGreen)
+                    Text("Done by \(done.by) at \(done.date.timeString)")
+                        .font(.bouba(.subhead, .semibold))
+                        .foregroundStyle(Color.onGreenTint)
+                    Spacer()
+                    Button("Add details") {
+                        onDetails(CompletionToast(taskID: task.id, completionID: done.id, title: task.title))
+                    }
+                    .font(.bouba(.footnote, .semibold))
+                    .buttonStyle(.glass)
+                }
+                .padding(14)
+                .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            } else if !isFuture {
+                PrimaryButton(title: "Mark complete", icon: "check-circle") {
+                    withAnimation {
+                        if let id = store.complete(task.id) {
+                            onDetails(CompletionToast(taskID: task.id, completionID: id, title: task.title))
+                        }
+                    }
+                }
+            }
+
+            let history = task.completions.filter { $0.date <= Date() }.sorted { $0.date > $1.date }.prefix(8)
+            if !history.isEmpty {
+                Text("Recent").font(.bouba(.title3)).padding(.top, 4)
+                // Laid out like the notifications list: plain rows split by hairlines, no card.
+                VStack(spacing: 0) {
+                    ForEach(Array(history)) { c in
+                        if c.id != history.first?.id { Hairline() }
+                        CompletionRow(completion: c)
+                            .padding(.vertical, 12)
+                    }
+                }
+                .padding(.top, -8)
+            }
         }
-        // The content's own 20pt bottom padding is the margin; adding the bottom safe area on top
-        // of it left a band of empty space under short content (e.g. just "Mark complete").
-        .ignoresSafeArea(.container, edges: .bottom)
-        // Measure the content so short tasks can open at exactly their height.
-        .onScrollGeometryChange(for: CGFloat.self) { geo in
-            geo.contentSize.height + geo.contentInsets.top
-        } action: { _, height in
-            let height = height.rounded()
-            guard height != fittedHeight else { return }
-            fittedHeight = height
-            // Follow the content while small, but leave it alone once someone drags it up.
-            if detent != .large { detent = smallDetent }
-        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -278,6 +339,10 @@ struct TaskEditorSheet: View {
                         .fieldStyle()
                 }
 
+                FormGroup("Photos") {
+                    EditablePhotoGrid(photos: $task.photos, maxCount: 6, emptyTitle: "Add photos", emptyHeight: 140)
+                }
+
                 if !isNew {
                     CardRows {
                         Button(role: .destructive) {
@@ -377,7 +442,12 @@ struct CompletionDetailsSheet: View {
                                 .foregroundStyle(Color.textSecondary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 140)
-                                .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                        .strokeBorder(Color(.systemGray3),
+                                                      style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [10, 8]))
+                                }
                             }
                         }
                         .buttonStyle(PressableStyle())

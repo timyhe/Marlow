@@ -154,7 +154,7 @@ struct MeetThePetView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
         }
-        .background(OnboardingBackground())
+        .background(Color.pageBackground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbar {
@@ -173,15 +173,13 @@ struct MeetThePetView: View {
         Button {
             withAnimation(flip) { page -= 1 }
         } label: {
-            Image("chevron-left")
+            Text("Back")
                 .font(.bouba(.title3))
-                .fontWeight(.semibold)
                 .foregroundStyle(.primary)
-                .frame(width: 30)
+                .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
         }
         .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
         .controlSize(.large)
         .disabled(page == 0)
         .accessibilityLabel("Previous card")
@@ -288,12 +286,14 @@ struct MeetThePetView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .accessibilityLabel("Photo of \(pet.name)")
                 .padding(.vertical, 4)
-            Text(pet.subtitle)
-                .font(.bouba(.body, .semibold))
-            if let personality = pet.notes.first {
-                Text(personality.body)
-                    .font(.boubaSecondary(.body))
-                    .foregroundStyle(Color.textSecondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(pet.subtitle)
+                    .font(.bouba(.body, .semibold))
+                if let personality = pet.notes.first {
+                    Text(personality.body)
+                        .font(.boubaSecondary(.body))
+                        .foregroundStyle(Color.textSecondary)
+                }
             }
         }
     }
@@ -361,6 +361,12 @@ struct MeetThePetView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             KeyValueRow(symbol: "cross-box", label: "Vet", value: "\(pet.vet.clinic)\n\(pet.vet.phone)")
+            if !pet.vet.address.isEmpty {
+                KeyValueRow(symbol: "map-pin", label: "Clinic address", value: pet.vet.address, copyable: true)
+            }
+            if !pet.medical.isEmpty {
+                KeyValueRow(symbol: "pill", label: "Medical notes", value: pet.medical)
+            }
         }
     }
 }
@@ -383,7 +389,7 @@ private struct MeetCard<Content: View>: View {
         }
         .padding(22)
         // Room at the bottom for the progress pill in the corner.
-        .padding(.bottom, 24)
+        .padding(.bottom, 40)
         .frame(maxWidth: .infinity, alignment: .leading)
 
         if measuring {

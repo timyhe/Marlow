@@ -213,11 +213,16 @@ struct PrimaryButton: View {
     let title: String
     /// One of the app's icons (Assets.xcassets/Icons), shown before the title.
     var icon: String? = nil
-    /// Shows a spinner beside the title. Pair it with `.disabled` so the button can't be tapped twice.
+    /// Shows a spinner beside the title. Pair it with `.disabled`: the button grays out and can't be tapped twice,
+    /// while the spinner stays legible.
     var isLoading = false
     /// The tap's haptic. Pass nil when the result decides the haptic instead (success or error).
     var haptic: BoubaHaptic? = .boubaPrimary
     var action: () -> Void
+
+    @Environment(\.isEnabled) private var isEnabled
+    /// One color for the title and spinner, so they always match: white on orange, gray on the disabled fill.
+    private var contentColor: Color { isEnabled ? .white : Color(.secondaryLabel) }
 
     var body: some View {
         Button {
@@ -226,17 +231,18 @@ struct PrimaryButton: View {
         } label: {
             HStack(spacing: 8) {
                 if isLoading {
-                    // Same color as the label beside it, so it reads on the gray disabled fill.
+                    // Matches the title. Opted out of the disabled look, which would fade it further.
                     ProgressView()
                         .controlSize(.small)
-                        .tint(.white)
+                        .tint(contentColor)
+                        .environment(\.isEnabled, true)
                 } else if let icon {
                     Image(icon)
                 }
                 Text(title)
             }
             .font(.bouba(.title3))
-            .foregroundStyle(.white)
+            .foregroundStyle(contentColor)
             // Text swaps (Next → Done) land instantly instead of cross-fading.
             .contentTransition(.identity)
             .frame(maxWidth: .infinity)
@@ -245,10 +251,7 @@ struct PrimaryButton: View {
         .buttonStyle(.glassProminent)
         .tint(Color.boubaOrange)
         .controlSize(.large)
-        // While loading it's busy, not unavailable: keep the dark fill so the spinner reads,
-        // and block taps instead of graying the button out.
-        .transformEnvironment(\.isEnabled) { if isLoading { $0 = true } }
-        .allowsHitTesting(!isLoading)
+        .allowsHitTesting(!isLoading) // in case a caller forgets `.disabled`
         .onAppear { Haptics.prepare() }
     }
 }
@@ -782,6 +785,36 @@ struct MenuRow<Value: Hashable, Options: View>: View {
                 .pickerStyle(.menu)
         }
         .formRow()
+    }
+}
+
+/// Every vet permission as its own selectable card, in onboarding and the pet's edit sheet.
+struct VetPermissionPicker: View {
+    let petName: String
+    @Binding var selection: VetPermission
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("If \(petName) seems unwell, a caretaker can…").font(.bouba(.body, .semibold))
+            ForEach(VetPermission.allCases) { p in
+                SelectionCard(isSelected: selection == p, radius: 18, padding: 14) {
+                    selection = p
+                } content: {
+                    HStack(spacing: 14) {
+                        Image(p.symbol)
+                            .font(.system(size: 20))
+                            .foregroundStyle(Color.boubaOrange)
+                            .frame(width: 30)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
+                            Text(p.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                }
+            }
+            .boubaFeedback(.boubaSelect, trigger: selection)
+        }
     }
 }
 

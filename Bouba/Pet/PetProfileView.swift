@@ -260,17 +260,17 @@ struct EditPetSheet: View {
                 .buttonStyle(CardPressStyle())
                 .frame(maxWidth: .infinity)
 
-                FormGroup("Basics") {
+                FormGroup("") {
                     TextField("Name", text: $draft.name)
                         .textInputAutocapitalization(.words)
                         .labeledField("Name")
                     TextField("Goldendoodle", text: $draft.breed).labeledField("Breed")
                     CardRows {
-                        MenuRow("Species", selection: $draft.species) {
-                            ForEach(Species.allCases) { Label($0.label, image: $0.symbol).tag($0) }
-                        }
+                        speciesRow
                         FormDivider()
-                        Stepper("Age: \(draft.age) yr\(draft.age == 1 ? "" : "s")", value: $draft.age, in: 0...30)
+                        Stepper("\(draft.age) yr\(draft.age == 1 ? "" : "s")", value: $draft.age, in: 0...30)
+                            .accessibilityLabel("Age")
+                            .accessibilityValue("\(draft.age) year\(draft.age == 1 ? "" : "s")")
                             .formRow()
                         FormDivider()
                         SegmentedPicker(selection: $draft.size, options: PetSize.allCases.map { ($0.label, $0) })
@@ -335,23 +335,20 @@ struct EditPetSheet: View {
                     }
                 }
 
-                FormGroup("Getting in",
+                FormGroup("",
                           footer: Text("Starts from the shared details on the Me tab. Change a field to set it for \(draft.name) only, or clear it to go back to the shared one.")) {
                     HomeAccessFields(home: $draft.home)
                 }
 
-                FormGroup("Vet & emergency",
+                FormGroup("",
                           footer: Text("Caretakers find this under Emergency info when they tap \(store.pet.name)'s photo on the Activity screen.")) {
                     TextField("Clinic name", text: $draft.vet.clinic).labeledField("Vet clinic")
                     TextField("(555) 555-5555", text: $draft.vet.phone)
                         .keyboardType(.phonePad)
                         .labeledField("Vet phone")
                     TextField("Street, city", text: $draft.vet.address).labeledField("Vet address")
-                    CardRows {
-                        MenuRow("If something's wrong", selection: $draft.vet.permission) {
-                            ForEach(VetPermission.allCases) { Text($0.label).tag($0) }
-                        }
-                    }
+                    VetPermissionPicker(petName: draft.name, selection: $draft.vet.permission)
+                        .padding(.vertical, 6)
                     TextField("Conditions, allergies, meds", text: $draft.medical, axis: .vertical).labeledField("Medical notes")
                 }
             }
@@ -382,6 +379,30 @@ struct EditPetSheet: View {
                 }
             }
         }
+    }
+
+    /// Like `MenuRow`, with its own label so the species icon gets room beside the name.
+    private var speciesRow: some View {
+        HStack {
+            Text("Species")
+            Spacer(minLength: 8)
+            Menu {
+                Picker("Species", selection: $draft.species) {
+                    ForEach(Species.allCases) { Label($0.label, image: $0.symbol).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(draft.species.symbol)
+                    Text(draft.species.label)
+                    Image("chevron-up-down").font(.system(size: 13, weight: .semibold))
+                }
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Species")
+            .accessibilityValue(draft.species.label)
+        }
+        .formRow()
     }
 
     private func addAvoid() {

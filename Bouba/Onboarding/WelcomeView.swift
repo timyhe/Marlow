@@ -13,6 +13,7 @@ struct OnboardingBackground: View {
 // MARK: - Welcome / sign in
 
 struct WelcomeView: View {
+    @Environment(AppStore.self) private var store
     @State private var path: [OnboardingRoute] = []
 
     var body: some View {
@@ -53,7 +54,11 @@ struct WelcomeView: View {
             .navigationDestination(for: OnboardingRoute.self) { route in
                 switch route {
                 case .phone: PhoneEntryView(path: $path)
-                case .verify(let phone): VerifyCodeView(phone: phone, path: $path)
+                case .verify(let phone):
+                    VerifyCodeView(phone: phone) {
+                        store.pendingSignInPhone = phone
+                        path.append(.name)
+                    }
                 case .name: NameEntryView(path: $path)
                 case .choice(let name): RoleChoiceView(name: name, path: $path)
                 case .createPet: CreatePetFlow()

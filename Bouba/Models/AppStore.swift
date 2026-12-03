@@ -22,6 +22,10 @@ final class AppStore {
     var appearance: AppAppearance = AppAppearance(rawValue: UserDefaults.standard.string(forKey: AppAppearance.storageKey) ?? "") ?? .system {
         didSet { UserDefaults.standard.set(appearance.rawValue, forKey: AppAppearance.storageKey) }
     }
+    /// Grid or list for the Activity page's tasks; set on the Me tab. Saved, so it survives relaunch.
+    var activityLayout: ActivityLayout = ActivityLayout(rawValue: UserDefaults.standard.string(forKey: ActivityLayout.storageKey) ?? "") ?? .grid {
+        didSet { UserDefaults.standard.set(activityLayout.rawValue, forKey: ActivityLayout.storageKey) }
+    }
     /// Meet the pet is shown from the root during onboarding, so finishing can swap
     /// to the app underneath and slide the modal down to reveal it.
     var showingMeet = false
@@ -79,6 +83,13 @@ final class AppStore {
     /// The owner and the sitter are separate people, so each keeps their own.
     var ownerImage: UIImage?
     var sitterImage: UIImage?
+    /// Each person's sign-in number as 10 digits (US, the +1 is implied). Changed from Edit profile,
+    /// only after a code sent to the new number is entered.
+    var ownerPhone = "9175550101"
+    var sitterPhone = "9175550188"
+    /// The number verified during onboarding, before it's known whether they're an owner or a sitter.
+    /// Applied by `startAsOwner` or `joinAsCaretaker`.
+    var pendingSignInPhone: String?
     /// The owner's Getting in details, shared by every pet. Edited on the Me tab; a pet's own
     /// `home` only holds the fields it changes.
     var sharedHome = HomeAccess(address: "27-14 Jackson Ave, Apt 5C\nLong Island City, NY",
@@ -109,6 +120,17 @@ final class AppStore {
     var currentUserImage: UIImage? {
         get { isOwner ? ownerImage : sitterImage }
         set { if isOwner { ownerImage = newValue } else { sitterImage = newValue } }
+    }
+
+    /// Whoever is signed in's number, as 10 digits.
+    var currentUserPhone: String {
+        get { isOwner ? ownerPhone : sitterPhone }
+        set { if isOwner { ownerPhone = newValue } else { sitterPhone = newValue } }
+    }
+
+    private func applyPendingSignInPhone() {
+        if let phone = pendingSignInPhone { currentUserPhone = phone }
+        pendingSignInPhone = nil
     }
 
     func setOwnerName(_ newName: String) {
@@ -326,6 +348,7 @@ final class AppStore {
         selectedPetID = pets[0].id
         // Open on today, or the nearest day of the stay when it hasn't started or has ended.
         selectedDate = nearestViewableDay(to: Date())
+        applyPendingSignInPhone()
         hasOnboarded = true
     }
 
@@ -333,7 +356,27 @@ final class AppStore {
         selectedTab = 0
         role = .owner
         selectedDate = Date().startOfDay
+        applyPendingSignInPhone()
         hasOnboarded = true
+    }
+
+    /// Deletes the signed-in account and signs out. A sitter comes off every care team for good (unlike
+    /// `leavePet`, nothing is kept for rejoining). An owner's pets go with them; with no backend yet,
+    /// the sample pets are put back so the next sign-in has something to show.
+    func deleteAccount() {
+        if isOwner {
+            ownerImage = nil
+            let felix = AppStore.makeFelix()
+            pets = [felix, AppStore.makeMochi()]
+            selectedPetID = felix.id
+        } else {
+            for i in pets.indices { pets[i].caretakers.removeAll { $0.name == sitterName } }
+            leftCaretaker = nil
+            sitterImage = nil
+        }
+        selectedTab = 0
+        role = .owner
+        hasOnboarded = false
     }
 }
 

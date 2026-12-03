@@ -69,7 +69,7 @@ struct MeView: View {
                                     HStack(spacing: 3) {
                                         ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 4, height: 4) }
                                     }
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(Color.textSecondary)
                                         .frame(width: 44, height: 44)
                                         .contentShape(Rectangle())
                                 }
@@ -96,8 +96,14 @@ struct MeView: View {
                         }
                     }
 
+                    // Theme on top, then how the Activity page lays out tasks, split by a hairline.
                     InfoCard(title: "Appearance") {
                         AppearancePicker()
+                        // Edge to edge: out past the card's 18pt padding, with extra room above and below.
+                        Hairline()
+                            .padding(.horizontal, -18)
+                            .padding(.vertical, 8)
+                        ActivityLayoutPicker()
                     }
 
                     section("Notifications") {
@@ -207,66 +213,77 @@ struct MeView: View {
 
 // MARK: - Edit profile
 
-/// Change your name and photo. Nothing is saved until Save, so Cancel leaves everything as it was.
+/// Change your name, photo and number, or delete your account. Nothing is saved until Save, so Cancel
+/// leaves everything as it was. A new number has to be confirmed with a code texted to it first;
+/// backing out of the code screen saves nothing.
 private struct EditProfileView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
+    @State private var phone = ""
     @State private var image: UIImage?
     @State private var photoItem: PhotosPickerItem?
     @State private var loaded = false
+    @State private var confirmingPhone = false
+    @State private var confirmingDelete = false
+    /// The second check: "DELETE" has to be typed before the delete button turns on.
+    @State private var typingDelete = false
+    @State private var typedDelete = ""
     @FocusState private var nameFocused: Bool
+    @FocusState private var phoneFocused: Bool
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var phoneDigits: String { String(phone.filter(\.isNumber).prefix(10)) }
+    private var phoneChanged: Bool { phoneDigits != store.currentUserPhone }
+    private var canSave: Bool { !trimmed.isEmpty && phoneDigits.count == 10 }
 
     var body: some View {
-        VStack(spacing: 24) {
-            VStack(spacing: 12) {
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    ZStack(alignment: .bottomTrailing) {
-                        InitialsAvatar(name: trimmed.isEmpty ? store.currentUserName : trimmed,
-                                       color: store.isOwner ? .boubaOrange : .purple, size: 120,
-                                       photo: store.currentUserBundledPhoto, customImage: image)
-                        Image("camera")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color(.systemGray))
-                            .frame(width: 32, height: 32)
-                            .background(Color(.systemGray5), in: Circle())
-                            .padding(3)
-                            .background(Color(.systemBackground), in: Circle())
+        // The content is at least as tall as the sheet, so Delete account sits at the very bottom.
+        // Ignoring the keyboard keeps it there (under the keyboard) instead of riding up beside the fields.
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 24) {
+                    photoPicker
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Name").font(.bouba(.body, .semibold))
+                        TextField("Your name", text: $name)
+                            .textContentType(.givenName)
+                            .textInputAutocapitalization(.words)
+                            .autocorrectionDisabled()
+                            .focused($nameFocused)
+                            .submitLabel(.done)
+                            .onSubmit(save)
+                            .font(.bouba(.title3))
+                            .fieldStyle()
                     }
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("Change photo")
 
-                if image != nil {
-                    Button("Remove photo") {
-                        image = nil
-                        photoItem = nil
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Phone number").font(.bouba(.body, .semibold))
+                        PhoneNumberField(text: $phone, focused: $phoneFocused)
+                        Text(phoneChanged ? "We'll text a code to your new number to confirm it." : "Used to sign in.")
+                            .font(.boubaSecondary(.footnote))
+                            .foregroundStyle(Color.textSecondary)
+                            .padding(.horizontal, 4)
                     }
-                    .font(.bouba(.subhead, .semibold))
-                    .foregroundStyle(Color.dangerText)
+
+                    Spacer(minLength: 24)
+
+                    Button("Delete account", role: .destructive) { confirmingDelete = true }
+                        .font(.bouba(.callout, .semibold))
+                        .foregroundStyle(Color.dangerText)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+                .padding(.bottom, 8)
+                .frame(minHeight: geo.size.height)
             }
-            .frame(maxWidth: .infinity)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Name").font(.bouba(.body, .semibold))
-                TextField("Your name", text: $name)
-                    .textContentType(.givenName)
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
-                    .focused($nameFocused)
-                    .submitLabel(.done)
-                    .onSubmit(save)
-                    .font(.bouba(.title3))
-                    .fieldStyle()
-            }
-
-            Spacer()
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .padding(24)
+        .ignoresSafeArea(.keyboard)
         .background(Color(.systemBackground))
         .navigationTitle("Edit profile")
         .navigationBarTitleDisplayMode(.inline)
@@ -278,13 +295,43 @@ private struct EditProfileView: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save", action: save)
                     .font(.bouba(.callout, .semibold))
-                    .disabled(trimmed.isEmpty)
+                    .disabled(!canSave)
             }
+        }
+        .navigationDestination(isPresented: $confirmingPhone) {
+            VerifyCodeView(phone: phoneDigits) {
+                commit()
+                dismiss()
+            }
+        }
+        .confirmationDialog("Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete account", role: .destructive) {
+                typedDelete = ""
+                typingDelete = true
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(deleteMessage)
+        }
+        .alert("Type \u{201C}DELETE\u{201D} to confirm", isPresented: $typingDelete) {
+            TextField("DELETE", text: $typedDelete)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+            Button("Delete account", role: .destructive) {
+                guard deleteTyped else { return }
+                dismiss()
+                store.deleteAccount()
+            }
+            .disabled(!deleteTyped)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your account will be deleted right away.")
         }
         .onAppear {
             guard !loaded else { return }
             loaded = true
             name = store.currentUserName
+            phone = store.currentUserPhone
             image = store.currentUserImage
         }
         .onChange(of: photoItem) { _, item in
@@ -298,11 +345,66 @@ private struct EditProfileView: View {
         }
     }
 
+    private var photoPicker: some View {
+        VStack(spacing: 12) {
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                ZStack(alignment: .bottomTrailing) {
+                    InitialsAvatar(name: trimmed.isEmpty ? store.currentUserName : trimmed,
+                                   color: store.isOwner ? .boubaOrange : .purple, size: 120,
+                                   photo: store.currentUserBundledPhoto, customImage: image)
+                    Image("camera")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color(.systemGray))
+                        .frame(width: 32, height: 32)
+                        .background(Color(.systemGray5), in: Circle())
+                        .padding(3)
+                        .background(Color(.systemBackground), in: Circle())
+                }
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Change photo")
+
+            if image != nil {
+                Button("Remove photo") {
+                    image = nil
+                    photoItem = nil
+                }
+                .font(.bouba(.subhead, .semibold))
+                .foregroundStyle(Color.dangerText)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var deleteTyped: Bool {
+        typedDelete.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("DELETE") == .orderedSame
+    }
+
+    private var deleteMessage: String {
+        if store.isOwner {
+            "Your pets, their routines, history and care teams will be deleted for everyone. This can’t be undone."
+        } else {
+            "You’ll be removed from \(store.pets[0].name)’s care team and signed out. This can’t be undone."
+        }
+    }
+
+    /// A new number goes to the code screen first; everything else saves straight away.
     private func save() {
-        guard !trimmed.isEmpty else { return }
+        guard canSave else { return }
+        if phoneChanged {
+            nameFocused = false
+            phoneFocused = false
+            confirmingPhone = true
+        } else {
+            commit()
+            dismiss()
+        }
+    }
+
+    private func commit() {
         store.setCurrentUserName(trimmed)
         store.currentUserImage = image
-        dismiss()
+        store.currentUserPhone = phoneDigits
     }
 }
 
@@ -380,12 +482,52 @@ private struct AppearanceTile: View {
     let isSelected: Bool
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        VStack(spacing: 6) {
+        SettingTile(title: option.title, isSelected: isSelected) {
             Image(option.icon)
                 .font(.system(size: 22, weight: .semibold))
+        }
+    }
+}
+
+/// Grid or List for the Activity page, as two tiles that look and behave like the theme tiles.
+private struct ActivityLayoutPicker: View {
+    @Environment(AppStore.self) private var store
+    private var layout: ActivityLayout { store.activityLayout }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(ActivityLayout.allCases) { option in
+                let selected = option == layout
+                Button {
+                    store.activityLayout = option
+                } label: {
+                    SettingTile(title: option.title, isSelected: selected) {
+                        LayoutGlyph(layout: option)
+                    }
+                }
+                .buttonStyle(InstantSelectStyle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(option.title) layout")
+                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .boubaFeedback(.boubaSelect, trigger: layout)
+    }
+}
+
+/// A white tile with an icon over a label. Selected, the gray border becomes an orange ring and
+/// the icon and label turn orange.
+private struct SettingTile<Icon: View>: View {
+    let title: String
+    let isSelected: Bool
+    @ViewBuilder var icon: Icon
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        VStack(spacing: 6) {
+            icon
                 .foregroundStyle(isSelected ? Color.boubaOrange : Color.textTertiary)
-            Text(option.title)
+            Text(title)
                 .font(.bouba(.subhead, .semibold))
                 .foregroundStyle(isSelected ? Color.boubaOrangeText : Color.textSecondary)
                 .lineLimit(1)
@@ -400,6 +542,49 @@ private struct AppearanceTile: View {
         }
         .instantSelection()
         .contentShape(shape)
+    }
+}
+
+/// Small drawings of the two layouts, sized to sit where the theme tiles' icons do:
+/// four squares for the grid, three rows for the list.
+private struct LayoutGlyph: View {
+    let layout: ActivityLayout
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 24
+
+    var body: some View {
+        let gap = size * 0.14
+        let cell = (size - gap) / 2
+        Group {
+            switch layout {
+            case .grid:
+                VStack(spacing: gap) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        HStack(spacing: gap) {
+                            ForEach(0..<2, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: cell * 0.3, style: .continuous)
+                                    .frame(width: cell, height: cell)
+                            }
+                        }
+                    }
+                }
+            case .list:
+                let row = (size - gap * 2) / 3
+                VStack(spacing: gap) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        HStack(spacing: gap) {
+                            RoundedRectangle(cornerRadius: row * 0.3, style: .continuous)
+                                .frame(width: row, height: row)
+                            Capsule()
+                                .frame(height: row * 0.55)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        // Matches the outline icons' visual height in the theme tiles.
+        .frame(height: 28)
+        .accessibilityHidden(true)
     }
 }
 

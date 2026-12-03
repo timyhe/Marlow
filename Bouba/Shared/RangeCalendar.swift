@@ -128,6 +128,9 @@ struct RangeCalendar: View {
                     rangeBand(isStart: isStart, isEnd: isEnd, inRange: inRange)
                 }
                 .contentShape(Rectangle())
+                // Selection snaps in: the circle, band and text all change in the same frame, even when
+                // a surrounding form or sheet animates. The press shrink sits outside, so it still animates.
+                .transaction { $0.animation = nil }
         }
         .buttonStyle(InstantSelectStyle())
         .disabled(isPast)

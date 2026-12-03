@@ -732,27 +732,7 @@ struct CreatePetFlow: View {
                 TextField("Vet phone", text: $vetPhone).keyboardType(.phonePad).fieldStyle()
             }
 
-            VStack(alignment: .leading, spacing: 10) {
-                Text("If \(displayName) seems unwell, a caretaker can…").font(.bouba(.body, .semibold))
-                ForEach(VetPermission.allCases) { p in
-                    SelectionCard(isSelected: permission == p, radius: 18, padding: 14) {
-                        permission = p
-                    } content: {
-                        HStack(spacing: 14) {
-                            Image(p.symbol)
-                                .font(.system(size: 20))
-                                .foregroundStyle(Color.boubaOrange)
-                                .frame(width: 30)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(p.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                                Text(p.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
-                                    .multilineTextAlignment(.leading)
-                            }
-                        }
-                    }
-                }
-                .boubaFeedback(.boubaSelect, trigger: permission)
-            }
+            VetPermissionPicker(petName: displayName, selection: $permission)
         }
     }
 

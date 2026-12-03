@@ -162,6 +162,8 @@ struct CareTask: Identifiable {
     var instructions: String = ""
     var isTimeSensitive: Bool = false
     var completions: [Completion] = []
+    /// Reference photos the owner adds in the editor: where the food is, how the leash goes on.
+    var photos: [Photo] = []
 
     var minutesOfDay: Int { hour * 60 + minute }
     var timeString: String { Date().at(hour: hour, minute: minute).timeString }

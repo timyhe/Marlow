@@ -31,53 +31,12 @@ struct PhoneEntryView: View {
                     .foregroundStyle(Color.textSecondary)
             }
 
-            HStack(spacing: 10) {
-                Text("🇺🇸 +1")
-                    .font(.bouba(.title3))
-                    .fieldStyle()
-
-                // The field holds raw digits (rewriting it while typing drops keystrokes);
-                // the formatted number is drawn on top.
-                ZStack(alignment: .leading) {
-                    TextField("", text: $text)
-                        .keyboardType(.phonePad)
-                        .textContentType(.telephoneNumber)
-                        .focused($focused)
-                        .foregroundStyle(.clear)
-                        .tint(.clear)
-                        .onChange(of: text) { oldValue, newValue in
-                            // Only rewrite on overflow, so normal typing is never interrupted.
-                            let all = newValue.filter(\.isNumber)
-                            // Autofill or paste drops in a whole number at once, often with its
-                            // country code ("+1 (555) 555-5555"). The +1 sits beside the field, so keep
-                            // the last 10 digits. Typed one at a time, an 11th digit is just ignored.
-                            let pasted = newValue.count - oldValue.count > 1
-                            let clean = String(pasted && all.count > 10 ? all.suffix(10) : all.prefix(10))
-                            if clean != newValue { text = clean }
-                        }
-                    HStack(spacing: 1) {
-                        Text(digits.isEmpty ? "" : Self.format(digits))
-                        if focused {
-                            Capsule().fill(Color.ink).frame(width: 2, height: 24)
-                                .phaseAnimator([1.0, 0.0]) { view, phase in view.opacity(phase) }
-                                    animation: { _ in .easeInOut(duration: 0.5) }
-                        }
-                        if digits.isEmpty {
-                            Text("(555) 555-5555").foregroundStyle(Color.textSecondary)
-                        }
-                    }
-                    .allowsHitTesting(false)
-                }
-                .font(.bouba(.title3))
-                .contentShape(Rectangle())
-                .onTapGesture { focused = true }
-                .fieldStyle()
-            }
+            PhoneNumberField(text: $text, focused: $focused)
 
             Spacer()
 
             PrimaryButton(title: "Send code") {
-                path.append(.verify("+1 \(Self.format(digits))"))
+                path.append(.verify(digits))
             }
             .disabled(!isValid)
         }
@@ -93,11 +52,69 @@ struct PhoneEntryView: View {
     }
 }
 
+// MARK: - Phone field
+
+/// The +1 badge and a 10-digit number field drawn as (555) 555-5555. Used to sign in and to change
+/// the number from Edit profile. `text` holds raw digits only.
+struct PhoneNumberField: View {
+    @Binding var text: String
+    var focused: FocusState<Bool>.Binding
+
+    private var digits: String { String(text.filter(\.isNumber).prefix(10)) }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("🇺🇸 +1")
+                .font(.bouba(.title3))
+                .fieldStyle()
+
+            // The field holds raw digits (rewriting it while typing drops keystrokes);
+            // the formatted number is drawn on top.
+            ZStack(alignment: .leading) {
+                TextField("", text: $text)
+                    .keyboardType(.phonePad)
+                    .textContentType(.telephoneNumber)
+                    .focused(focused)
+                    .foregroundStyle(.clear)
+                    .tint(.clear)
+                    .onChange(of: text) { oldValue, newValue in
+                        // Only rewrite on overflow, so normal typing is never interrupted.
+                        let all = newValue.filter(\.isNumber)
+                        // Autofill or paste drops in a whole number at once, often with its
+                        // country code ("+1 (555) 555-5555"). The +1 sits beside the field, so keep
+                        // the last 10 digits. Typed one at a time, an 11th digit is just ignored.
+                        let pasted = newValue.count - oldValue.count > 1
+                        let clean = String(pasted && all.count > 10 ? all.suffix(10) : all.prefix(10))
+                        if clean != newValue { text = clean }
+                    }
+                HStack(spacing: 1) {
+                    Text(digits.isEmpty ? "" : PhoneEntryView.format(digits))
+                    if focused.wrappedValue {
+                        Capsule().fill(Color.ink).frame(width: 2, height: 24)
+                            .phaseAnimator([1.0, 0.0]) { view, phase in view.opacity(phase) }
+                                animation: { _ in .easeInOut(duration: 0.5) }
+                    }
+                    if digits.isEmpty {
+                        Text("(555) 555-5555").foregroundStyle(Color.textSecondary)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+            .font(.bouba(.title3))
+            .contentShape(Rectangle())
+            .onTapGesture { focused.wrappedValue = true }
+            .fieldStyle()
+        }
+    }
+}
+
 // MARK: - Verification code
 
 struct VerifyCodeView: View {
+    /// The number the code went to, as 10 digits.
     let phone: String
-    @Binding var path: [OnboardingRoute]
+    /// Runs once the code is accepted.
+    let onVerified: () -> Void
 
     @State private var code = ""
     @State private var verifying = false
@@ -114,7 +131,7 @@ struct VerifyCodeView: View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Enter the code").boubaFont(.largeTitle)
-                Text("Sent to \(phone)")
+                Text("Sent to +1 \(PhoneEntryView.format(phone))")
                     .font(.boubaSecondary(.body))
                     .foregroundStyle(Color.textSecondary)
             }
@@ -172,7 +189,11 @@ struct VerifyCodeView: View {
         .padding(24)
         .background(OnboardingBackground())
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { focused = true }
+        .onAppear {
+            // Coming back from the next screen: start over with a fresh code.
+            if verifying { verifying = false; code = "" }
+            focused = true
+        }
         .onReceive(timer) { _ in
             if secondsLeft > 0 { secondsLeft -= 1 }
         }
@@ -213,8 +234,9 @@ struct VerifyCodeView: View {
         verifying = true
         Task {
             try? await Task.sleep(for: .seconds(0.8))
-            verifying = false
-            path.append(.name)
+            // Stay in the verifying state through the push. Clearing it first re-enabled the
+            // button (the code is complete), flashing it orange for a frame. Reset in onAppear instead.
+            onVerified()
         }
     }
 }

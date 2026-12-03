@@ -8,7 +8,7 @@ struct CompletionToast: Identifiable, Equatable {
 }
 
 /// Home screen: today's care for the selected pet.
-/// The routine sits in a two-column grid sorted by time.
+/// The routine sits in a two-column grid, or one long list card (set on the Me tab).
 struct ActivityView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -232,7 +232,7 @@ struct ActivityView: View {
             .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
             .sheet(isPresented: $showNotifications) { NotificationsSheet().solidSheet() }
             .sheet(isPresented: $showPostUpdate) { PostUpdateSheet().solidSheet() }
-            .sheet(item: $detailTask) { task in TaskDetailSheet(taskID: task.id).solidSheet() }
+            .taskDetailSheet($detailTask)
             .sheet(item: $newTask) { task in TaskEditorSheet(task: task, isNew: true).solidSheet() }
             .sheet(item: $detailsFor) { info in
                 CompletionDetailsSheet(taskID: info.taskID, completionID: info.completionID)
@@ -455,12 +455,67 @@ struct ActivityView: View {
         }
     }
 
+    /// The list layout: every task as a row in one long card, split by hairlines, in the owner's order.
+    private func taskList(_ tasks: [CareTask], on date: Date, live: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return VStack(spacing: 0) {
+            ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
+                if index > 0 { Hairline() }
+                if live { tracked(taskRow(task, on: date), id: task.id) } else { taskRow(task, on: date) }
+            }
+            if store.isOwner {
+                Hairline()
+                addTaskRow
+            }
+        }
+        .background(Color(.systemBackground), in: shape)
+        .clipShape(shape)
+        .layeredShadow(shape)
+    }
+
+    private func taskRow(_ task: CareTask, on date: Date) -> some View {
+        TaskRow(
+            task: task,
+            date: date,
+            onComplete: { complete(task) },
+            onUndo: { withAnimation(.snappy) { store.undoCompletion(taskID: task.id, on: store.selectedDate) } },
+            onOpen: { detailTask = task }
+        )
+    }
+
+    /// The list's last row: a dashed tile where the icon sits, then "Add a task".
+    private var addTaskRow: some View {
+        Button { newTask = blankTask() } label: {
+            HStack(spacing: 14) {
+                Image("plus")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: TaskRow.iconSize, height: TaskRow.iconSize)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: TaskRow.iconSize * 0.3, style: .continuous)
+                            .strokeBorder(Color(.systemGray4), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    )
+                Text("Add a task")
+                    .font(.bouba(.callout, .semibold))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Color.textSecondary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+    }
+
     /// Tracks which cards are on screen for the Next task pill.
     private func trackedCard(_ task: CareTask) -> some View {
-        taskCard(task, on: store.selectedDate)
-            .id(task.id)
+        tracked(taskCard(task, on: store.selectedDate), id: task.id)
+    }
+
+    private func tracked(_ view: some View, id: UUID) -> some View {
+        view
+            .id(id)
             .onScrollVisibilityChange(threshold: 0.5) { visible in
-                if visible { visibleTasks.insert(task.id) } else { visibleTasks.remove(task.id) }
+                if visible { visibleTasks.insert(id) } else { visibleTasks.remove(id) }
             }
     }
 
@@ -583,6 +638,8 @@ struct ActivityView: View {
         VStack(alignment: .leading, spacing: 16) {
             if pet.tasks.isEmpty {
                 emptyState
+            } else if store.activityLayout == .list {
+                taskList(pet.tasks, on: date, live: live)
             } else {
                 taskGrid(pet.tasks, on: date, live: live)
             }
@@ -918,6 +975,119 @@ struct TaskCard: View {
                 .buttonStyle(CardButtonStyle())
                 .accessibilityLabel("Complete \(task.title)")
         }
+    }
+}
+
+// MARK: - Task row
+
+/// One task in the list layout: icon, title, a clock and time below, and a checkbox on the right.
+struct TaskRow: View {
+    let task: CareTask
+    let date: Date
+    var onComplete: () -> Void
+    var onUndo: () -> Void
+    var onOpen: () -> Void
+
+    static let iconSize: CGFloat = 44
+
+    @State private var confirmUndo = false
+    @Environment(\.isSwipingDays) private var isSwiping
+
+    private var completion: Completion? { task.completion(on: date) }
+    private var isFuture: Bool { date.startOfDay > Date().startOfDay }
+    private var isLate: Bool { !isFuture && task.isLate(on: date) }
+
+    /// Runs a tap unless it's the end of a day swipe that started on this row.
+    private func tap(_ action: @escaping () -> Void) -> () -> Void {
+        { if !isSwiping { action() } }
+    }
+
+    var body: some View {
+        // The whole row opens the task; the checkbox takes its own tap.
+        Button(action: tap(onOpen)) {
+            HStack(spacing: 14) {
+                IconTile(kind: task.kind, size: Self.iconSize)
+                VStack(alignment: .leading, spacing: 0) {
+                    // A step above the time line below it, so the title leads the row.
+                    Text(task.title)
+                        .font(.bouba(.title3, .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    HStack(spacing: 5) {
+                        Image(completion != nil ? "check-circle" : "clock")
+                            .font(.system(size: 13))
+                            .foregroundStyle(statusColor)
+                        Text(statusText)
+                            .font(.boubaSecondary(.subhead))
+                            .foregroundStyle(showsLate ? Color.dangerText : Color.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentTransition(.identity)
+                checkbox
+                    .transaction { $0.animation = nil }
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 6)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .confirmationDialog("Mark \(task.title) as not done?", isPresented: $confirmUndo, titleVisibility: .visible) {
+            Button("Mark as not done", role: .destructive, action: onUndo)
+        }
+    }
+
+    private var showsLate: Bool { isLate && completion == nil }
+
+    private var statusColor: Color {
+        if completion != nil { return .boubaGreen }
+        return showsLate ? .dangerText : .textTertiary
+    }
+
+    private var statusText: String {
+        if let c = completion { return "Done at \(c.date.timeString)" }
+        if isLate { return "Late · \(task.timeString)" }
+        return task.timeString
+    }
+
+    /// Filled ink with a check once done, an empty outline before; none on future days, like the grid.
+    @ViewBuilder private var checkbox: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        if completion != nil {
+            Button(action: tap { confirmUndo = true }) {
+                Image("check")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(Color.onInk)
+                    .frame(width: 26, height: 26)
+                    .background(Color.ink, in: shape)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Completed. Tap to undo")
+        } else if !isFuture {
+            Button(action: tap(onComplete)) {
+                shape
+                    .strokeBorder(Color(.systemGray3), lineWidth: 1.5)
+                    .frame(width: 26, height: 26)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Complete \(task.title)")
+        }
+    }
+}
+
+/// A list row's press: a light gray wash across the row instead of a shrink.
+struct RowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Color.fieldFill.opacity(configuration.isPressed ? 1 : 0))
+            .animation(.boubaPress, value: configuration.isPressed)
     }
 }
 

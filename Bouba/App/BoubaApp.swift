@@ -50,6 +50,20 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 }
 
+/// How the Activity page lays out the day's tasks, chosen on the Me tab. Stored in UserDefaults.
+enum ActivityLayout: String, CaseIterable, Identifiable {
+    case grid, list
+    var id: String { rawValue }
+    static let storageKey = "activityLayout"
+
+    var title: String {
+        switch self {
+        case .grid: "Grid"
+        case .list: "List"
+        }
+    }
+}
+
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -88,8 +102,17 @@ struct RootView: View {
 
 struct MainTabView: View {
     @Environment(AppStore.self) private var store
-    /// Kept in the store so the pet drawer can open the pet's profile.
-    private var selection: Binding<Int> { Bindable(store).selectedTab }
+    /// Kept in the store so the pet drawer can open the pet's profile. Only the tab bar writes through this
+    /// binding, so the haptic plays on a tab tap and not when code switches tabs (the drawer has its own).
+    private var selection: Binding<Int> {
+        Binding {
+            store.selectedTab
+        } set: { tab in
+            guard tab != store.selectedTab else { return }
+            Haptics.play(.boubaSelect)
+            store.selectedTab = tab
+        }
+    }
     @State private var showPostUpdate = false
     @State private var newTask: CareTask?
     @State private var actionMenuOpen = false
@@ -113,6 +136,7 @@ struct MainTabView: View {
                 } label: { tabIcon("Me", "person-circle", 2) }
             }
             .tabBarMinimizeBehavior(.never)
+            .onAppear { Haptics.prepare() }
             .tint(Color.primary)
             .overlay {
                 // The owner's action menu closes on a tap anywhere else.
@@ -222,7 +246,11 @@ struct TabActionButton: View {
             Button {
                 withAnimation(menuAnimation) { isMenuOpen.toggle() }
             } label: {
-                face(isMenuOpen ? "cross" : "plus", label: isMenuOpen ? "Close" : "Add")
+                // One plus that rotates 45° into an ×, rather than swapping
+                // images, so the icon visibly morphs as the menu opens and closes.
+                face("plus", label: isMenuOpen ? "Close" : "Add")
+                    .rotationEffect(.degrees(isMenuOpen ? 45 : 0))
+                    .animation(menuAnimation, value: isMenuOpen)
             }
             .buttonStyle(.glassProminent)
             .buttonBorderShape(.circle)

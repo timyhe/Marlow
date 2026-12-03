@@ -17,6 +17,7 @@ struct PetDrawerHost: ViewModifier {
     @State private var screenWidth: CGFloat = 393
     @State private var showEmergency = false
     @State private var showAddPet = false
+    @State private var showJoin = false
     /// The pet waiting on the leave or delete confirmation.
     @State private var removal: PetRemoval?
     /// True while a swipe on the drawer itself is under the finger, so the row it started on doesn't
@@ -85,6 +86,7 @@ struct PetDrawerHost: ViewModifier {
                     // passed through zero made the list flicker.
                     PetDrawer(onEmergency: { showEmergency = true },
                               onAddPet: addPet,
+                              onJoinPet: joinPet,
                               onProfile: openProfile,
                               onPick: pick,
                               onRemove: { removal = $0 })
@@ -106,6 +108,18 @@ struct PetDrawerHost: ViewModifier {
             }
             .petRemovalConfirmation($removal)
             .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
+            // Caretakers join another pet from an invite link or code, as from the Me tab.
+            .sheet(isPresented: $showJoin) {
+                NavigationStack {
+                    JoinInviteView(onFinish: { showJoin = false })
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cancel", icon: "cross") { showJoin = false }
+                            }
+                        }
+                }
+                .solidSheet()
+            }
             .sheet(isPresented: $showAddPet) {
                 NavigationStack { CreatePetFlow(isSheet: true) }
                     .solidSheet()
@@ -210,6 +224,8 @@ struct PetDrawerHost: ViewModifier {
     private func pick(_ pet: Pet) {
         guard !drawerSwiping else { return }
         let changed = pet.id != store.selectedPetID
+        // A selection change, on the tap itself so it lands with the highlight moving.
+        if changed { Haptics.play(.boubaSelect) }
         withAnimation(reduceMotion ? nil : .boubaMove) { store.selectedPetID = pet.id }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(changed ? 0.3 : 0.12))
@@ -220,6 +236,12 @@ struct PetDrawerHost: ViewModifier {
     private func openProfile() {
         store.selectedTab = 1
         close()
+    }
+
+    private func joinPet() {
+        guard !drawerSwiping else { return }
+        close()
+        showJoin = true
     }
 
     private func addPet() {
@@ -248,6 +270,7 @@ private struct PetDrawer: View {
     @Namespace private var selection
     var onEmergency: () -> Void
     var onAddPet: () -> Void
+    var onJoinPet: () -> Void
     var onProfile: () -> Void
     var onPick: (Pet) -> Void
     var onRemove: (PetRemoval) -> Void
@@ -283,12 +306,12 @@ private struct PetDrawer: View {
             }
             .scrollBounceBehavior(.basedOnSize)
 
-            if store.isOwner {
-                Button(action: onAddPet) {
+            // Owners add a pet; caretakers join one they've been invited to.
+            Button(action: store.isOwner ? onAddPet : onJoinPet) {
                     HStack(spacing: 10) {
-                        Image("plus")
+                        Image(store.isOwner ? "plus" : "link")
                             .font(.system(size: 20, weight: .semibold))
-                        Text("Add pet")
+                        Text(store.isOwner ? "Add pet" : "Join pet")
                             .font(.bouba(.title3, .semibold))
                     }
                     .foregroundStyle(.primary)
@@ -301,7 +324,6 @@ private struct PetDrawer: View {
                 .buttonStyle(PressableStyle())
                 .padding(.horizontal, 12)
                 .padding(.bottom, TabBarMetrics.inset)
-            }
         }
         .padding(.horizontal, 16)
         // Measured from the screen's bottom edge, like the tab bar.
@@ -356,7 +378,7 @@ private struct PetDrawer: View {
                     Circle().frame(width: 4, height: 4)
                 }
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.textSecondary)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         }

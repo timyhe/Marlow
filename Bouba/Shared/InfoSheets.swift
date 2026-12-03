@@ -134,6 +134,7 @@ func smsURL(_ phone: String) -> URL? {
 struct NotificationsSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var lightbox: LightboxItem?
 
     var body: some View {
         NavigationStack {
@@ -194,15 +195,20 @@ struct NotificationsSheet: View {
                                 if !n.photos.isEmpty {
                                     ScrollView(.horizontal) {
                                         HStack(spacing: 6) {
-                                            ForEach(n.photos) { photo in
-                                                PhotoView(photo: photo)
-                                                    .frame(width: 96, height: 96)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                            ForEach(Array(n.photos.enumerated()), id: \.element.id) { i, photo in
+                                                Button {
+                                                    lightbox = LightboxItem(photos: n.photos, index: i)
+                                                } label: {
+                                                    PhotoView(photo: photo)
+                                                        .frame(width: 96, height: 96)
+                                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                                }
+                                                .buttonStyle(PressableStyle())
+                                                .accessibilityLabel("Photo \(i + 1) of \(n.photos.count)")
                                             }
                                         }
                                     }
                                     .scrollIndicators(.hidden)
-                                    .accessibilityLabel("\(n.photos.count) photo\(n.photos.count == 1 ? "" : "s")")
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -221,6 +227,7 @@ struct NotificationsSheet: View {
                     Button("Close", icon: "cross") { dismiss() }
                 }
             }
+            .photoLightbox($lightbox)
             // The dots stay while the sheet is open and clear once it's closed.
             .onDisappear { store.markNotificationsRead() }
         }
