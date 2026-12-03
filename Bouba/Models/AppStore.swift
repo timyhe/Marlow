@@ -34,6 +34,11 @@ final class AppStore {
     private(set) var invites: [Invite] = []
     private(set) var hasLoaded = false
 
+    /// MOCK DATA: reference photos on tasks, kept in memory on this phone only. Not saved to
+    /// Supabase, so they're lost on relaunch and nobody else sees them. Replace with stored
+    /// photo paths on the task once the backend has a place for them.
+    var mockTaskPhotos: [TaskID: [Photo]] = [:]
+
     // MARK: Screens
 
     /// False while someone without a pet is still signing up. The app opens once it's set, so

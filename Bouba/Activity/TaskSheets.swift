@@ -133,6 +133,7 @@ private struct TaskDetailBody: View {
     let day: LocalDate
     var onWriteNote: () -> Void = {}
     var onUndo: () -> Void = {}
+    @State private var lightbox: LightboxItem?
 
     var body: some View {
         let pet = store.pets.first { $0.id == task.petID } ?? store.pet
@@ -155,6 +156,28 @@ private struct TaskDetailBody: View {
             if !task.instructions.isEmpty {
                 KeyValueRow(symbol: "quote", label: "How to", value: task.instructions)
                     .staticCard()
+            }
+
+            let photos = store.mockTaskPhotos[task.id] ?? []
+            if !photos.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(photos.enumerated()), id: \.element.id) { i, photo in
+                            Button {
+                                lightbox = LightboxItem(photos: photos, index: i)
+                            } label: {
+                                PhotoView(photo: photo)
+                                    .frame(width: 110, height: 110)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityLabel("Photo \(i + 1) of \(photos.count)")
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+                .photoLightbox($lightbox)
             }
 
             status(pet: pet, occurrence: occurrence, isFuture: isFuture)
@@ -285,6 +308,8 @@ struct TaskEditorSheet: View {
     @State private var title: String
     @State private var instructions: String
     @State private var time: Date
+    @State private var photos: [Photo] = []
+    @State private var loadedPhotos = false
     @State private var confirmDelete = false
 
     init(task: CareTask?, petID: PetID, onDelete: (() -> Void)? = nil) {
@@ -336,6 +361,14 @@ struct TaskEditorSheet: View {
                         .fieldStyle()
                 }
 
+                // MOCK DATA: photos stay on this phone (AppStore.mockTaskPhotos), not in Supabase.
+                // Only on saved tasks, since a new task's id comes from the server.
+                if taskID != nil {
+                    FormGroup("Photos") {
+                        EditablePhotoGrid(photos: $photos)
+                    }
+                }
+
                 if let taskID {
                     CardRows {
                         Button(role: .destructive) {
@@ -360,6 +393,11 @@ struct TaskEditorSheet: View {
                         }
                     }
                 }
+            }
+            .onAppear {
+                guard !loadedPhotos, let taskID else { return }
+                photos = store.mockTaskPhotos[taskID] ?? []
+                loadedPhotos = true
             }
             .navigationTitle(isNew ? "New task" : "Edit task")
             .navigationBarTitleDisplayMode(.inline)
@@ -418,6 +456,7 @@ struct TaskEditorSheet: View {
                                    instructions: instructions.trimmingCharacters(in: .whitespacesAndNewlines),
                                    dueTime: TimeOfDay(time))
         if let taskID {
+            store.mockTaskPhotos[taskID] = photos.isEmpty ? nil : photos
             Task { await store.updateTask(taskID, task) }
         } else {
             Task { await store.addTask(to: petID, task) }
