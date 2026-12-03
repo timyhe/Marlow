@@ -9,6 +9,9 @@ extension Person {
 extension PetRelation {
     /// False while the relation is still an invite.
     public var isJoined: Bool { joinedAt != nil }
+
+    /// Whether a sitter's dates are over on `day`, which ends their access.
+    public func hasEnded(on day: LocalDate) -> Bool { endsOn.map { $0 < day } ?? false }
 }
 
 extension Pet {

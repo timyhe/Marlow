@@ -97,7 +97,7 @@ struct TaskDetailSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", icon: "cross") { dismiss() }
                 }
-                if let task = store.task(taskID), store.isOwner(of: task.petID) {
+                if let task = store.task(taskID), store.canEditTasks(of: task.petID) {
                     ToolbarItem(placement: .primaryAction) {
                         Button { editing = true } label: { Text("Edit").font(.bouba(.body, .medium)) }
                     }
@@ -150,25 +150,22 @@ private struct TaskDetailBody: View {
                     Text(Calendar.current.isDateInToday(day.date) ? "Today" : day.date.relativeDay)
                         .font(.boubaSecondary(.subhead))
                         .foregroundStyle(Color.textSecondary)
-                    // MOCK DATA: timing is only kept on this phone (AppStore.mockTaskTiming). In orange,
-                    // with its own icon and words, only when it has to happen on time.
-                    if HiddenFeature.taskTiming, let timing = store.mockTaskTiming[task.id] {
+                    if task.timeSensitive {
                         HStack(spacing: 4) {
-                            Image(timing.isTimeSensitive ? "clock-alert" : "clock")
-                            Text(timing.isTimeSensitive ? "Time sensitive" : "Flexible timing")
+                            Image("clock-alert")
+                            Text("Time sensitive")
                         }
                         .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(timing.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
+                        .foregroundStyle(Color.boubaOrangeText)
                         .accessibilityElement(children: .combine)
                     }
                 }
             }
 
-            let amount = HiddenFeature.taskTiming ? store.mockTaskTiming[task.id]?.amount ?? "" : ""
-            if !amount.isEmpty || !task.instructions.isEmpty {
+            if !task.amount.isEmpty || !task.instructions.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    if !amount.isEmpty {
-                        KeyValueRow(symbol: "weight", label: "Amount", value: amount)
+                    if !task.amount.isEmpty {
+                        KeyValueRow(symbol: "weight", label: "Amount", value: task.amount)
                     }
                     if !task.instructions.isEmpty {
                         KeyValueRow(symbol: "quote", label: "How to", value: task.instructions)
@@ -177,7 +174,7 @@ private struct TaskDetailBody: View {
                 .staticCard()
             }
 
-            let photos = HiddenFeature.taskPhotos ? store.mockTaskPhotos[task.id] ?? [] : []
+            let photos = task.photoPaths.map(Photo.init(path:))
             if !photos.isEmpty {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
@@ -236,11 +233,10 @@ private struct TaskDetailBody: View {
                         .font(.boubaSecondary(.callout))
                         .foregroundStyle(Color.onGreenTint)
                 }
-                MockCompletionDetailView(id: occurrence.id)
+                CompletionDetailView(occurrence: occurrence)
                 HStack(spacing: 8) {
                     if by == me {
-                        Button(HiddenFeature.completionDetails ? "Add photo or note"
-                               : occurrence.note.isEmpty ? "Add a note" : "Edit note") { onWriteNote() }
+                        Button(occurrence.hasDetails ? "Edit photo or note" : "Add photo or note") { onWriteNote() }
                     }
                     if store.canUndo(occurrence, petID: pet.id) {
                         Button("Mark as not done") { onUndo() }
@@ -308,7 +304,7 @@ struct CompletionRow: View {
                 Text(occurrence.note.isEmpty ? "\(when.relativeDay) at \(when.timeString)" : occurrence.note)
                     .font(.boubaSecondary(.callout))
                     .foregroundStyle(Color.textSecondary)
-                MockCompletionDetailView(id: occurrence.id, photoSize: 72)
+                CompletionDetailView(occurrence: occurrence, photoSize: 72)
                     .padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -316,14 +312,46 @@ struct CompletionRow: View {
     }
 }
 
+extension TaskOccurrence {
+    var hasDetails: Bool { !note.isEmpty || !answer.isEmpty || photoPath != nil }
+}
+
+/// The quick answer and photo of a completion, if any, for the task sheet and the history rows.
+struct CompletionDetailView: View {
+    let occurrence: TaskOccurrence
+    var photoSize: CGFloat = 120
+    @State private var lightbox: LightboxItem?
+
+    var body: some View {
+        if !occurrence.answer.isEmpty || occurrence.photoPath != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                if !occurrence.answer.isEmpty {
+                    Tag(text: occurrence.answer, color: .ink, fillOpacity: 0.06)
+                }
+                if let path = occurrence.photoPath {
+                    let photo = Photo(path: path)
+                    Button { lightbox = LightboxItem(photos: [photo], index: 0) } label: {
+                        PhotoView(photo: photo)
+                            .frame(width: photoSize, height: photoSize)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("Photo")
+                }
+            }
+            .photoLightbox($lightbox)
+        }
+    }
+}
+
 // MARK: - Task editor
 
-/// Adds a task to a pet's routine, or edits one. Owners only.
+/// Adds a task to a pet's routine, or edits one. For owners, and sitters they let.
 struct TaskEditorSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    private let taskID: TaskID?
+    private let task: CareTask?
     private let petID: PetID
     var onDelete: (() -> Void)? = nil
 
@@ -331,24 +359,26 @@ struct TaskEditorSheet: View {
     @State private var title: String
     @State private var instructions: String
     @State private var time: Date
-    @State private var photos: [Photo] = []
-    @State private var loadedPhotos = false
-    /// MOCK DATA: amount and "Time sensitive", saved to AppStore.mockTaskTiming on this phone only.
-    @State private var timing = MockTaskTiming()
+    @State private var amount: String
+    @State private var timeSensitive: Bool
+    @State private var photos: [Photo]
     @State private var confirmDelete = false
 
     init(task: CareTask?, petID: PetID, onDelete: (() -> Void)? = nil) {
-        taskID = task?.id
+        self.task = task
         self.petID = petID
         self.onDelete = onDelete
         let kind = task?.kind ?? .food
         _kind = State(initialValue: kind == .unknown ? .custom : kind)
         _title = State(initialValue: task?.title ?? TaskKind.food.defaultTitle)
         _instructions = State(initialValue: task?.instructions ?? "")
+        _amount = State(initialValue: task?.amount ?? "")
+        _timeSensitive = State(initialValue: task?.timeSensitive ?? false)
+        _photos = State(initialValue: task?.photoPaths.map(Photo.init(path:)) ?? [])
         _time = State(initialValue: (task?.dueTime ?? TimeOfDay(hour: 9, minute: 0)).date)
     }
 
-    private var isNew: Bool { taskID == nil }
+    private var isNew: Bool { task == nil }
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -378,22 +408,16 @@ struct TaskEditorSheet: View {
                 FormCard("Time") {
                     DatePicker("Daily at", selection: $time, displayedComponents: .hourAndMinute)
                         .formRow()
-                    // MOCK DATA: only on saved tasks, since a new task's id comes from the server.
-                    if HiddenFeature.taskTiming, taskID != nil {
-                        FormDivider()
-                        Toggle(isOn: $timing.isTimeSensitive) {
-                            Label("Time sensitive", image: "clock-alert")
-                        }
-                        .tint(Color.toggleTint)
-                        .formRow()
+                    FormDivider()
+                    Toggle(isOn: $timeSensitive) {
+                        Label("Time sensitive", image: "clock-alert")
                     }
+                    .tint(Color.toggleTint)
+                    .formRow()
                 }
 
-                if HiddenFeature.taskTiming, taskID != nil {
-                    FormGroup("") {
-                        TextField("1 cup, 30 min…", text: $timing.amount).labeledField("Amount")
-                        NoBackendTag(detail: "Amount and timing are only kept on this phone")
-                    }
+                FormGroup("") {
+                    TextField("1 cup, 30 min…", text: $amount).labeledField("Amount")
                 }
 
                 FormGroup("Instructions") {
@@ -402,16 +426,11 @@ struct TaskEditorSheet: View {
                         .fieldStyle()
                 }
 
-                // MOCK DATA: photos stay on this phone (AppStore.mockTaskPhotos), not in Supabase.
-                // Only on saved tasks, since a new task's id comes from the server.
-                if HiddenFeature.taskPhotos, taskID != nil {
-                    FormGroup("Photos") {
-                        EditablePhotoGrid(photos: $photos)
-                        NoBackendTag(detail: "Only kept on this phone until the app restarts")
-                    }
+                FormGroup("Photos") {
+                    EditablePhotoGrid(photos: $photos)
                 }
 
-                if let taskID {
+                if let task {
                     CardRows {
                         Button(role: .destructive) {
                             confirmDelete = true
@@ -425,7 +444,7 @@ struct TaskEditorSheet: View {
                         .foregroundStyle(.red)
                         .confirmationDialog("Delete \u{201C}\(trimmedTitle)\u{201D}?", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("Delete task", role: .destructive) {
-                                Task { await store.deleteTask(taskID) }
+                                Task { await store.deleteTask(task.id) }
                                 dismiss()
                                 onDelete?()
                             }
@@ -435,12 +454,6 @@ struct TaskEditorSheet: View {
                         }
                     }
                 }
-            }
-            .onAppear {
-                guard !loadedPhotos, let taskID else { return }
-                photos = store.mockTaskPhotos[taskID] ?? []
-                timing = store.mockTaskTiming[taskID] ?? MockTaskTiming()
-                loadedPhotos = true
             }
             .navigationTitle(isNew ? "New task" : "Edit task")
             .navigationBarTitleDisplayMode(.inline)
@@ -497,24 +510,22 @@ struct TaskEditorSheet: View {
     private func save() {
         let task = Backend.NewTask(kind: kind, title: trimmedTitle,
                                    instructions: instructions.trimmingCharacters(in: .whitespacesAndNewlines),
-                                   dueTime: TimeOfDay(time))
-        if let taskID {
-            if HiddenFeature.taskPhotos { store.mockTaskPhotos[taskID] = photos.isEmpty ? nil : photos }
-            if HiddenFeature.taskTiming {
-                timing.amount = timing.amount.trimmingCharacters(in: .whitespacesAndNewlines)
-                store.mockTaskTiming[taskID] = timing == MockTaskTiming() ? nil : timing
-            }
-            Task { await store.updateTask(taskID, task) }
+                                   dueTime: TimeOfDay(time),
+                                   amount: amount.trimmingCharacters(in: .whitespacesAndNewlines),
+                                   timeSensitive: timeSensitive)
+        let photos = photos
+        if let old = self.task {
+            Task { await store.updateTask(old, task, photos: photos) }
         } else {
-            Task { await store.addTask(to: petID, task) }
+            Task { await store.addTask(to: petID, task, photos: photos) }
         }
         dismiss()
     }
 }
 
-// MARK: - Note on a completion
+// MARK: - How a completion went
 
-/// A note on something you completed, like "Ate it all" or "Pulled a lot today".
+/// A quick answer, photo and note on something you completed, like "Ate it all" or "Pulled a lot today".
 struct CompletionNoteSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -523,9 +534,7 @@ struct CompletionNoteSheet: View {
 
     @State private var note = ""
     @State private var loaded = false
-    @FocusState private var focused: Bool
-    /// MOCK DATA: a quick answer and photo, saved to AppStore.mockCompletionDetails on this phone only.
-    @State private var option: String?
+    @State private var answer = ""
     @State private var photos: [Photo] = []
 
     var body: some View {
@@ -533,12 +542,9 @@ struct CompletionNoteSheet: View {
             ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("How did it go?").font(.bouba(.body, .semibold))
-                if HiddenFeature.completionDetails {
-                    completionDetails
-                }
+                answerAndPhoto
                 TextField("Anything worth sharing?", text: $note, axis: .vertical).font(.alloInput)
                     .lineLimit(3...8)
-                    .focused($focused)
                     .fieldStyle()
                 Spacer()
             }
@@ -552,12 +558,10 @@ struct CompletionNoteSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", icon: "check") {
-                        if HiddenFeature.completionDetails {
-                            let id = OccurrenceID(taskID: taskID, day: day)
-                            store.mockCompletionDetails[id] = option == nil && photos.isEmpty ? nil
-                                : MockCompletionDetail(option: option, photo: photos.first)
+                        if let task = store.task(taskID) {
+                            let (note, answer, photo) = (note, answer, photos.first)
+                            Task { await store.setDetails(note: note, answer: answer, photo: photo, on: task, day: day) }
                         }
-                        Task { await store.setNote(note, on: taskID, day: day) }
                         dismiss()
                     }
                     .tint(Color.boubaOrange)
@@ -565,31 +569,26 @@ struct CompletionNoteSheet: View {
             }
             .onAppear {
                 guard !loaded else { return }
-                note = store.occurrence(taskID, on: day)?.note ?? ""
-                if let detail = store.mockCompletionDetails[OccurrenceID(taskID: taskID, day: day)] {
-                    option = detail.option
-                    photos = detail.photo.map { [$0] } ?? []
-                }
                 loaded = true
-                // The keyboard would cover the answers and photo, so only focus the note on its own.
-                focused = !HiddenFeature.completionDetails
+                guard let occurrence = store.occurrence(taskID, on: day) else { return }
+                note = occurrence.note
+                answer = occurrence.answer
+                photos = occurrence.photoPath.map { [Photo(path: $0)] } ?? []
             }
         }
-        .presentationDetents(HiddenFeature.completionDetails ? [.large] : [.medium])
+        .presentationDetents([.large])
     }
 
-    /// MOCK DATA: the task's quick answers as chips, then one photo.
-    @ViewBuilder private var completionDetails: some View {
+    /// The task's quick answers as chips, then one photo.
+    @ViewBuilder private var answerAndPhoto: some View {
         if let options = store.task(taskID)?.kind.quickOptions, !options.isEmpty {
             FlowLayout {
                 ForEach(options, id: \.self) { o in
-                    Chip(label: o, isSelected: option == o) { option = option == o ? nil : o }
+                    Chip(label: o, isSelected: answer == o) { answer = answer == o ? "" : o }
                 }
             }
         }
         EditablePhotoGrid(photos: $photos, maxCount: 1, emptyTitle: "Add a photo")
             .padding(.vertical, 6)
-        NoBackendTag(detail: "The answer and photo are only kept on this phone. The note is saved.")
-            .padding(.bottom, 6)
     }
 }

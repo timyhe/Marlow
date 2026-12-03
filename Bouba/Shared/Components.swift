@@ -322,7 +322,7 @@ struct PetAvatar: View {
     var picked: UIImage? = nil
 
     init(pet: Pet, size: CGFloat = 56, cornerRadius: CGFloat? = nil, picked: UIImage? = nil) {
-        self.init(photoPath: pet.photoPath, species: pet.species, color: pet.color, size: size,
+        self.init(photoPath: pet.photoPath, species: pet.species, color: pet.avatarColor, size: size,
                   cornerRadius: cornerRadius, picked: picked)
     }
 
@@ -677,7 +677,36 @@ struct FlowLayout: Layout {
 // MARK: - Phone helper
 
 func telURL(_ phone: String) -> URL? {
-    URL(string: "tel:\(phone.filter(\.isNumber))")
+    URL(string: "tel:\(phone.filter { $0.isNumber || $0 == "+" })")
+}
+
+/// Round gray buttons that text and call someone. The number itself stays off screen.
+struct ContactButtons: View {
+    let name: String
+    let phone: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            button("message", label: "Text \(name)", scheme: "sms")
+            button("phone", label: "Call \(name)", scheme: "tel")
+        }
+    }
+
+    @ViewBuilder
+    private func button(_ icon: String, label: String, scheme: String) -> some View {
+        if let url = URL(string: "\(scheme):\(phone.filter { $0.isNumber || $0 == "+" })") {
+            Link(destination: url) {
+                Image(icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .background(Color.fieldFill, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(label)
+        }
+    }
 }
 
 // MARK: - Card outline

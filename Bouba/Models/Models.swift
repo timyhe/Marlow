@@ -60,21 +60,13 @@ extension PetSize {
 }
 
 extension Pet {
-    /// Avatar colors. A pet's is picked from its id, so it's the same on every phone.
-    static let palette: [Color] = [
-        .boubaOrange,
-        Color(red: 1.0, green: 0.42, blue: 0.68),   // pink
-        Color(red: 0.56, green: 0.40, blue: 0.95),  // purple
-        Color(red: 0.20, green: 0.58, blue: 1.0),   // blue
-        Color(red: 0.10, green: 0.68, blue: 0.70),  // teal
-        Color(red: 0.20, green: 0.72, blue: 0.45),  // green
-    ]
-
-    var color: Color {
-        // MOCK DATA: a color picked in pet creation, on this phone only (see HiddenFeature.petColor).
-        if HiddenFeature.petColor, let picked = MockPetColors.picked[id] { return Self.palette[picked] }
-        return Self.palette[Int(id.rawValue.uuid.0) % Self.palette.count]
+    /// The color behind a pet without a photo: the one picked for it, or one from its id, so it's
+    /// the same on every phone.
+    static func avatarColor(_ color: PetColor?, id: PetID) -> Color {
+        (color ?? PetColor.choices[Int(id.rawValue.uuid.0) % PetColor.choices.count]).swatch
     }
+
+    var avatarColor: Color { Self.avatarColor(color, id: id) }
 
     var ageYears: Int { age(on: Date()) }
 
@@ -93,6 +85,63 @@ extension Pet {
     static func day(for date: Date) -> LocalDate { LocalDate(date, in: .current) }
 
     var today: LocalDate { LocalDate(Date(), in: zone) }
+}
+
+extension PetColor {
+    static let choices: [PetColor] = [.orange, .pink, .purple, .blue, .teal, .green]
+
+    var swatch: Color {
+        switch self {
+        case .orange, .unknown: .boubaOrange
+        case .pink: Color(red: 1.0, green: 0.42, blue: 0.68)
+        case .purple: Color(red: 0.56, green: 0.40, blue: 0.95)
+        case .blue: Color(red: 0.20, green: 0.58, blue: 1.0)
+        case .teal: Color(red: 0.10, green: 0.68, blue: 0.70)
+        case .green: Color(red: 0.20, green: 0.72, blue: 0.45)
+        }
+    }
+}
+
+extension VetPermission {
+    static let choices: [VetPermission] = [.anytime, .callFirst, .emergencyOnly]
+
+    var label: String {
+        switch self {
+        case .anytime: "Take to the vet anytime"
+        case .callFirst, .unknown: "Call me first"
+        case .emergencyOnly: "Emergencies only"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .anytime: "You don't need to ask before taking them in."
+        case .callFirst, .unknown: "Reach the owner before any vet visit."
+        case .emergencyOnly: "Only go without asking if it's urgent."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .anytime: "shield-check"
+        case .callFirst, .unknown: "phone-ringing"
+        case .emergencyOnly: "siren"
+        }
+    }
+}
+
+extension HomeAccess {
+    static var fields: [WritableKeyPath<HomeAccess, String>] {
+        [\.address, \.entry, \.code, \.wifiName, \.wifiPassword, \.notes]
+    }
+
+    var isEmpty: Bool { Self.fields.allSatisfy { self[keyPath: $0].isEmpty } }
+
+    var trimmed: HomeAccess {
+        var result = self
+        for f in Self.fields { result[keyPath: f] = result[keyPath: f].trimmingCharacters(in: .whitespacesAndNewlines) }
+        return result
+    }
 }
 
 // MARK: - Tasks
@@ -157,6 +206,24 @@ extension TaskKind {
         case .treat: Color(red: 1.0, green: 0.42, blue: 0.68)
         case .grooming: Color(red: 0.36, green: 0.42, blue: 0.90)
         case .custom, .unknown: Color(.systemGray)
+        }
+    }
+}
+
+extension TaskKind {
+    /// One-tap answers a caretaker can attach when completing.
+    var quickOptions: [String] {
+        switch self {
+        case .food: return ["Ate it all", "Ate some", "Didn't eat"]
+        case .water: return ["Refilled", "Cleaned bowl"]
+        case .medication: return ["Given", "Hidden in food", "Refused"]
+        case .bathroom: return ["Pee", "Poop", "Both", "Nothing"]
+        case .walk: return ["15 min", "30 min", "45 min", "1 hr"]
+        case .play: return ["10 min", "20 min", "30 min"]
+        case .litter: return ["Scooped", "Full change"]
+        case .treat: return ["1 treat", "2 treats"]
+        case .grooming: return ["Brushed", "Nails", "Bath"]
+        case .custom, .unknown: return []
         }
     }
 }
@@ -230,6 +297,78 @@ extension Person {
     var color: Color {
         let colors: [Color] = [.purple, .pink, .teal, .indigo, .mint, .blue, .boubaOrange]
         return colors[Int(id.rawValue.uuid.0) % colors.count]
+    }
+}
+
+// MARK: - Sitters
+
+/// The days a sitter looks after a pet, first and last included.
+struct Stay: Hashable {
+    var start: LocalDate
+    var end: LocalDate
+
+    static var `default`: Stay {
+        Stay(start: Pet.day(for: Date()), end: Pet.day(for: Date().adding(days: 3)))
+    }
+
+    func contains(_ day: Date) -> Bool { start <= Pet.day(for: day) && Pet.day(for: day) <= end }
+
+    var summary: String { start == end ? start.date.shortDay : "\(start.date.shortDay) – \(end.date.shortDay)" }
+}
+
+/// A sitter's dates, what they're asked to do, and what they may see and change.
+struct SitterTerms: Equatable {
+    /// Nil when they help with no end date.
+    var stay: Stay?
+    var notifyOnComplete = true
+    var photoFrequency: PhotoFrequency = .daily
+    var checkInOut = false
+    var canEditTasks = false
+    var seesHome = true
+}
+
+extension PetRelation {
+    var stay: Stay? {
+        guard let startsOn, let endsOn else { return nil }
+        return Stay(start: startsOn, end: endsOn)
+    }
+
+    var terms: SitterTerms {
+        SitterTerms(stay: stay, notifyOnComplete: notifyOnComplete, photoFrequency: photoFrequency,
+                    checkInOut: checkInOut, canEditTasks: canEditTasks, seesHome: seesHome)
+    }
+
+    mutating func apply(_ terms: SitterTerms) {
+        startsOn = terms.stay?.start
+        endsOn = terms.stay?.end
+        notifyOnComplete = terms.notifyOnComplete
+        photoFrequency = terms.photoFrequency
+        checkInOut = terms.checkInOut
+        canEditTasks = terms.canEditTasks
+        seesHome = terms.seesHome
+    }
+}
+
+extension PhotoFrequency {
+    static let choices: [PhotoFrequency] = [.none, .daily, .everyVisit, .lots]
+
+    var label: String {
+        switch self {
+        case .none, .unknown: "Not needed"
+        case .daily: "Once a day"
+        case .everyVisit: "Every visit"
+        case .lots: "As many as possible!"
+        }
+    }
+
+    /// What a sitter is told, after "would like photos". Nil when none are asked for.
+    var request: String? {
+        switch self {
+        case .none, .unknown: nil
+        case .daily: "once a day"
+        case .everyVisit: "every visit"
+        case .lots: "as often as you can"
+        }
     }
 }
 

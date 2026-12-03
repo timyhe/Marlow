@@ -49,13 +49,11 @@ struct EmergencySheet: View {
                             }
                         }
                     }
-                    // MOCK DATA: on this phone only (AppStore.mockVetPermissions).
-                    if HiddenFeature.vetPermission, let permission = store.mockVetPermissions[pet.id] {
+                    if let permission = pet.vetPermission {
                         VetPermissionCard(permission: permission)
                     }
 
-                    // MOCK DATA: contacts besides the owners (HiddenFeature.emergencyContacts).
-                    EmergencyContactsCard(petID: pet.id)
+                    EmergencyContactsCard(contacts: pet.contacts)
 
                     // The pet's other owners, to reach if something's wrong.
                     let owners = store.team(of: pet.id).filter { $0.role == .owner && $0.isJoined && $0.id != store.me?.id }
@@ -67,10 +65,7 @@ struct EmergencySheet: View {
                                     Text(owner.person.displayName).font(.bouba(.callout, .semibold))
                                     Spacer()
                                     if let phone = owner.person.phone {
-                                        HStack(spacing: 8) {
-                                            contactButton("message", label: "Text \(owner.person.displayName)", url: URL(string: "sms:\(phone.e164)"))
-                                            contactButton("phone", label: "Call \(owner.person.displayName)", url: URL(string: "tel:\(phone.e164)"))
-                                        }
+                                        ContactButtons(name: owner.person.displayName, phone: phone.e164)
                                     }
                                 }
                             }
@@ -104,22 +99,4 @@ struct EmergencySheet: View {
     private func hasVet(_ pet: Pet) -> Bool {
         !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty || !pet.vetAddress.isEmpty
     }
-
-    /// A round gray button that texts or calls a contact. The number itself stays off screen.
-    @ViewBuilder
-    private func contactButton(_ icon: String, label: String, url: URL?) -> some View {
-        if let url {
-            Link(destination: url) {
-                Image(icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.textSecondary)
-                    .frame(width: 44, height: 44)
-                    .background(Color.fieldFill, in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(label)
-        }
-    }
 }
-

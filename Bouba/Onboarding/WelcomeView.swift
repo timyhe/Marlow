@@ -175,6 +175,12 @@ struct RoleChoiceView: View {
                 .boubaFont(.largeTitle)
                 .padding(.bottom, 8)
 
+            if store.hasEndedStay {
+                Text("Your dates as a pet sitter are over, so you no longer see that pet. Its owner can add more days.")
+                    .font(.boubaSecondary(.callout))
+                    .foregroundStyle(Color.textSecondary)
+            }
+
             choice(.owner, symbol: "house", title: "I have a pet",
                    detail: "Set up a profile and then invite people to help.")
             choice(.caretaker, symbol: "heart", title: "I'm caring for a pet",

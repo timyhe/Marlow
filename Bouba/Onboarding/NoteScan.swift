@@ -1,53 +1,27 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Scan result (pretend)
+// MARK: - Scan result
 
-/// MOCK DATA: what "reading" a care note produces. No backend reads notes yet, so every scan returns
-/// this sample. The pet it fills in is real once created (name, routine, vet and medical go to Supabase),
-/// but the vet permission is mock data like the rest of `VetPermission`.
+/// What a care note says, for pet creation to fill in. Anything the note leaves out is empty.
 struct NoteScanResult {
     var species: Species
     var name: String
     var breed: String
-    var age: Int
-    var size: PetSize
+    var age: Int?
+    var size: PetSize?
     var routine: [RoutineSuggestion]
     var vetName: String
     var vetPhone: String
-    var permission: VetPermission
     var mustNotEat: [String]
     var medical: String
-
-    static let sample = NoteScanResult(
-        species: .dog,
-        name: "Biscuit",
-        breed: "Goldendoodle",
-        age: 4,
-        size: .medium,
-        routine: [
-            .init(id: "scan-potty-am", kind: .bathroom, title: "Morning potty", hour: 7, minute: 0, amount: ""),
-            .init(id: "scan-breakfast", kind: .food, title: "Breakfast", hour: 7, minute: 30, amount: "1 cup + pumpkin"),
-            .init(id: "scan-meds", kind: .medication, title: "Apoquel", hour: 7, minute: 30, amount: "1 pill with food"),
-            .init(id: "scan-walk", kind: .walk, title: "Park loop", hour: 12, minute: 30, amount: "30 min"),
-            .init(id: "scan-potty-pm", kind: .bathroom, title: "Afternoon potty", hour: 16, minute: 0, amount: ""),
-            .init(id: "scan-dinner", kind: .food, title: "Dinner", hour: 18, minute: 0, amount: "1 cup"),
-            .init(id: "scan-potty-bed", kind: .bathroom, title: "Last potty", hour: 22, minute: 0, amount: ""),
-            .init(id: "scan-play", kind: .play, title: "Tug and fetch", hour: 15, minute: 0, amount: "15 min", selectedByDefault: false),
-        ],
-        vetName: "Brooklyn Paws Veterinary",
-        vetPhone: "(718) 555-0142",
-        permission: .callFirst,
-        mustNotEat: ["Grapes", "Chocolate"],
-        medical: "Apoquel daily for itchy skin"
-    )
 }
 
 // MARK: - Picking the note
 
-enum NoteSource: Identifiable {
-    case camera, photos, files
-    var id: Self { self }
+struct PickedNote: Identifiable {
+    let id = UUID()
+    let note: CareNote
 }
 
 /// The system camera. SwiftUI has no camera view of its own.
@@ -86,14 +60,16 @@ struct CameraPicker: UIViewControllerRepresentable {
 
 // MARK: - Scanning screen
 
-/// "Reads" the chosen note: a paper note with an orange laser sweeping over it, then hands back the result.
+/// Reads the chosen note under a sweeping orange laser, then hands back the result.
 struct NoteScanView: View {
+    let note: CareNote
     var onCancel: () -> Void
     var onFinish: (NoteScanResult) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var statusIndex = 0
     @State private var done = false
+    @State private var failure: String?
 
     private static let statuses = [
         "Reading the handwriting",
@@ -110,7 +86,7 @@ struct NoteScanView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 16)
 
-            ScanningNote(isScanning: !done, reduceMotion: reduceMotion)
+            ScanningNote(isScanning: !done && failure == nil, reduceMotion: reduceMotion)
                 .frame(maxWidth: 220)
                 // The check pops in over the middle of the note when it's done, upright even though the paper is tilted.
                 .overlay {
@@ -129,12 +105,16 @@ struct NoteScanView: View {
                 if done {
                     statusText(title: "Got it", subtitle: "Let's check what we found.")
                         .transition(textSwap)
+                } else if let failure {
+                    statusText(title: "Couldn't read that note", subtitle: failure)
+                        .transition(textSwap)
                 } else {
                     statusText(title: "Scanning note…", subtitle: Self.statuses[statusIndex])
                         .transition(textSwap)
                 }
             }
             .animation(.spring(duration: 0.5, bounce: 0), value: done)
+            .animation(.spring(duration: 0.5, bounce: 0), value: failure)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 24)
             .padding(.bottom, 56)
@@ -182,17 +162,25 @@ struct NoteScanView: View {
         }
     }
 
-    /// Steps through the status lines, then finishes. Pretend timing until the backend does the reading.
+    /// Reads the note, stepping through the status lines while it works.
     private func run() async {
-        for i in Self.statuses.indices {
-            statusIndex = i
-            try? await Task.sleep(for: .seconds(1.1))
-            if Task.isCancelled { return }
+        let progress = Task {
+            for i in Self.statuses.indices {
+                statusIndex = i
+                try await Task.sleep(for: .seconds(2))
+            }
         }
-        done = true
-        try? await Task.sleep(for: .seconds(1.2))
-        if Task.isCancelled { return }
-        onFinish(.sample)
+        defer { progress.cancel() }
+        do {
+            let result = try await NoteReader.read(note)
+            done = true
+            try await Task.sleep(for: .seconds(1.2))
+            onFinish(result)
+        } catch {
+            guard !Task.isCancelled else { return }
+            failure = (error as? NoteReader.Failure)?.localizedDescription ?? "Something went wrong. Try again, or fill it in yourself."
+            Haptics.play(.boubaError)
+        }
     }
 }
 
@@ -312,8 +300,4 @@ private struct ScanningNote: View {
         .animation(.boubaFade, value: isScanning)
         .allowsHitTesting(false)
     }
-}
-
-#Preview {
-    NoteScanView(onCancel: {}, onFinish: { _ in })
 }

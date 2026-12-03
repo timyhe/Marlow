@@ -56,14 +56,7 @@ struct InviteCaretakerSheet: View {
         error = nil
         Task {
             do {
-                try await store.invite(to: pet.id, phone: phone, name: form.trimmedName, role: form.role)
-                // MOCK DATA: the sitter's dates stay on this phone (see MockStay).
-                if form.role == .sitter, let stay = form.stay {
-                    store.mockStays[pet.id, default: [:]][phone.e164] = stay
-                }
-                if HiddenFeature.sitterSettings, form.role == .sitter {
-                    store.mockSitterSettings[pet.id, default: [:]][phone.e164] = form.settings
-                }
+                try await store.invite(to: pet.id, phone: phone, name: form.trimmedName, role: form.role, terms: form.terms)
                 withAnimation(.boubaMove) { sent = form }
             } catch {
                 self.error = error.localizedDescription
@@ -78,10 +71,8 @@ struct InviteForm: Equatable {
     var name = ""
     var phoneText = ""
     var role: Role = .sitter
-    /// MOCK DATA: a sitter's dates, if they only help for a while. Not sent to the backend.
-    var stay: MockStay?
-    /// MOCK DATA: what the owner asks of a sitter (HiddenFeature.sitterSettings). Not sent to the backend.
-    var settings = MockSitterSettings()
+    /// What's agreed with a sitter. Doesn't apply to a co-owner.
+    var terms = SitterTerms()
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
     var phone: PhoneNumber? { PhoneNumber(phoneText) }
@@ -113,12 +104,9 @@ struct InviteFormSections: View {
             }
         }
 
-        if HiddenFeature.sitterStays, form.role == .sitter {
-            StayDatesCard(stay: $form.stay)
-        }
-
-        if HiddenFeature.sitterSettings, form.role == .sitter {
-            SitterSettingsCards(settings: $form.settings)
+        if form.role == .sitter {
+            StayDatesCard(stay: $form.terms.stay)
+            SitterSettingsCards(terms: $form.terms)
         }
     }
 
@@ -297,6 +285,8 @@ struct MemberSheet: View {
     let personID: PersonID
 
     @State private var confirmRemove = false
+    /// Changes to a sitter's terms, saved together when the sheet closes.
+    @State private var terms: SitterTerms?
 
     var body: some View {
         NavigationStack {
@@ -314,7 +304,14 @@ struct MemberSheet: View {
                     Button("Close", icon: "cross") { dismiss() }
                 }
             }
+            .onDisappear(perform: saveTerms)
         }
+    }
+
+    private func saveTerms() {
+        guard let terms, let saved = store.relation(personID, on: petID), saved.role == .sitter,
+              saved.terms != terms else { return }
+        Task { await store.setTerms(terms, of: personID, on: petID) }
     }
 
     private func form(_ member: Member, pet: Pet) -> some View {
@@ -354,18 +351,10 @@ struct MemberSheet: View {
                 }
             }
 
-            // MOCK DATA: a sitter's dates, kept on this phone only (AppStore.mockStays).
-            if HiddenFeature.sitterStays, isOwner, member.role == .sitter, let phone = member.person.phone?.e164 {
-                StayDatesCard(stay: Binding(
-                    get: { store.mockStays[petID]?[phone] },
-                    set: { store.mockStays[petID, default: [:]][phone] = $0 }))
-            }
-
-            // MOCK DATA: what the owner asks of this sitter, on this phone only (AppStore.mockSitterSettings).
-            if HiddenFeature.sitterSettings, isOwner, member.role == .sitter, let phone = member.person.phone?.e164 {
-                SitterSettingsCards(settings: Binding(
-                    get: { store.mockSitterSettings[petID]?[phone] ?? MockSitterSettings() },
-                    set: { store.mockSitterSettings[petID, default: [:]][phone] = $0 }))
+            if isOwner, member.role == .sitter {
+                let terms = Binding(get: { self.terms ?? member.relation.terms }, set: { self.terms = $0 })
+                StayDatesCard(stay: terms.stay)
+                SitterSettingsCards(terms: terms)
             }
 
             if !member.isJoined, isOwner, let phone = member.person.phone {

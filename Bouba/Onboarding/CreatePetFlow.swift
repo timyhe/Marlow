@@ -66,24 +66,21 @@ struct CreatePetFlow: View {
     @State private var age = 3
     @State private var size: PetSize = .medium
     @State private var photo: UIImage?
-    /// MOCK DATA: the avatar color picked on the name step, an index into `Pet.palette`
-    /// (HiddenFeature.petColor). Kept in MockPetColors on this phone once the pet exists.
-    @State private var avatarColor = 0
+    @State private var color: PetColor = .orange
     @State private var photoItem: PhotosPickerItem?
     @State private var routine: Set<String> = []
     @State private var vetName = ""
     @State private var vetPhone = ""
-    /// MOCK DATA: saved to AppStore.mockVetPermissions once the pet exists, not to Supabase.
-    @State private var permission: VetPermission = .anytime
-    /// MOCK DATA: the note the owner "scanned", if any. Its answers fill in every step. Every scan
-    /// returns the same sample (NoteScanResult.sample) until a backend reads real notes.
+    @State private var permission: VetPermission? = .callFirst
+    /// What was read from the owner's care notes, if they scanned any. It fills in every step.
     @State private var scan: NoteScanResult?
+    /// The note being read, on the scanning screen.
+    @State private var reading: PickedNote?
     @State private var showNoteSources = false
     @State private var showCamera = false
     @State private var showNotePhotos = false
     @State private var notePhotoItem: PhotosPickerItem?
     @State private var showNoteFiles = false
-    @State private var showScanner = false
     @State private var invite = InviteForm()
     /// Set once the pet is saved, which happens on the invite step (an invite needs the pet).
     /// After that there's no going back to change what was saved.
@@ -204,53 +201,57 @@ struct CreatePetFlow: View {
             Text("A photo of a handwritten note, a screenshot or a doc all work.")
         }
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { _ in startScan() }
+            CameraPicker { startScan(.image($0)) }
                 .ignoresSafeArea()
         }
         .photosPicker(isPresented: $showNotePhotos, selection: $notePhotoItem, matching: .images)
         .onChange(of: notePhotoItem) { _, item in
-            guard item != nil else { return }
+            guard let item else { return }
             notePhotoItem = nil
-            startScan()
+            Task {
+                guard let data = try? await item.loadTransferable(type: Data.self),
+                      let image = UIImage(data: data) else { return }
+                startScan(.image(image))
+            }
         }
         .fileImporter(isPresented: $showNoteFiles, allowedContentTypes: [.image, .pdf, .plainText, .rtf]) { result in
-            if case .success = result { startScan() }
+            if case .success(let url) = result { startScan(.file(url)) }
         }
-        .fullScreenCover(isPresented: $showScanner) {
-            NoteScanView(onCancel: { showScanner = false }) { result in
+        .fullScreenCover(item: $reading) { picked in
+            NoteScanView(note: picked.note, onCancel: { reading = nil }) { result in
                 apply(result)
-                showScanner = false
+                reading = nil
             }
         }
     }
 
     /// The routine options on the routine step: what the note said, or the usual ones for the species.
     private var routineOptions: [RoutineSuggestion] {
-        if let scan, scan.species == species { return scan.routine }
+        if let scan, scan.species == species, !scan.routine.isEmpty { return scan.routine }
         return RoutineSuggestion.forSpecies(species)
     }
 
     /// Opens the scanning screen once the picker has finished sliding away, so the two don't collide.
-    private func startScan() {
+    private func startScan(_ picked: CareNote) {
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(0.45))
-            showScanner = true
+            reading = PickedNote(note: picked)
         }
     }
 
-    /// Fills every step from the scanned note, then lands on the routine so the owner can check it.
+    /// Fills every step from the scanned note, then lands on the routine so the owner can check it, or
+    /// on the name if the note didn't give one.
     private func apply(_ result: NoteScanResult) {
         scan = result
         species = result.species
-        routine = Set(result.routine.filter(\.selectedByDefault).map(\.id))
         name = result.name
         breed = result.breed
-        age = result.age
-        size = result.size
+        if let noted = result.age { age = noted }
+        if let noted = result.size { size = noted }
         vetName = result.vetName
         vetPhone = result.vetPhone
-        permission = result.permission
-        go(to: StepID.routine)
+        routine = Set(routineOptions.filter(\.selectedByDefault).map(\.id))
+        go(to: result.name.isEmpty ? 1 : StepID.routine)
     }
 
     private var primaryTitle: String {
@@ -387,13 +388,11 @@ struct CreatePetFlow: View {
             mustNotEat: scan?.species == species ? scan?.mustNotEat ?? [] : [],
             medical: scan?.species == species ? scan?.medical ?? "" : "", notes: [],
             vetClinic: vetName.trimmingCharacters(in: .whitespaces), vetPhone: vetPhone.trimmingCharacters(in: .whitespaces),
-            vetAddress: "", createdAt: Date())
+            vetAddress: "", createdAt: Date(), color: color, vetPermission: permission)
         let id = try await store.createPet(pet, routine: suggestions.map {
-            Backend.NewTask(kind: $0.kind, title: $0.title, instructions: "", dueTime: $0.time)
+            Backend.NewTask(kind: $0.kind, title: $0.title, instructions: "", dueTime: $0.time, amount: $0.amount)
         }, photo: photo)
         createdPetID = id
-        if HiddenFeature.petColor { MockPetColors.picked[id] = avatarColor }
-        if HiddenFeature.vetPermission { store.mockVetPermissions[id] = permission }
         return id
     }
 
@@ -509,7 +508,7 @@ struct CreatePetFlow: View {
             }
             .boubaFeedback(.boubaSelect, trigger: species)
 
-            if HiddenFeature.noteScanner {
+            if NoteReader.isAvailable {
             Button { showNoteSources = true } label: {
                 HStack(alignment: .top, spacing: 14) {
                     Image("note")
@@ -520,8 +519,6 @@ struct CreatePetFlow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Already have care notes?").font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
                         Text("Scan them and we'll fill this out for you").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
-                        NoBackendTag(detail: "Every scan fills in the same sample pet")
-                            .padding(.top, 6)
                     }
                     Spacer()
                 }
@@ -532,33 +529,6 @@ struct CreatePetFlow: View {
             .environment(\.flatCards, false)
             }
         }
-    }
-
-    /// MOCK DATA: the avatar color swatches (HiddenFeature.petColor).
-    private var colorPicker: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 14) {
-                ForEach(Pet.palette.indices, id: \.self) { i in
-                    let selected = avatarColor == i
-                    Button {
-                        avatarColor = i
-                    } label: {
-                        Circle()
-                            .fill(Pet.palette[i])
-                            .frame(width: 32, height: 32)
-                            .padding(4)
-                            .overlay(Circle().strokeBorder(selected ? Pet.palette[i] : .clear, lineWidth: 2.5))
-                    }
-                    .buttonStyle(InstantSelectStyle())
-                    .accessibilityLabel(["Orange", "Pink", "Purple", "Blue", "Teal", "Green"][i])
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            // One haptic for the row; on each swatch it fired once per swatch.
-            .boubaFeedback(.boubaTick, trigger: avatarColor)
-            NoBackendTag(detail: "Only kept on this phone")
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private var nameStep: some View {
@@ -574,7 +544,7 @@ struct CreatePetFlow: View {
                                 Image(uiImage: photo).resizable().scaledToFill()
                             } else {
                                 ZStack {
-                                    HiddenFeature.petColor ? Pet.palette[avatarColor] : Color.boubaOrange
+                                    color.swatch
                                     Image(species.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(.white)
                                 }
                             }
@@ -596,8 +566,9 @@ struct CreatePetFlow: View {
                 Spacer()
             }
 
-            if HiddenFeature.petColor {
-                colorPicker
+            // The color only shows until there's a photo.
+            if photo == nil {
+                PetColorPicker(selection: $color)
             }
 
             TextField("Name", text: $name)
@@ -709,7 +680,7 @@ struct CreatePetFlow: View {
                                 .instantSelection()
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.title).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                                Text(s.time.timeString)
+                                Text([s.time.timeString, s.amount].filter { !$0.isEmpty }.joined(separator: " · "))
                                     .font(.boubaSecondary(.callout))
                                     .foregroundStyle(Color.textSecondary)
                             }
@@ -736,13 +707,10 @@ struct CreatePetFlow: View {
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Color.textTertiary)
                 .frame(width: 28)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("We also filled in \(displayName)'s profile and vet details from your note.")
+                Text("We also filled in what your note says about \(displayName).")
                     .font(.boubaSecondary(.subhead))
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                NoBackendTag(detail: "A sample note, not yours")
-            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -751,16 +719,14 @@ struct CreatePetFlow: View {
 
     private var emergencyStep: some View {
         VStack(alignment: .leading, spacing: 22) {
-            title("Just in case", Text("Caretakers can open this anytime from Emergency info on the Activity screen."))
+            title("Just in case", Text("Caretakers can open this anytime from Emergency info."))
 
             VStack(spacing: 10) {
                 TextField("Vet clinic", text: $vetName).fieldStyle()
                 TextField("Vet phone", text: $vetPhone).keyboardType(.phonePad).fieldStyle()
             }
 
-            if HiddenFeature.vetPermission {
-                VetPermissionPicker(petName: displayName, selection: $permission)
-            }
+            VetPermissionPicker(petName: displayName, selection: $permission)
         }
     }
 

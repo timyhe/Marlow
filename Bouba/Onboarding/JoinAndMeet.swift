@@ -53,7 +53,7 @@ struct InvitesView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
                 PetAvatar(photoPath: invite.photoPath, species: invite.species,
-                          color: Pet.palette[Int(invite.petID.rawValue.uuid.0) % Pet.palette.count], size: 56)
+                          color: Pet.avatarColor(invite.color, id: invite.petID), size: 56)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(invite.petName).font(.bouba(.title3))
                     Text(inviteDetail(invite))
@@ -86,7 +86,9 @@ struct InvitesView: View {
 
     private func inviteDetail(_ invite: Invite) -> String {
         let who = invite.invitedByName.isEmpty ? "The owner" : invite.invitedByName
-        return "\(who) invited you as \(invite.role == .owner ? "a co-owner" : "a pet sitter")"
+        let role = "\(who) invited you as \(invite.role == .owner ? "a co-owner" : "a pet sitter")"
+        guard let start = invite.startsOn, let end = invite.endsOn else { return role }
+        return "\(role), \(Stay(start: start, end: end).summary)"
     }
 
     private func join(_ invite: Invite) {
@@ -128,7 +130,7 @@ struct MeetThePetView: View {
         var pages: [Page] = [.intro]
         if !store.routine(of: pet, on: pet.today).isEmpty { pages.append(.routine) }
         if !pet.mustNotEat.isEmpty || !pet.medical.isEmpty || pet.notes.count > 1 { pages.append(.important) }
-        if !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty || (HiddenFeature.vetPermission && store.mockVetPermissions[pet.id] != nil) { pages.append(.emergency) }
+        if !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty || pet.vetPermission != nil { pages.append(.emergency) }
         return pages
     }
 
@@ -297,7 +299,7 @@ struct MeetThePetView: View {
                 .frame(maxWidth: .infinity)
                 .overlay {
                     StoredPhoto(path: pet.photoPath) {
-                        pet.color
+                        pet.avatarColor
                             .overlay {
                                 Image(pet.species.symbol)
                                     .font(.system(size: 64, weight: .semibold))
@@ -358,8 +360,7 @@ struct MeetThePetView: View {
 
     private func emergencyCard(_ pet: Pet) -> some View {
         MeetCard(title: "If something's wrong") {
-            // MOCK DATA: on this phone only (AppStore.mockVetPermissions).
-            if HiddenFeature.vetPermission, let permission = store.mockVetPermissions[pet.id] {
+            if let permission = pet.vetPermission {
                 VetPermissionCard(permission: permission)
             }
             if !pet.vetClinic.isEmpty {

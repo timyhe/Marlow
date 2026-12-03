@@ -43,8 +43,7 @@ struct MeView: View {
                         profileAvatar
                         VStack(alignment: .leading, spacing: 2) {
                             Text(store.me?.displayName ?? "").font(.bouba(.title2)).foregroundStyle(.primary)
-                            // MOCK DATA: a number changed in Edit profile shows here, on this phone only.
-                            if let phone = (HiddenFeature.phoneChange ? store.mockPhone : nil) ?? store.me?.phone {
+                            if let phone = store.me?.phone {
                                 Text(phone.formatted)
                                     .font(.boubaSecondary(.body))
                                     .foregroundStyle(Color.textSecondary)
@@ -103,7 +102,7 @@ struct MeView: View {
                         .buttonStyle(CardPressStyle())
                     }
 
-                    if HiddenFeature.homeAccess, store.pets.contains(where: { store.isOwner(of: $0.id) }) {
+                    if store.pets.contains(where: { store.isOwner(of: $0.id) }) {
                         gettingInCard
                     }
 
@@ -156,18 +155,17 @@ struct MeView: View {
         }
     }
 
-    /// MOCK DATA: the Getting in details every pet starts from (AppStore.mockSharedHome). A pet can
-    /// change any field from its own profile.
+    /// The Getting in details your pets share. A pet can change any field from its own profile.
     private var gettingInCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             InfoCard(title: "Getting in") {
-                if store.mockSharedHome.isEmpty {
+                if store.sharedHome.isEmpty {
                     row("Add address, entry and Wi-Fi", icon: "plus") { showEditHome = true }
                 } else {
-                    HomeAccessRows(home: store.mockSharedHome)
+                    HomeAccessRows(home: store.sharedHome)
                 }
             } accessory: {
-                if !store.mockSharedHome.isEmpty {
+                if !store.sharedHome.isEmpty {
                     Button("Edit") { showEditHome = true }
                         .font(.bouba(.subhead, .semibold))
                         .foregroundStyle(Color.boubaOrangeText)
@@ -177,8 +175,6 @@ struct MeView: View {
             Text("Shared by all your pets. To change something for one pet, edit it from that pet's profile.")
                 .font(.boubaSecondary(.footnote))
                 .foregroundStyle(Color.textSecondary)
-                .padding(.horizontal, 4)
-            NoBackendTag(detail: "Only kept on this phone")
                 .padding(.horizontal, 4)
         }
     }
@@ -207,7 +203,7 @@ struct MeView: View {
 
 /// Change your name, photo and number, or delete your account. Nothing is saved until Save, so Cancel
 /// leaves everything as it was. A new number has to be confirmed with a code first; backing out of
-/// the code screen saves nothing. The number is MOCK DATA: the backend can't change it yet.
+/// the code screen saves nothing.
 private struct EditProfileView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -229,7 +225,7 @@ private struct EditProfileView: View {
     @FocusState private var phoneFocused: Bool
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var savedPhone: PhoneNumber? { store.mockPhone ?? store.me?.phone }
+    private var savedPhone: PhoneNumber? { store.me?.phone }
     private var phoneDigits: String { String(phone.filter(\.isNumber).prefix(10)) }
     private var newPhone: PhoneNumber? { phoneDigits.count == 10 ? PhoneNumber(phoneDigits) : nil }
     private var phoneChanged: Bool { newPhone != nil && newPhone != savedPhone }
@@ -261,17 +257,13 @@ private struct EditProfileView: View {
                             .padding(.horizontal, 4)
                     }
 
-                    if HiddenFeature.phoneChange {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Phone number").font(.bouba(.body, .semibold))
-                        SignInPhoneField(text: $phone, focused: $phoneFocused)
+                        SignInPhoneField(text: $phone, focused: $phoneFocused) { error = nil }
                         Text(phoneChanged ? "We'll text a code to your new number to confirm it." : "Used to sign in.")
                             .font(.boubaSecondary(.footnote))
                             .foregroundStyle(Color.textSecondary)
                             .padding(.horizontal, 4)
-                        NoBackendTag(detail: "A new number is only kept on this phone. You still sign in with the old one")
-                            .padding(.horizontal, 4)
-                    }
                     }
 
                     Spacer(minLength: 24)
@@ -314,10 +306,7 @@ private struct EditProfileView: View {
         }
         .navigationDestination(isPresented: $confirmingPhone) {
             if let newPhone {
-                VerifyCodeView(phone: newPhone, path: .constant([])) {
-                    store.mockPhone = newPhone
-                    commit()
-                }
+                VerifyCodeView(phone: newPhone, path: .constant([]), changingPhone: commit)
             }
         }
         .confirmationDialog("Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -397,9 +386,24 @@ private struct EditProfileView: View {
         if phoneChanged {
             nameFocused = false
             phoneFocused = false
-            confirmingPhone = true
+            sendCode()
         } else {
             commit()
+        }
+    }
+
+    private func sendCode() {
+        guard let newPhone else { return }
+        saving = true
+        error = nil
+        Task {
+            do {
+                try await store.requestPhoneChange(to: newPhone)
+                confirmingPhone = true
+            } catch {
+                self.error = error.localizedDescription
+            }
+            saving = false
         }
     }
 

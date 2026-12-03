@@ -32,76 +32,12 @@ final class AppStore {
     private(set) var tasks: [CareTask] = []
     private(set) var occurrences: [OccurrenceID: TaskOccurrence] = [:]
     private(set) var invites: [Invite] = []
+    /// How to get in, for the pets whose details you may see.
+    private(set) var homes: [PetID: HomeAccess] = [:]
+    /// What caretakers shared about your pets lately, oldest first.
+    private(set) var updates: [PetUpdate] = []
+    private var myID: PersonID?
     private(set) var hasLoaded = false
-
-    /// MOCK DATA: reference photos on tasks, kept in memory on this phone only. Not saved to
-    /// Supabase, so they're lost on relaunch and nobody else sees them. Replace with stored
-    /// photo paths on the task once the backend has a place for them.
-    var mockTaskPhotos: [TaskID: [Photo]] = [:]
-    /// MOCK DATA: each pet's vet permission (see `VetPermission`), on this phone only. Not saved to
-    /// Supabase: the pets table has no column for it yet, so nobody else sees it and it's lost on relaunch.
-    var mockVetPermissions: [PetID: VetPermission] = [:]
-    /// MOCK DATA: a new number confirmed from Edit profile, on this phone only. Sign-in still uses the
-    /// account's real number, since the backend can't change it yet. Lost on relaunch.
-    var mockPhone: PhoneNumber?
-    /// MOCK DATA: updates posted from the add menu, on this phone only. Nobody else receives them.
-    var mockUpdates: [MockPetUpdate] = []
-    /// MOCK DATA: the Getting in details every pet starts from, edited on the Me tab. On this phone
-    /// only: there's no table for home access yet, so caretakers don't see it.
-    var mockSharedHome = HomeAccess()
-    /// MOCK DATA: the Getting in fields each pet changes from the shared set, on this phone only.
-    var mockPetHomes: [PetID: HomeAccess] = [:]
-    /// MOCK DATA: sitters' dates, by pet and the sitter's number (E.164), on this phone only. The
-    /// backend has no dates on a relation, so access isn't limited to them.
-    var mockStays: [PetID: [String: MockStay]] = [:]
-
-    /// MOCK DATA: quick answers and photos on completions, on this phone only.
-    var mockCompletionDetails: [OccurrenceID: MockCompletionDetail] = [:]
-    /// MOCK DATA: tasks' amounts and "Time sensitive", on this phone only.
-    var mockTaskTiming: [TaskID: MockTaskTiming] = [:]
-    /// MOCK DATA: each pet's emergency contacts, on this phone only. The creator is added first.
-    var mockContacts: [PetID: [MockContact]] = [:]
-    /// MOCK DATA: what an owner asks of each sitter, by pet and the sitter's number, on this phone only.
-    var mockSitterSettings: [PetID: [String: MockSitterSettings]] = [:]
-    /// MOCK DATA: when the notifications sheet was last closed, for the unread dots. On this phone only.
-    var mockNotificationsSeenAt = Date()
-
-    /// MOCK DATA: the current pet's notifications, newest first. Other people's completions come from
-    /// Supabase; updates are the ones posted on this phone. People only hear about what others do,
-    /// so on one phone the updates are your own, as a preview.
-    var mockNotifications: [MockNotification] {
-        let petID = pet.id
-        let myID = me?.id
-        let taskIDs = Set(tasks.filter { $0.petID == petID }.map(\.id))
-        let done: [MockNotification] = occurrences.values.compactMap { o in
-            guard taskIDs.contains(o.taskID), let at = o.completedAt, let by = o.completedBy, by != myID,
-                  let task = task(o.taskID) else { return nil }
-            let who = person(by)
-            return MockNotification(id: "done-\(o.taskID)-\(o.day)", date: at, symbol: task.kind.symbol,
-                                    color: task.kind.color, title: "\(who?.displayName ?? "Someone") did \(task.title)",
-                                    body: o.note, actor: who)
-        }
-        let posted: [MockNotification] = mockUpdates.filter { $0.petID == petID }.map { u in
-            MockNotification(id: u.id.uuidString, date: u.date, symbol: "paper-plane", color: .pink,
-                             title: "\(u.by) posted an update", body: u.text, actor: me, mood: u.mood, photos: u.photos)
-        }
-        return (done + posted).sorted { $0.date > $1.date }
-    }
-
-    var hasUnreadMockNotifications: Bool {
-        mockNotifications.contains { $0.date > mockNotificationsSeenAt }
-    }
-
-    /// MOCK DATA: a pet's Getting in details, its own fields over the shared ones.
-    func mockHome(for pet: PetID) -> HomeAccess {
-        (mockPetHomes[pet] ?? HomeAccess()).filled(from: mockSharedHome)
-    }
-
-    /// MOCK DATA: a team member's dates on a pet, if any were set.
-    func mockStay(of member: Member, on pet: PetID) -> MockStay? {
-        guard HiddenFeature.sitterStays, member.role == .sitter, let phone = member.person.phone?.e164 else { return nil }
-        return mockStays[pet]?[phone]
-    }
 
     // MARK: Screens
 
@@ -175,10 +111,7 @@ final class AppStore {
     var isSignedIn: Bool { phase == .signedIn }
 
     /// You. Nil only before the first load, or if your row couldn't be read.
-    var me: Person? {
-        guard let accountPhone else { return nil }
-        return people.values.first { $0.phone?.e164 == accountPhone }
-    }
+    var me: Person? { person(myID) }
 
     var myName: String { me?.name ?? "" }
 
@@ -204,6 +137,19 @@ final class AppStore {
     func isOwner(of pet: PetID) -> Bool {
         guard let rel = relation(me?.id, on: pet) else { return false }
         return rel.role == .owner && rel.isJoined
+    }
+
+    /// Whether you can change a pet's routine: owners, and sitters they let.
+    func canEditTasks(of pet: PetID) -> Bool {
+        isOwner(of: pet) || relation(me?.id, on: pet)?.canEditTasks == true
+    }
+
+    /// True when you looked after a pet for certain dates and they're over.
+    var hasEndedStay: Bool {
+        let today = LocalDate(Date(), in: .current)
+        return relations.contains { r in
+            r.personID == myID && r.isJoined && r.hasEnded(on: today) && !pets.contains { $0.id == r.petID }
+        }
     }
 
     /// Whether you own the selected pet.
@@ -296,6 +242,16 @@ final class AppStore {
         if !pets.isEmpty && !myName.isEmpty { finishedOnboarding = true }
     }
 
+    /// Texts a code to a new number, to confirm with `confirmPhoneChange`.
+    func requestPhoneChange(to phone: PhoneNumber) async throws {
+        try await backend.requestPhoneChange(to: phone)
+    }
+
+    func confirmPhoneChange(to phone: PhoneNumber, code: String) async throws {
+        try await backend.confirmPhoneChange(to: phone, code: code)
+        await reload()
+    }
+
     func signOut() async {
         await backend.signOut()
         signedOut()
@@ -306,6 +262,7 @@ final class AppStore {
         changesTask = nil
         accountPhone = nil
         pets = []; relations = []; people = [:]; tasks = []; occurrences = [:]; invites = []
+        homes = [:]; updates = []; myID = nil
         hasLoaded = false
         loadError = nil
         finishedOnboarding = false
@@ -378,6 +335,10 @@ final class AppStore {
         tasks = s.tasks
         occurrences = Dictionary(s.occurrences.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         invites = s.invites
+        homes = Dictionary(s.homes.map { ($0.petID, $0) }, uniquingKeysWith: { a, _ in a })
+        updates = s.updates
+        // Kept when no number matches, which happens for a moment while yours is changing.
+        myID = s.people.first { $0.phone?.e164 == accountPhone }?.id ?? myID
         hasLoaded = true
         if !pets.contains(where: { $0.id == selectedPetID }) { selectedPetID = pets.first?.id }
         if pets.isEmpty { finishedOnboarding = false }
@@ -453,11 +414,15 @@ final class AppStore {
 
     func undoCompletion(_ task: TaskID, on day: LocalDate) async {
         let id = OccurrenceID(taskID: task, day: day)
-        await write {
-            setOccurrence(id) { $0.completedBy = nil; $0.completedAt = nil; $0.note = "" }
+        let photo = occurrences[id]?.photoPath
+        let undone = await write {
+            setOccurrence(id) {
+                $0.completedBy = nil; $0.completedAt = nil; $0.note = ""; $0.answer = ""; $0.photoPath = nil
+            }
         } _: {
             try await self.backend.undoCompletion(id)
         }
+        if undone, let photo { await backend.removePhotos([photo]) }
     }
 
     func claim(_ task: TaskID, on day: LocalDate) async {
@@ -478,59 +443,87 @@ final class AppStore {
         }
     }
 
-    func setNote(_ note: String, on task: TaskID, day: LocalDate) async {
-        let id = OccurrenceID(taskID: task, day: day)
+    /// Saves how a task you completed went: a note, a one-tap answer and a photo.
+    func setDetails(note: String, answer: String, photo: Photo?, on task: CareTask, day: LocalDate) async {
+        let id = OccurrenceID(taskID: task.id, day: day)
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        await write {
-            setOccurrence(id) { $0.note = note }
+        let oldPath = occurrences[id]?.photoPath
+        let staged = stage(photo.map { [$0] } ?? [], for: task.petID)
+        let saved = await write {
+            setOccurrence(id) { $0.note = note; $0.answer = answer; $0.photoPath = staged.paths.first }
         } _: {
-            try await self.backend.setNote(note, on: id)
+            try await self.upload(staged)
+            try await self.backend.setDetails(note: note, answer: answer, photoPath: staged.paths.first, on: id)
         }
+        if saved, let oldPath, oldPath != staged.paths.first { await backend.removePhotos([oldPath]) }
     }
 
     // MARK: Routine
 
-    func addTask(to pet: PetID, _ task: Backend.NewTask) async {
+    func addTask(to pet: PetID, _ task: Backend.NewTask, photos: [Photo]) async {
+        let staged = stage(photos, for: pet)
+        var task = task
+        task.photoPaths = staged.paths
+        let new = task
         await write {
-            tasks.append(CareTask(id: TaskID(), petID: pet, kind: task.kind, title: task.title,
-                                  instructions: task.instructions, dueTime: task.dueTime,
-                                  createdAt: Date(), deletedAt: nil))
+            tasks.append(CareTask(id: TaskID(), petID: pet, kind: new.kind, title: new.title,
+                                  instructions: new.instructions, dueTime: new.dueTime,
+                                  createdAt: Date(), deletedAt: nil, amount: new.amount,
+                                  timeSensitive: new.timeSensitive, photoPaths: new.photoPaths))
         } _: {
-            try await self.backend.createTask(on: pet, task)
+            try await self.upload(staged)
+            try await self.backend.createTask(on: pet, new)
         }
     }
 
-    func updateTask(_ id: TaskID, _ task: Backend.NewTask) async {
-        await write {
-            if let i = tasks.firstIndex(where: { $0.id == id }) {
-                tasks[i].kind = task.kind
-                tasks[i].title = task.title
-                tasks[i].instructions = task.instructions
-                tasks[i].dueTime = task.dueTime
+    func updateTask(_ old: CareTask, _ task: Backend.NewTask, photos: [Photo]) async {
+        let staged = stage(photos, for: old.petID)
+        var task = task
+        task.photoPaths = staged.paths
+        let new = task
+        let saved = await write {
+            if let i = tasks.firstIndex(where: { $0.id == old.id }) {
+                tasks[i].kind = new.kind
+                tasks[i].title = new.title
+                tasks[i].instructions = new.instructions
+                tasks[i].dueTime = new.dueTime
+                tasks[i].amount = new.amount
+                tasks[i].timeSensitive = new.timeSensitive
+                tasks[i].photoPaths = new.photoPaths
             }
         } _: {
-            try await self.backend.updateTask(id, task)
+            try await self.upload(staged)
+            try await self.backend.updateTask(old.id, new)
         }
+        if saved { await backend.removePhotos(old.photoPaths.filter { !new.photoPaths.contains($0) }) }
     }
 
     func deleteTask(_ id: TaskID) async {
-        await write {
+        let photos = task(id)?.photoPaths ?? []
+        let deleted = await write {
             tasks.removeAll { $0.id == id }
         } _: {
             try await self.backend.deleteTask(id)
         }
+        if deleted { await backend.removePhotos(photos) }
     }
 
     // MARK: Pets
 
-    /// Creates a pet with you as its owner, then adds its photo. Throws if the pet wasn't created.
+    /// Creates a pet with you as its owner, then adds its photo and the Getting in details your
+    /// pets share. Throws if the pet wasn't created.
     func createPet(_ pet: Pet, routine: [Backend.NewTask], photo: UIImage?) async throws -> PetID {
+        var home = sharedHome
         var id: PetID?
         try await attempt { id = try await self.backend.createPet(pet, routine: routine) }
         guard let id else { throw BackendError(code: "unknown") }
+        if !home.isEmpty {
+            home.petID = id
+            await saveHome(home)
+        }
         if let photo, var created = pets.first(where: { $0.id == id }) {
             // The pet is saved either way; a photo that fails can be added from its profile.
-            if let path = await uploadPhoto(photo, folder: "pets", owner: id.rawValue) {
+            if let path = await uploadPhoto(photo, in: .pets, of: id.rawValue) {
                 created.photoPath = path
                 await write { try await self.backend.updatePet(created) }
             }
@@ -544,7 +537,7 @@ final class AppStore {
         var pet = pet
         let oldPath = pets.first { $0.id == pet.id }?.photoPath
         if let photo {
-            guard let path = await uploadPhoto(photo, folder: "pets", owner: pet.id.rawValue) else { return }
+            guard let path = await uploadPhoto(photo, in: .pets, of: pet.id.rawValue) else { return }
             pet.photoPath = path
         }
         let saved = await write {
@@ -556,23 +549,143 @@ final class AppStore {
     }
 
     func deletePet(_ id: PetID) async {
-        let photos = await backend.photoPaths(folder: "pets", owner: id.rawValue)
-        let deleted = await write {
+        await write {
             pets.removeAll { $0.id == id }
             if selectedPetID == id { selectedPetID = pets.first?.id }
             if pets.isEmpty { finishedOnboarding = false }
         } _: {
+            await self.removePetPhotos(id)
             try await self.backend.deletePet(id)
         }
-        if deleted { await backend.removePhotos(photos) }
+    }
+
+    private func removePetPhotos(_ id: PetID) async {
+        await backend.removeAllPhotos(in: .pets, of: id.rawValue)
+        await backend.removeAllPhotos(in: .care, of: id.rawValue)
+    }
+
+    // MARK: Getting in
+
+    /// The Getting in details your pets have in common, for the Me tab. A field your pets don't
+    /// agree on is blank.
+    var sharedHome: HomeAccess {
+        let filled = pets.filter { isOwner(of: $0.id) }.compactMap { homes[$0.id] }.filter { !$0.isEmpty }
+        var shared = HomeAccess(petID: PetID())
+        for field in HomeAccess.fields {
+            let values = Set(filled.map { $0[keyPath: field] })
+            if values.count == 1, let value = values.first { shared[keyPath: field] = value }
+        }
+        return shared
+    }
+
+    /// Saves what changed in the shared details to every pet you own, leaving alone the fields that
+    /// weren't touched.
+    func saveSharedHome(_ draft: HomeAccess) async {
+        let before = sharedHome
+        for pet in pets where isOwner(of: pet.id) {
+            var home = homes[pet.id] ?? HomeAccess(petID: pet.id)
+            let isNew = home.isEmpty
+            for field in HomeAccess.fields where isNew || draft[keyPath: field] != before[keyPath: field] {
+                home[keyPath: field] = draft[keyPath: field]
+            }
+            await saveHome(home)
+        }
+    }
+
+    func saveHome(_ home: HomeAccess) async {
+        guard home != homes[home.petID] ?? HomeAccess(petID: home.petID) else { return }
+        await write {
+            homes[home.petID] = home
+        } _: {
+            try await self.backend.setHome(home)
+        }
+    }
+
+    // MARK: Updates and notifications
+
+    /// Shares photos, a mood or a note with the rest of the pet's team. Throws so the form can stay open.
+    func postUpdate(on pet: PetID, text: String, mood: String, photos: [Photo]) async throws {
+        guard let me else { throw BackendError(code: "not_signed_in") }
+        let staged = stage(photos, for: pet)
+        let update = PetUpdate(id: UpdateID(), petID: pet, postedBy: me.id, kind: .post,
+                               text: text.trimmingCharacters(in: .whitespacesAndNewlines), mood: mood,
+                               photoPaths: staged.paths, createdAt: Date())
+        try await attempt {
+            try await self.upload(staged)
+            try await self.backend.postUpdate(update)
+        }
+    }
+
+    /// Whether you've arrived to look after the pet and haven't left yet.
+    func isCheckedIn(on pet: PetID) -> Bool {
+        updates.last { $0.petID == pet && $0.postedBy == myID && $0.kind != .post }?.kind == .arrived
+    }
+
+    func toggleCheckIn(on pet: PetID) async {
+        guard let me else { return }
+        let update = PetUpdate(id: UpdateID(), petID: pet, postedBy: me.id, kind: isCheckedIn(on: pet) ? .left : .arrived,
+                               text: "", mood: "", photoPaths: [], createdAt: Date())
+        await write {
+            updates.append(update)
+        } _: {
+            try await self.backend.postUpdate(update)
+        }
+    }
+
+    /// Takes back an update you posted, or any on a pet you own.
+    func deleteUpdate(_ update: PetUpdate) async {
+        let deleted = await write {
+            updates.removeAll { $0.id == update.id }
+        } _: {
+            try await self.backend.deleteUpdate(update.id)
+        }
+        if deleted { await backend.removePhotos(update.photoPaths) }
+    }
+
+    func notificationsSeenAt(on pet: PetID) -> Date {
+        relation(myID, on: pet)?.notificationsSeenAt ?? Date()
+    }
+
+    /// What's happened with the selected pet, newest first: tasks other people completed, and
+    /// everyone's updates.
+    var notifications: [AppNotification] {
+        let petID = pet.id
+        let done: [AppNotification] = tasks.filter { $0.petID == petID }.flatMap { task in
+            completions(of: task.id).compactMap { o in
+                guard let at = o.completedAt, let by = o.completedBy, by != myID,
+                      relation(by, on: petID)?.notifyOnComplete ?? true else { return nil }
+                return AppNotification(completionOf: task, o, at: at, by: person(by))
+            }
+        }
+        let posted = updates.filter { $0.petID == petID }.map {
+            AppNotification($0, by: person($0.postedBy), isMine: $0.postedBy == myID)
+        }
+        return (done + posted).sorted { $0.date > $1.date }
+    }
+
+    var hasUnreadNotifications: Bool {
+        let seen = notificationsSeenAt(on: pet.id)
+        return notifications.contains { !$0.isMine && $0.date > seen }
+    }
+
+    func markNotificationsSeen(on pet: PetID) async {
+        await write {
+            if let i = relations.firstIndex(where: { $0.petID == pet && $0.personID == myID }) {
+                relations[i].notificationsSeenAt = Date()
+            }
+        } _: {
+            try await self.backend.markNotificationsSeen(on: pet)
+        }
     }
 
     // MARK: Care team
 
     /// Invites a number to a pet. Throws so the invite form can stay open and say why.
-    func invite(to pet: PetID, phone: PhoneNumber, name: String, role: Role) async throws {
+    func invite(to pet: PetID, phone: PhoneNumber, name: String, role: Role,
+                terms: SitterTerms = SitterTerms(photoFrequency: .none)) async throws {
         try await attempt {
-            try await self.backend.invite(to: pet, phone: phone, name: name.trimmingCharacters(in: .whitespaces), role: role)
+            try await self.backend.invite(to: pet, phone: phone, name: name.trimmingCharacters(in: .whitespaces),
+                                          role: role, terms: terms)
         }
     }
 
@@ -606,6 +719,17 @@ final class AppStore {
         }
     }
 
+    /// Saves a sitter's dates, what they're asked to do and what they may see.
+    func setTerms(_ terms: SitterTerms, of person: PersonID, on pet: PetID) async {
+        await write {
+            if let i = relations.firstIndex(where: { $0.petID == pet && $0.personID == person }) {
+                relations[i].apply(terms)
+            }
+        } _: {
+            try await self.backend.setTerms(terms, of: person, on: pet)
+        }
+    }
+
     /// Takes someone off a pet's team, or withdraws their invite. Removing yourself leaves the pet.
     @discardableResult
     func remove(_ person: PersonID, from pet: PetID) async -> Bool {
@@ -628,7 +752,7 @@ final class AppStore {
         guard let me else { throw BackendError(code: "not_signed_in") }
         var path = me.photoPath
         if let photo {
-            guard let uploaded = await uploadPhoto(photo, folder: "people", owner: me.id.rawValue) else {
+            guard let uploaded = await uploadPhoto(photo, in: .people, of: me.id.rawValue) else {
                 throw BackendError(code: "offline")
             }
             path = uploaded
@@ -640,15 +764,14 @@ final class AppStore {
     /// Deletes your account: pets only you own go with it, and you leave the rest.
     func deleteAccount() async {
         guard let me else { return }
-        // Photos aren't deleted with the rows, so collect the ones that are about to be orphaned.
+        // Photos aren't deleted with the rows, and afterwards there's no permission left to.
         let soleOwned = pets.filter { pet in
             isOwner(of: pet.id) && !team(of: pet.id).contains { $0.id != me.id && $0.role == .owner && $0.isJoined }
         }
-        var photos = await backend.photoPaths(folder: "people", owner: me.id.rawValue)
-        for pet in soleOwned { photos += await backend.photoPaths(folder: "pets", owner: pet.id.rawValue) }
+        for pet in soleOwned { await removePetPhotos(pet.id) }
+        await backend.removeAllPhotos(in: .people, of: me.id.rawValue)
         do {
             try await self.backend.deleteAccount()
-            await backend.removePhotos(photos)
             await signOut()
         } catch {
             alertMessage = error.localizedDescription
@@ -657,13 +780,40 @@ final class AppStore {
 
     // MARK: Photos
 
+    /// Photos about to be saved: every photo's path, and the new ones still to upload.
+    private struct StagedPhotos {
+        var paths: [String] = []
+        var uploads: [(path: String, jpeg: Data)] = []
+    }
+
+    /// Gives new photos their paths and caches them, so they show at once while they upload.
+    private func stage(_ photos: [Photo], for pet: PetID) -> StagedPhotos {
+        var staged = StagedPhotos()
+        for photo in photos {
+            if let path = photo.path {
+                staged.paths.append(path)
+            } else if let image = photo.image?.resized(maxSide: 1200), let jpeg = image.jpegData(compressionQuality: 0.8) {
+                let path = Backend.photoPath(in: .care, of: pet.rawValue)
+                PhotoCache.shared.store(image, for: path)
+                staged.paths.append(path)
+                staged.uploads.append((path, jpeg))
+            }
+        }
+        return staged
+    }
+
+    private func upload(_ staged: StagedPhotos) async throws {
+        for photo in staged.uploads { try await backend.upload(photo.jpeg, to: photo.path) }
+    }
+
     /// Shrinks and uploads a photo, and caches it so it shows without downloading. Nil (with the
     /// reason shown) if it didn't upload.
-    private func uploadPhoto(_ image: UIImage, folder: String, owner: UUID) async -> String? {
+    private func uploadPhoto(_ image: UIImage, in folder: Backend.PhotoFolder, of owner: UUID) async -> String? {
         let resized = image.resized(maxSide: 1200)
         guard let jpeg = resized.jpegData(compressionQuality: 0.8) else { return nil }
+        let path = Backend.photoPath(in: folder, of: owner)
         do {
-            let path = try await self.backend.upload(jpeg, folder: folder, owner: owner)
+            try await self.backend.upload(jpeg, to: path)
             PhotoCache.shared.store(resized, for: path)
             return path
         } catch {

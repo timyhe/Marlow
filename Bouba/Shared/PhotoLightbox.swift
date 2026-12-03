@@ -2,16 +2,25 @@ import SwiftUI
 import PhotosUI
 import UIKit
 
-// MARK: - Photo (mock)
+// MARK: - Photo
 
-/// A photo picked on this phone.
-///
-/// MOCK DATA: photos live only in memory for now (see `AppStore.mockTaskPhotos`). Nothing is
-/// uploaded or saved to Supabase, so they're gone on relaunch and other people don't see them.
-/// To wire it up, upload through `Backend`'s photo storage and keep a path here instead of the image.
+/// A photo that's saved (`path`) or just picked on this phone (`image`).
 struct Photo: Identifiable {
-    let id = UUID()
-    var image: UIImage
+    let id: String
+    let path: String?
+    let image: UIImage?
+
+    init(path: String) {
+        id = path
+        self.path = path
+        image = nil
+    }
+
+    init(image: UIImage) {
+        id = UUID().uuidString
+        path = nil
+        self.image = image
+    }
 }
 
 /// A photo filling its frame, cropped to fit.
@@ -19,9 +28,9 @@ struct PhotoView: View {
     let photo: Photo
 
     var body: some View {
-        Color.clear
-            .overlay { Image(uiImage: photo.image).resizable().scaledToFill() }
-            .clipped()
+        StoredPhoto(path: photo.path, picked: photo.image) {
+            Color.fieldFill.overlay { ProgressView() }
+        }
     }
 }
 
@@ -58,7 +67,7 @@ struct PhotoLightbox: View {
 
             TabView(selection: $index) {
                 ForEach(Array(item.photos.enumerated()), id: \.element.id) { i, photo in
-                    ZoomableImage(image: photo.image)
+                    page(photo)
                         .ignoresSafeArea()
                         .tag(i)
                         .accessibilityLabel("Photo \(i + 1) of \(item.photos.count)")
@@ -81,6 +90,17 @@ struct PhotoLightbox: View {
         }
         .presentationBackground(.black)
         .statusBarHidden()
+    }
+
+    @ViewBuilder private func page(_ photo: Photo) -> some View {
+        if let image = photo.image ?? photo.path.flatMap({ PhotoCache.shared.images[$0] }) {
+            ZoomableImage(image: image)
+        } else {
+            ProgressView()
+                .tint(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .task { if let path = photo.path { await PhotoCache.shared.load(path) } }
+        }
     }
 }
 
@@ -178,7 +198,7 @@ struct EditablePhotoGrid: View {
     /// The picker's own selection, kept in step with `photos`.
     @State private var items: [PhotosPickerItem] = []
     /// Which photo each picker item became.
-    @State private var photoForItem: [PhotosPickerItem: UUID] = [:]
+    @State private var photoForItem: [PhotosPickerItem: String] = [:]
     /// Items still loading, shown as spinner tiles.
     @State private var loading: [PhotosPickerItem] = []
     @State private var lightbox: LightboxItem?

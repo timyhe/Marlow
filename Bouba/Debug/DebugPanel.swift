@@ -97,7 +97,7 @@ private struct DebugPanel: View {
                     ("New", true),
                     ("Current", false),
                 ])
-                Text("New: pet photo, date pill with a calendar, and emergency info. Current: pet name, week strip and emergency info.")
+                Text("New: pet photo, date pill with a calendar, and notifications. Current: pet name, week strip and notifications.")
                     .font(.boubaSecondary(.footnote))
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -107,17 +107,12 @@ private struct DebugPanel: View {
                 Toggle("Action button", isOn: $store.showTabActionButton)
                     .font(.bouba(.callout, .semibold))
                     .tint(Color.toggleTint)
-                Text(HiddenFeature.postUpdates
-                     ? "Caretakers post an update. Owners choose between adding a task and posting an update."
-                     : "Owners add a task in one tap. Sitters get no button.")
+                Text("Posts an update, and for owners, adds a task.")
                     .font(.boubaSecondary(.footnote))
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            #if DEBUG
-            hiddenFeatures
-            #endif
             }
             .padding(.bottom, 24)
             }
@@ -135,38 +130,6 @@ private struct DebugPanel: View {
                 .ignoresSafeArea()
         }
     }
-
-    #if DEBUG
-    /// Switches for every feature without a backend (see `HiddenFeature`). Development builds only, so
-    /// testers on other builds can't turn on something that looks saved but isn't.
-    private var hiddenFeatures: some View {
-        let switches = HiddenFeatureSwitches.shared
-        return group("Hidden features") {
-            Text("No backend yet. Anything turned on is only kept on this phone, nobody else sees it, and it's gone on relaunch.")
-                .font(.boubaSecondary(.footnote))
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            ForEach(HiddenFeature.Key.allCases) { key in
-                Toggle(isOn: Binding(get: { switches.isOn(key) }, set: { switches.set(key, $0) })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(key.title).font(.bouba(.callout, .semibold))
-                        Text(key.detail)
-                            .font(.boubaSecondary(.footnote))
-                            .foregroundStyle(Color.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .tint(Color.toggleTint)
-            }
-            if !switches.enabled.isEmpty {
-                Button("Turn all off") { switches.turnAllOff() }
-                    .font(.bouba(.callout, .semibold))
-                    .foregroundStyle(Color.dangerText)
-                    .frame(minHeight: 44)
-            }
-        }
-    }
-    #endif
 
     private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
