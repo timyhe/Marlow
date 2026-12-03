@@ -332,6 +332,11 @@ final class HiddenFeatureSwitches {
         save()
     }
 
+    func turnAllOn() {
+        enabled = Set(HiddenFeature.Key.allCases)
+        save()
+    }
+
     func turnAllOff() {
         enabled = []
         save()

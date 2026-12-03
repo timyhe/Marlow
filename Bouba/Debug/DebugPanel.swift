@@ -72,6 +72,10 @@ extension View {
 private struct DebugPanel: View {
     @Environment(AppStore.self) private var store
     var onClose: () -> Void
+    #if DEBUG
+    @State private var addingSamples = false
+    @State private var sampleError: String?
+    #endif
 
     var body: some View {
         @Bindable var store = store
@@ -116,6 +120,7 @@ private struct DebugPanel: View {
             }
 
             #if DEBUG
+            samplePets
             hiddenFeatures
             #endif
             }
@@ -146,6 +151,18 @@ private struct DebugPanel: View {
                 .font(.boubaSecondary(.footnote))
                 .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 20) {
+                if switches.enabled.count < HiddenFeature.Key.allCases.count {
+                    Button("Turn all on") { switches.turnAllOn() }
+                        .foregroundStyle(Color.primary)
+                }
+                if !switches.enabled.isEmpty {
+                    Button("Turn all off") { switches.turnAllOff() }
+                        .foregroundStyle(Color.dangerText)
+                }
+            }
+            .font(.bouba(.callout, .semibold))
+            .frame(minHeight: 44)
             ForEach(HiddenFeature.Key.allCases) { key in
                 Toggle(isOn: Binding(get: { switches.isOn(key) }, set: { switches.set(key, $0) })) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -158,13 +175,45 @@ private struct DebugPanel: View {
                 }
                 .tint(Color.toggleTint)
             }
-            if !switches.enabled.isEmpty {
-                Button("Turn all off") { switches.turnAllOff() }
-                    .font(.bouba(.callout, .semibold))
+        }
+    }
+
+    /// Adds Felix and Mochi, the sample pets from before the backend, to the signed-in account.
+    private var samplePets: some View {
+        group("Sample pets") {
+            Button {
+                addingSamples = true
+                sampleError = nil
+                Task {
+                    do { try await store.addSamplePets() } catch { sampleError = "Couldn't add them. Try again." }
+                    addingSamples = false
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(addingSamples ? "Adding…" : "Add Felix and Mochi")
+                    if addingSamples { ProgressView() }
+                }
+            }
+            .font(.bouba(.callout, .semibold))
+            .foregroundStyle(Color.primary)
+            .frame(minHeight: 44)
+            .disabled(addingSamples || hasSamplePets)
+            Text(hasSamplePets
+                 ? "Both are on your account. Delete one from its edit sheet to add it again."
+                 : "Saved to your account with their routines, vet and notes. Amounts, contacts and Getting in are mock data, shown when those hidden features are on.")
+                .font(.boubaSecondary(.footnote))
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let sampleError {
+                Text(sampleError)
+                    .font(.boubaSecondary(.footnote))
                     .foregroundStyle(Color.dangerText)
-                    .frame(minHeight: 44)
             }
         }
+    }
+
+    private var hasSamplePets: Bool {
+        ["Felix", "Mochi"].allSatisfy { name in store.pets.contains { $0.name == name } }
     }
     #endif
 
