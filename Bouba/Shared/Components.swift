@@ -269,6 +269,13 @@ extension Button where Label == SwiftUI.Label<Text, Image> {
 struct IconTile: View {
     let kind: TaskKind
     var size: CGFloat = 52
+    /// Whoever has claimed the task: their avatar sits on the tile's bottom-right corner.
+    var claimer: Person? = nil
+
+    private var badgeSize: CGFloat { (size * 0.5).rounded() }
+    private let ringWidth: CGFloat = 2
+    /// How far the badge hangs past the tile's corner.
+    private var badgeOverhang: CGFloat { (size * 0.14).rounded() }
 
     var body: some View {
         Image(kind.symbol)
@@ -276,6 +283,30 @@ struct IconTile: View {
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(kind.color, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            // The ring is a gap cut out of the tile, so whatever is behind it (the card, or a
+            // row's press wash) shows through instead of a painted ring that never quite matches.
+            .mask {
+                Rectangle()
+                    .overlay(alignment: .bottomTrailing) {
+                        if claimer != nil {
+                            Circle()
+                                .frame(width: badgeSize + ringWidth * 2, height: badgeSize + ringWidth * 2)
+                                .offset(x: badgeOverhang + ringWidth, y: badgeOverhang + ringWidth)
+                                .blendMode(.destinationOut)
+                                .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        }
+                    }
+                    .compositingGroup()
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let claimer {
+                    InitialsAvatar(person: claimer, size: badgeSize)
+                        .offset(x: badgeOverhang, y: badgeOverhang)
+                        .accessibilityHidden(true)
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                }
+            }
+            .animation(.spring(duration: 0.3, bounce: 0.25), value: claimer?.id)
     }
 }
 

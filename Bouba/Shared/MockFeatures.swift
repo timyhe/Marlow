@@ -203,48 +203,143 @@ struct PostUpdateSheet: View {
 
 // MARK: Hidden until the backend has them
 
-/// Every feature that's in the code but has no backend yet. All are off, so the app shows only
-/// what Supabase stores, the same way the Supabase merge hid what it had nowhere to keep. Turn one
-/// on to work on it: it then runs as mock data on this phone only (gone on relaunch, nobody else
-/// sees it) and shows a `NoBackendTag`. Each switch says what the backend needs before it can ship.
+/// Every feature that's in the code but has no backend yet, the same way the Supabase merge hid what
+/// it had nowhere to keep. All start off, so the app shows only what Supabase stores. In development
+/// builds, the debug panel's Hidden features section turns them on (kept across launches); in any
+/// other build they're always off. A feature that's on runs as mock data on this phone only (gone on
+/// relaunch, nobody else sees it) and shows a `NoBackendTag`. Each says what the backend needs.
 enum HiddenFeature {
-    /// "Post an update" from the + menu (owners) or the paper-plane button (sitters). With it off,
-    /// the + adds a task in one tap and sitters get no button. Needs an updates table and delivery.
-    static let postUpdates = false
-    /// Reference photos on tasks, with the full-screen viewer. Needs photo paths on `care_tasks`.
-    static let taskPhotos = false
     /// "If [pet] seems unwell, a caretaker can…". Needs a column on `pets`.
-    static let vetPermission = false
-    /// Changing your number from Edit profile. The backend refuses this on purpose (an invite to the
-    /// new number would need merging), so it may never come back in this form.
-    static let phoneChange = false
-    /// "Already have care notes?" in pet creation. Needs something that reads a real note.
-    static let noteScanner = false
-    /// Shared and per-pet Getting in details (address, door code, Wi-Fi). Needs a home access table
-    /// with tight permissions.
-    static let homeAccess = false
-    /// Sitters' dates: picked when inviting, shown on the care team and the Activity month calendar.
-    /// Needs start and end dates on a sitter's relation.
-    static let sitterStays = false
-    /// The bell in the Activity header and its sheet: other people's completions and posted updates,
-    /// with an unread dot. With it on, the bell takes the emergency button's place (emergency info
-    /// stays in the pet drawer). Needs push notifications and a read state per person.
-    static let notifications = false
-    /// A quick answer ("Ate it all", "30 min") and a photo when completing a task, beside the note
-    /// (the note itself is saved to Supabase). Needs answer and photo columns on occurrences.
-    static let completionDetails = false
+    static var vetPermission: Bool { isOn(.vetPermission) }
+    /// Reference photos on tasks, with the full-screen viewer. Needs photo paths on `care_tasks`.
+    static var taskPhotos: Bool { isOn(.taskPhotos) }
     /// A task's amount ("1 cup") and "Time sensitive" switch. Needs two columns on `care_tasks`.
-    static let taskTiming = false
-    /// Emergency contacts besides the owners (a neighbor, a backup sitter), added from the pet's edit
-    /// sheet and shown with call and text buttons on Emergency info. Needs a contacts table.
-    static let emergencyContacts = false
+    static var taskTiming: Bool { isOn(.taskTiming) }
     /// Picking a pet's avatar color in pet creation instead of the color from its id. Needs a
     /// column on `pets`.
-    static let petColor = false
+    static var petColor: Bool { isOn(.petColor) }
+    /// Emergency contacts besides the owners (a neighbor, a backup sitter), added from the pet's edit
+    /// sheet and shown with call and text buttons on Emergency info. Needs a contacts table.
+    static var emergencyContacts: Bool { isOn(.emergencyContacts) }
+    /// A quick answer ("Ate it all", "30 min") and a photo when completing a task, beside the note
+    /// (the note itself is saved to Supabase). Needs answer and photo columns on occurrences.
+    static var completionDetails: Bool { isOn(.completionDetails) }
+    /// Sitters' dates: picked when inviting, shown on the care team and the Activity month calendar.
+    /// Needs start and end dates on a sitter's relation.
+    static var sitterStays: Bool { isOn(.sitterStays) }
     /// What an owner asks of a sitter: task-done alerts, photo updates, checking in and out, and
     /// whether they can edit tasks or see Getting in. Needs columns on a relation, and the app to
     /// act on them.
-    static let sitterSettings = false
+    static var sitterSettings: Bool { isOn(.sitterSettings) }
+    /// Shared and per-pet Getting in details (address, door code, Wi-Fi). Needs a home access table
+    /// with tight permissions.
+    static var homeAccess: Bool { isOn(.homeAccess) }
+    /// "Post an update" from the + menu (owners) or the paper-plane button (sitters). With it off,
+    /// the + adds a task in one tap and sitters get no button. Needs an updates table and delivery.
+    static var postUpdates: Bool { isOn(.postUpdates) }
+    /// "Already have care notes?" in pet creation. Needs something that reads a real note.
+    static var noteScanner: Bool { isOn(.noteScanner) }
+    /// The bell in the Activity header and its sheet: other people's completions and posted updates,
+    /// with an unread dot. With it on, the bell takes the emergency button's place (emergency info
+    /// stays in the pet drawer). Needs push notifications and a read state per person.
+    static var notifications: Bool { isOn(.notifications) }
+    /// Changing your number from Edit profile. The backend refuses this on purpose (an invite to the
+    /// new number would need merging), so it may never come back in this form.
+    static var phoneChange: Bool { isOn(.phoneChange) }
+
+    /// One switch, as the debug panel lists it.
+    enum Key: String, CaseIterable, Identifiable {
+        case vetPermission
+        case taskPhotos
+        case taskTiming
+        case petColor
+        case emergencyContacts
+        case completionDetails
+        case sitterStays
+        case sitterSettings
+        case homeAccess
+        case postUpdates
+        case noteScanner
+        case notifications
+        case phoneChange
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .vetPermission: return "Vet permission"
+            case .taskPhotos: return "Task photos"
+            case .taskTiming: return "Task amount & timing"
+            case .petColor: return "Pet color"
+            case .emergencyContacts: return "Emergency contacts"
+            case .completionDetails: return "Completion details"
+            case .sitterStays: return "Sitter dates"
+            case .sitterSettings: return "Sitter settings"
+            case .homeAccess: return "Getting in"
+            case .postUpdates: return "Post an update"
+            case .noteScanner: return "Note scanner"
+            case .notifications: return "Notifications"
+            case .phoneChange: return "Change phone number"
+            }
+        }
+
+        var detail: String {
+            switch self {
+            case .vetPermission: return "\"If [pet] seems unwell, a caretaker can…\""
+            case .taskPhotos: return "Reference photos on saved tasks, with a full-screen viewer."
+            case .taskTiming: return "Amount and \"Time sensitive\" on saved tasks."
+            case .petColor: return "Pick an avatar color in pet creation."
+            case .emergencyContacts: return "Contacts besides the owners, from the pet's edit sheet."
+            case .completionDetails: return "A quick answer and photo when completing a task."
+            case .sitterStays: return "When inviting a sitter, and bands on the month calendar."
+            case .sitterSettings: return "Updates and permissions for a sitter."
+            case .homeAccess: return "Address, door code and Wi-Fi on the Me tab and each pet."
+            case .postUpdates: return "The + menu and the sitters' paper-plane button."
+            case .noteScanner: return "\"Already have care notes?\" in pet creation."
+            case .notifications: return "The bell replaces the emergency button in the header."
+            case .phoneChange: return "In Edit profile. The backend refuses this on purpose."
+            }
+        }
+    }
+
+    static func isOn(_ key: Key) -> Bool {
+        #if DEBUG
+        return HiddenFeatureSwitches.shared.isOn(key)
+        #else
+        return false
+        #endif
+    }
+}
+
+/// The hidden feature switches that are on, saved in UserDefaults so they survive a relaunch.
+/// Observable, so screens update as soon as a switch changes. Only read in development builds.
+@Observable
+final class HiddenFeatureSwitches {
+    nonisolated(unsafe) static let shared = HiddenFeatureSwitches()
+    private static let storageKey = "debug.hiddenFeatures"
+
+    private(set) var enabled: Set<HiddenFeature.Key>
+
+    private init() {
+        let saved = UserDefaults.standard.stringArray(forKey: Self.storageKey) ?? []
+        enabled = Set(saved.compactMap(HiddenFeature.Key.init(rawValue:)))
+    }
+
+    func isOn(_ key: HiddenFeature.Key) -> Bool { enabled.contains(key) }
+
+    func set(_ key: HiddenFeature.Key, _ on: Bool) {
+        if on { enabled.insert(key) } else { enabled.remove(key) }
+        save()
+    }
+
+    func turnAllOff() {
+        enabled = []
+        save()
+    }
+
+    private func save() {
+        UserDefaults.standard.set(enabled.map(\.rawValue).sorted(), forKey: Self.storageKey)
+    }
 }
 
 // MARK: Getting in (home access)

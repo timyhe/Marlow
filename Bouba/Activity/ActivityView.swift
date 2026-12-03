@@ -921,6 +921,8 @@ struct TaskCard: View {
     private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
     private var isDone: Bool { occurrence?.completedBy != nil }
     private var isClaimed: Bool { !isDone && occurrence?.claimedBy != nil }
+    /// Whoever's on it, shown on the icon until the task is done.
+    private var claimer: Person? { isClaimed ? store.person(occurrence?.claimedBy) : nil }
 
     /// Runs a tap unless it's the end of a day swipe that started on this card.
     private func tap(_ action: @escaping () -> Void) -> () -> Void {
@@ -943,7 +945,7 @@ struct TaskCard: View {
         // text always equals the gap below it, however tall the card stretches.
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                IconTile(kind: task.kind, size: 40)
+                IconTile(kind: task.kind, size: 40, claimer: claimer)
                 Spacer(minLength: 4)
                 Button(action: tap(onOpen)) {
                     // Small and quiet: the whole card already opens the task; this is a secondary way in.
@@ -987,9 +989,6 @@ struct TaskCard: View {
         if let occurrence, let at = occurrence.completedAt, let by = occurrence.completedBy {
             return by == store.me?.id ? "Done at \(at.timeString)" : "\(store.person(by)?.displayName ?? "Done") at \(at.timeString)"
         }
-        if let by = occurrence?.claimedBy {
-            return by == store.me?.id ? "You're on it" : "\(store.person(by)?.displayName ?? "Someone")'s on it"
-        }
         if isLate { return "Late · \(task.timeString)" }
         return task.timeString
     }
@@ -1032,6 +1031,8 @@ struct TaskRow: View {
     private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
     private var isDone: Bool { occurrence?.completedBy != nil }
     private var isClaimed: Bool { !isDone && occurrence?.claimedBy != nil }
+    /// Whoever's on it, shown on the icon until the task is done.
+    private var claimer: Person? { isClaimed ? store.person(occurrence?.claimedBy) : nil }
     private var isFuture: Bool { store.isFuture(day, for: pet) }
     private var isLate: Bool { !isFuture && store.isLate(task, on: day, of: pet) }
 
@@ -1044,7 +1045,7 @@ struct TaskRow: View {
         // The whole row opens the task; the checkbox takes its own tap.
         Button(action: tap(onOpen)) {
             HStack(spacing: 14) {
-                IconTile(kind: task.kind, size: Self.iconSize)
+                IconTile(kind: task.kind, size: Self.iconSize, claimer: claimer)
                 VStack(alignment: .leading, spacing: 0) {
                     // A step above the time line below it, so the title leads the row.
                     Text(task.title)
@@ -1089,9 +1090,6 @@ struct TaskRow: View {
     private var statusText: String {
         if let occurrence, let at = occurrence.completedAt, let by = occurrence.completedBy {
             return by == store.me?.id ? "Done at \(at.timeString)" : "\(store.person(by)?.displayName ?? "Done") at \(at.timeString)"
-        }
-        if let by = occurrence?.claimedBy {
-            return by == store.me?.id ? "You're on it" : "\(store.person(by)?.displayName ?? "Someone")'s on it"
         }
         if isLate { return "Late · \(task.timeString)" }
         return task.timeString
