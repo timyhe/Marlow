@@ -105,7 +105,7 @@ private struct DebugPanel: View {
                 Toggle("Action button", isOn: $store.showTabActionButton)
                     .font(.bouba(.callout, .semibold))
                     .tint(Color.toggleTint)
-                Text("An orange button beside the tab bar for owners to add a task.")
+                Text("Caretakers post an update. Owners choose between adding a task and posting an update (updates have no backend yet).")
                     .font(.boubaSecondary(.footnote))
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

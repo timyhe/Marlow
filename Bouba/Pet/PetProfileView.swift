@@ -37,7 +37,7 @@ struct PetProfileView: View {
                         }
                     }
 
-                    if hasVetInfo(pet) {
+                    if hasVetInfo(pet) || store.mockVetPermissions[pet.id] != nil {
                         InfoCard(title: "Vet & medical") {
                             if !pet.vetClinic.isEmpty {
                                 KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
@@ -47,6 +47,13 @@ struct PetProfileView: View {
                             }
                             if !pet.vetAddress.isEmpty {
                                 KeyValueRow(symbol: "map-pin", label: "Vet address", value: pet.vetAddress, copyable: true)
+                            }
+                            // MOCK DATA: on this phone only (AppStore.mockVetPermissions).
+                            if let permission = store.mockVetPermissions[pet.id] {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    KeyValueRow(symbol: permission.symbol, label: "If something's wrong", value: permission.label)
+                                    NoBackendTag()
+                                }
                             }
                             if !pet.medical.isEmpty {
                                 KeyValueRow(symbol: "first-aid", label: "Medical notes", value: pet.medical)
@@ -233,6 +240,9 @@ struct EditPetSheet: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var photo: UIImage?
     @State private var newAvoid = ""
+    /// MOCK DATA: saved to AppStore.mockVetPermissions on this phone, not to Supabase.
+    @State private var permission: VetPermission = .callFirst
+    @State private var loadedPermission = false
 
     private struct EditableNote: Identifiable {
         let id = UUID()
@@ -245,6 +255,13 @@ struct EditPetSheet: View {
         _age = State(initialValue: pet.ageYears)
         _notes = State(initialValue: pet.notes.map { EditableNote(title: $0.title, body: $0.body) })
         originalAge = pet.ageYears
+    }
+
+    /// Once, so scrolling the picker out of view and back doesn't undo a change.
+    private func loadPermission() {
+        guard !loadedPermission else { return }
+        loadedPermission = true
+        permission = store.mockVetPermissions[draft.id] ?? .callFirst
     }
 
     var body: some View {
@@ -346,6 +363,9 @@ struct EditPetSheet: View {
                     TextField("Conditions, allergies, meds", text: $draft.medical, axis: .vertical)
                         .lineLimit(3...8)
                         .labeledField("Medical notes")
+                    VetPermissionPicker(petName: draft.name, selection: $permission)
+                        .padding(.vertical, 6)
+                        .onAppear(perform: loadPermission)
                 }
             }
             .navigationTitle("Edit \(draft.name)")
@@ -407,6 +427,7 @@ struct EditPetSheet: View {
         // Only a changed age moves the birthday, so an untouched one keeps its month.
         if age != originalAge { pet.bornOn = Pet.bornOn(yearsAgo: age, in: pet.zone) }
         let photo = photo
+        store.mockVetPermissions[pet.id] = permission
         dismiss()
         Task { await store.updatePet(pet, photo: photo) }
     }

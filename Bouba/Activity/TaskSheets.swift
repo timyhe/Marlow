@@ -366,6 +366,7 @@ struct TaskEditorSheet: View {
                 if taskID != nil {
                     FormGroup("Photos") {
                         EditablePhotoGrid(photos: $photos)
+                        NoBackendTag(detail: "Only kept on this phone until the app restarts")
                     }
                 }
 

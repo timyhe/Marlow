@@ -42,7 +42,8 @@ struct MeView: View {
                         profileAvatar
                         VStack(alignment: .leading, spacing: 2) {
                             Text(store.me?.displayName ?? "").font(.bouba(.title2)).foregroundStyle(.primary)
-                            if let phone = store.me?.phone {
+                            // MOCK DATA: a number changed in Edit profile shows here, on this phone only.
+                            if let phone = store.mockPhone ?? store.me?.phone {
                                 Text(phone.formatted)
                                     .font(.boubaSecondary(.body))
                                     .foregroundStyle(Color.textSecondary)
@@ -169,13 +170,16 @@ struct MeView: View {
 
 // MARK: - Edit profile
 
-/// Change your name and photo, or delete your account. Nothing is saved until Save, so Cancel
-/// leaves everything as it was.
+/// Change your name, photo and number, or delete your account. Nothing is saved until Save, so Cancel
+/// leaves everything as it was. A new number has to be confirmed with a code first; backing out of
+/// the code screen saves nothing. The number is MOCK DATA: the backend can't change it yet.
 private struct EditProfileView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
+    @State private var phone = ""
+    @State private var confirmingPhone = false
     @State private var image: UIImage?
     @State private var photoItem: PhotosPickerItem?
     @State private var loaded = false
@@ -187,8 +191,15 @@ private struct EditProfileView: View {
     @State private var typedDelete = ""
     @State private var deleting = false
     @FocusState private var nameFocused: Bool
+    @FocusState private var phoneFocused: Bool
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var savedPhone: PhoneNumber? { store.mockPhone ?? store.me?.phone }
+    private var phoneDigits: String { String(phone.filter(\.isNumber).prefix(10)) }
+    private var newPhone: PhoneNumber? { phoneDigits.count == 10 ? PhoneNumber(phoneDigits) : nil }
+    private var phoneChanged: Bool { newPhone != nil && newPhone != savedPhone }
+    /// A blank number field (someone outside the US, whose number can't be shown here) leaves it as is.
+    private var canSave: Bool { !trimmed.isEmpty && (phoneDigits.isEmpty || newPhone != nil) }
 
     var body: some View {
         // The content is at least as tall as the sheet, so Delete account sits at the very bottom.
@@ -212,6 +223,17 @@ private struct EditProfileView: View {
                         Text(error ?? "Everyone you care for pets with sees this.")
                             .font(.boubaSecondary(.footnote))
                             .foregroundStyle(error == nil ? Color.textSecondary : Color.dangerText)
+                            .padding(.horizontal, 4)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Phone number").font(.bouba(.body, .semibold))
+                        SignInPhoneField(text: $phone, focused: $phoneFocused)
+                        Text(phoneChanged ? "We'll text a code to your new number to confirm it." : "Used to sign in.")
+                            .font(.boubaSecondary(.footnote))
+                            .foregroundStyle(Color.textSecondary)
+                            .padding(.horizontal, 4)
+                        NoBackendTag(detail: "A new number is only kept on this phone. You still sign in with the old one")
                             .padding(.horizontal, 4)
                     }
 
@@ -249,7 +271,15 @@ private struct EditProfileView: View {
                 } else {
                     Button("Save", action: save)
                         .font(.bouba(.callout, .semibold))
-                        .disabled(trimmed.isEmpty)
+                        .disabled(!canSave)
+                }
+            }
+        }
+        .navigationDestination(isPresented: $confirmingPhone) {
+            if let newPhone {
+                VerifyCodeView(phone: newPhone, path: .constant([])) {
+                    store.mockPhone = newPhone
+                    commit()
                 }
             }
         }
@@ -284,6 +314,8 @@ private struct EditProfileView: View {
             guard !loaded else { return }
             loaded = true
             name = store.myName
+            // US numbers only: the field is a 10-digit +1 number.
+            if let e164 = savedPhone?.e164, e164.hasPrefix("+1"), e164.count == 12 { phone = String(e164.dropFirst(2)) }
         }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
@@ -322,8 +354,20 @@ private struct EditProfileView: View {
         typedDelete.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("DELETE") == .orderedSame
     }
 
+    /// A new number goes to the code screen first; everything else saves straight away.
     private func save() {
-        guard !trimmed.isEmpty, !saving else { return }
+        guard canSave, !saving else { return }
+        if phoneChanged {
+            nameFocused = false
+            phoneFocused = false
+            confirmingPhone = true
+        } else {
+            commit()
+        }
+    }
+
+    private func commit() {
+        guard !saving else { return }
         saving = true
         error = nil
         Task {

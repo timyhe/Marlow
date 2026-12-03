@@ -70,6 +70,17 @@ struct CreatePetFlow: View {
     @State private var routine: Set<String> = []
     @State private var vetName = ""
     @State private var vetPhone = ""
+    /// MOCK DATA: saved to AppStore.mockVetPermissions once the pet exists, not to Supabase.
+    @State private var permission: VetPermission = .anytime
+    /// MOCK DATA: the note the owner "scanned", if any. Its answers fill in every step. Every scan
+    /// returns the same sample (NoteScanResult.sample) until a backend reads real notes.
+    @State private var scan: NoteScanResult?
+    @State private var showNoteSources = false
+    @State private var showCamera = false
+    @State private var showNotePhotos = false
+    @State private var notePhotoItem: PhotosPickerItem?
+    @State private var showNoteFiles = false
+    @State private var showScanner = false
     @State private var invite = InviteForm()
     /// Set once the pet is saved, which happens on the invite step (an invite needs the pet).
     /// After that there's no going back to change what was saved.
@@ -180,15 +191,68 @@ struct CreatePetFlow: View {
             routine = Set(routineOptions.filter(\.selectedByDefault).map(\.id))
         }
         .onChange(of: invite) { error = nil }
+        .confirmationDialog("Scan your care notes", isPresented: $showNoteSources, titleVisibility: .visible) {
+            if CameraPicker.isAvailable {
+                Button("Take Photo") { showCamera = true }
+            }
+            Button("Photo Library") { showNotePhotos = true }
+            Button("Choose File") { showNoteFiles = true }
+        } message: {
+            Text("A photo of a handwritten note, a screenshot or a doc all work.")
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker { _ in startScan() }
+                .ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $showNotePhotos, selection: $notePhotoItem, matching: .images)
+        .onChange(of: notePhotoItem) { _, item in
+            guard item != nil else { return }
+            notePhotoItem = nil
+            startScan()
+        }
+        .fileImporter(isPresented: $showNoteFiles, allowedContentTypes: [.image, .pdf, .plainText, .rtf]) { result in
+            if case .success = result { startScan() }
+        }
+        .fullScreenCover(isPresented: $showScanner) {
+            NoteScanView(onCancel: { showScanner = false }) { result in
+                apply(result)
+                showScanner = false
+            }
+        }
     }
 
     /// The routine options on the routine step: what the note said, or the usual ones for the species.
     private var routineOptions: [RoutineSuggestion] {
-        RoutineSuggestion.forSpecies(species)
+        if let scan, scan.species == species { return scan.routine }
+        return RoutineSuggestion.forSpecies(species)
+    }
+
+    /// Opens the scanning screen once the picker has finished sliding away, so the two don't collide.
+    private func startScan() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.45))
+            showScanner = true
+        }
+    }
+
+    /// Fills every step from the scanned note, then lands on the routine so the owner can check it.
+    private func apply(_ result: NoteScanResult) {
+        scan = result
+        species = result.species
+        routine = Set(result.routine.filter(\.selectedByDefault).map(\.id))
+        name = result.name
+        breed = result.breed
+        age = result.age
+        size = result.size
+        vetName = result.vetName
+        vetPhone = result.vetPhone
+        permission = result.permission
+        go(to: StepID.routine)
     }
 
     private var primaryTitle: String {
         switch step {
+        case StepID.routine where scan?.species == species: return "Looks right"
         case StepID.invite: return "Send invite"
         case StepID.share: return "Done"
         default: return "Continue"
@@ -316,13 +380,16 @@ struct CreatePetFlow: View {
         let pet = Pet(
             id: PetID(), name: name.trimmingCharacters(in: .whitespaces), species: species,
             breed: breed.trimmingCharacters(in: .whitespaces), bornOn: Pet.bornOn(yearsAgo: age), size: size,
-            timeZone: TimeZone.current.identifier, photoPath: nil, mustNotEat: [], medical: "", notes: [],
+            timeZone: TimeZone.current.identifier, photoPath: nil,
+            mustNotEat: scan?.species == species ? scan?.mustNotEat ?? [] : [],
+            medical: scan?.species == species ? scan?.medical ?? "" : "", notes: [],
             vetClinic: vetName.trimmingCharacters(in: .whitespaces), vetPhone: vetPhone.trimmingCharacters(in: .whitespaces),
             vetAddress: "", createdAt: Date())
         let id = try await store.createPet(pet, routine: suggestions.map {
             Backend.NewTask(kind: $0.kind, title: $0.title, instructions: "", dueTime: $0.time)
         }, photo: photo)
         createdPetID = id
+        store.mockVetPermissions[id] = permission
         return id
     }
 
@@ -437,6 +504,27 @@ struct CreatePetFlow: View {
                 }
             }
             .boubaFeedback(.boubaSelect, trigger: species)
+
+            Button { showNoteSources = true } label: {
+                HStack(alignment: .top, spacing: 14) {
+                    Image("note")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(Color.textTertiary)
+                        .frame(width: 32)
+                        .padding(.top, 2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Already have care notes?").font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
+                        Text("Scan them and we'll fill this out for you").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
+                        NoBackendTag(detail: "Every scan fills in the same sample pet")
+                            .padding(.top, 6)
+                    }
+                    Spacer()
+                }
+                .card(padding: 14)
+            }
+            .buttonStyle(CardPressStyle())
+            // Lifted with the app's usual card shadow, unlike the flat onboarding cards, so it stands apart.
+            .environment(\.flatCards, false)
         }
     }
 
@@ -564,7 +652,12 @@ struct CreatePetFlow: View {
 
     private var routineStep: some View {
         VStack(alignment: .leading, spacing: 20) {
-            title("What does a typical day look like?", "Tap to add. You can fine-tune times and details later.")
+            if scan?.species == species {
+                title("Did we get \(displayName)'s day right?", "We read this from your note. Tap to add or remove, and fine-tune times later.")
+                scannedBanner
+            } else {
+                title("What does a typical day look like?", "Tap to add. You can fine-tune times and details later.")
+            }
 
             VStack(spacing: 10) {
                 ForEach(routineOptions) { s in
@@ -599,6 +692,26 @@ struct CreatePetFlow: View {
         }
     }
 
+    /// Tells the owner the rest of onboarding is filled in too, so they know to glance at it.
+    private var scannedBanner: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image("note")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.textTertiary)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("We also filled in \(displayName)'s profile and vet details from your note.")
+                    .font(.boubaSecondary(.subhead))
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                NoBackendTag(detail: "A sample note, not yours")
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
     private var emergencyStep: some View {
         VStack(alignment: .leading, spacing: 22) {
             title("Just in case", Text("Caretakers can open this anytime from Emergency info on the Activity screen."))
@@ -607,6 +720,8 @@ struct CreatePetFlow: View {
                 TextField("Vet clinic", text: $vetName).fieldStyle()
                 TextField("Vet phone", text: $vetPhone).keyboardType(.phonePad).fieldStyle()
             }
+
+            VetPermissionPicker(petName: displayName, selection: $permission)
         }
     }
 

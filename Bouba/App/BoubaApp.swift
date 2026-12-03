@@ -176,6 +176,8 @@ struct MainTabView: View {
         }
     }
     @State private var showNewTask = false
+    @State private var showPostUpdate = false
+    @State private var actionMenuOpen = false
 
     /// With the action button on, the system tab bar is swapped for `GlassTabBar`, which leaves room for
     /// the orange button beside it (the system bar has no slot for one).
@@ -198,6 +200,17 @@ struct MainTabView: View {
             .tabBarMinimizeBehavior(.never)
             .onAppear { Haptics.prepare() }
             .tint(Color.primary)
+            .overlay {
+                // The owner's action menu closes on a tap anywhere else.
+                if actionMenuOpen {
+                    Color.black.opacity(0.001)
+                        .ignoresSafeArea()
+                        .onTapGesture {
+                            withAnimation(.spring(duration: 0.3, bounce: 0.15)) { actionMenuOpen = false }
+                        }
+                        .accessibilityHidden(true)
+                }
+            }
             .overlay(alignment: .bottom) {
                 if customBar {
                     GlassTabBar(selection: selection, items: [
@@ -205,10 +218,9 @@ struct MainTabView: View {
                         .init(title: store.pet.name, symbol: petSymbol, tag: 1),
                         .init(title: "Me", symbol: "person-circle", tag: 2),
                     ]) {
-                        // Owners add a task from anywhere. Sitters can't change the routine, so they get none.
-                        if store.isOwner {
-                            TabActionButton(onAddTask: addTask)
-                        }
+                        // Owners choose between adding a task and posting an update; sitters post an update.
+                        // Posting is MOCK DATA for now (see PostUpdateSheet).
+                        TabActionButton(isMenuOpen: $actionMenuOpen, onAddTask: addTask, onPostUpdate: { showPostUpdate = true })
                     }
                     .overlay { if store.activityCalendarOpen { calendarDim } }
                     .padding(.horizontal, TabBarMetrics.inset)
@@ -223,6 +235,7 @@ struct MainTabView: View {
         // pills and toasts slid under it.
         .ignoresSafeArea(.container, edges: .bottom)
         .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: store.pet.id).solidSheet() }
+        .sheet(isPresented: $showPostUpdate) { PostUpdateSheet().solidSheet() }
     }
 
     /// A tab's page. Under the custom bar, the system bar is hidden and the page keeps clear of the custom one.
@@ -285,22 +298,87 @@ struct MainTabView: View {
 
 /// The primary action beside the tab bar, in orange glass: an owner adds a task to the routine.
 struct TabActionButton: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Binding var isMenuOpen: Bool
     var onAddTask: () -> Void
+    var onPostUpdate: () -> Void
 
     static var size: CGFloat { TabBarMetrics.height }
 
     var body: some View {
-        Button(action: onAddTask) {
-            Image("plus")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: Self.size - 14, height: Self.size - 14)
-                .contentShape(Circle())
-                .accessibilityLabel("Add a task")
+        if store.isOwner {
+            Button {
+                withAnimation(menuAnimation) { isMenuOpen.toggle() }
+            } label: {
+                // One plus that rotates 45° into an ×, rather than swapping
+                // images, so the icon visibly morphs as the menu opens and closes.
+                face("plus", label: isMenuOpen ? "Close" : "Add")
+                    .rotationEffect(.degrees(isMenuOpen ? 45 : 0))
+                    .animation(menuAnimation, value: isMenuOpen)
+            }
+            .buttonStyle(.glassProminent)
+            .buttonBorderShape(.circle)
+            .tint(Color.boubaOrange)
+            .overlay(alignment: .bottomTrailing) {
+                if isMenuOpen {
+                    menu
+                        .fixedSize()
+                        .offset(y: -(Self.size + 10))
+                        .transition(.scale(scale: 0.5, anchor: .bottomTrailing).combined(with: .opacity))
+                }
+            }
+        } else {
+            Button(action: onPostUpdate) {
+                face("paper-plane", label: "Post an update")
+            }
+            .buttonStyle(.glassProminent)
+            .buttonBorderShape(.circle)
+            .tint(Color.boubaOrange)
         }
-        .buttonStyle(.glassProminent)
-        .buttonBorderShape(.circle)
-        .tint(Color.boubaOrange)
+    }
+
+    private var menuAnimation: Animation? {
+        reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.15)
+    }
+
+    private var menu: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            menuRow("Post an update", icon: "paper-plane-line", action: onPostUpdate)
+            Divider().padding(.horizontal, 16)
+            menuRow("Add a task", icon: "clipboard-line", action: onAddTask)
+        }
+        .padding(.vertical, 6)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .accessibilityAction(.escape) { withAnimation(menuAnimation) { isMenuOpen = false } }
+    }
+
+    /// Closes the menu and runs the action in the same tap, so its sheet opens straight away.
+    private func menuRow(_ title: LocalizedStringKey, icon: String, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(menuAnimation) { isMenuOpen = false }
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                Image(icon).font(.system(size: 19, weight: .medium))
+                Text(title).font(.bouba(.body, .semibold))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, 18)
+            .frame(width: 220, height: 50, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(InstantSelectStyle())
+    }
+
+    private func face(_ symbol: String, label: String) -> some View {
+        Image(symbol)
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: Self.size - 14, height: Self.size - 14)
+            .contentShape(Circle())
+            .accessibilityLabel(label)
     }
 }
 

@@ -38,6 +38,14 @@ final class AppStore {
     /// Supabase, so they're lost on relaunch and nobody else sees them. Replace with stored
     /// photo paths on the task once the backend has a place for them.
     var mockTaskPhotos: [TaskID: [Photo]] = [:]
+    /// MOCK DATA: each pet's vet permission (see `VetPermission`), on this phone only. Not saved to
+    /// Supabase: the pets table has no column for it yet, so nobody else sees it and it's lost on relaunch.
+    var mockVetPermissions: [PetID: VetPermission] = [:]
+    /// MOCK DATA: a new number confirmed from Edit profile, on this phone only. Sign-in still uses the
+    /// account's real number, since the backend can't change it yet. Lost on relaunch.
+    var mockPhone: PhoneNumber?
+    /// MOCK DATA: updates posted from the add menu, on this phone only. Nobody else receives them.
+    var mockUpdates: [MockPetUpdate] = []
 
     // MARK: Screens
 
