@@ -103,7 +103,7 @@ struct MeView: View {
                         .buttonStyle(CardPressStyle())
                     }
 
-                    if store.pets.contains(where: { store.isOwner(of: $0.id) }) {
+                    if HiddenFeature.homeAccess, store.pets.contains(where: { store.isOwner(of: $0.id) }) {
                         gettingInCard
                     }
 

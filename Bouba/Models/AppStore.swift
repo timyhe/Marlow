@@ -62,7 +62,7 @@ final class AppStore {
 
     /// MOCK DATA: a team member's dates on a pet, if any were set.
     func mockStay(of member: Member, on pet: PetID) -> MockStay? {
-        guard member.role == .sitter, let phone = member.person.phone?.e164 else { return nil }
+        guard HiddenFeature.sitterStays, member.role == .sitter, let phone = member.person.phone?.e164 else { return nil }
         return mockStays[pet]?[phone]
     }
 

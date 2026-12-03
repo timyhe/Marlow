@@ -39,7 +39,7 @@ struct PetProfileView: View {
 
                     // MOCK DATA: on this phone only (AppStore.mockHome), so only the owner who typed it sees it.
                     let home = store.mockHome(for: pet.id)
-                    if store.isOwner && !home.isEmpty {
+                    if HiddenFeature.homeAccess, store.isOwner && !home.isEmpty {
                         InfoCard(title: "Getting in") {
                             HomeAccessRows(home: home)
                             NoBackendTag(detail: "Caretakers don't see this yet")
@@ -368,10 +368,12 @@ struct EditPetSheet: View {
                 }
 
                 // MOCK DATA: on this phone only (AppStore.mockPetHomes over AppStore.mockSharedHome).
+                if HiddenFeature.homeAccess {
                 FormGroup("Getting in",
                           footer: Text("Starts from the shared details on the Me tab. Change a field to set it for \(draft.name) only, or clear it to go back to the shared one.")) {
                     NoBackendTag(detail: "Only kept on this phone, and caretakers don't see it yet")
                     HomeAccessFields(home: $home)
+                }
                 }
 
                 FormGroup("",
@@ -450,7 +452,9 @@ struct EditPetSheet: View {
         if age != originalAge { pet.bornOn = Pet.bornOn(yearsAgo: age, in: pet.zone) }
         let photo = photo
         store.mockVetPermissions[pet.id] = permission
-        store.mockPetHomes[pet.id] = home.overrides(relativeTo: store.mockSharedHome)
+        if HiddenFeature.homeAccess {
+            store.mockPetHomes[pet.id] = home.overrides(relativeTo: store.mockSharedHome)
+        }
         dismiss()
         Task { await store.updatePet(pet, photo: photo) }
     }

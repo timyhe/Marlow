@@ -201,6 +201,20 @@ struct PostUpdateSheet: View {
     }
 }
 
+// MARK: Hidden until the backend has them
+
+/// Features that are in the code but hidden, the same way the Supabase merge hid the ones it had
+/// nowhere to store. Unlike the mock features above, these show nowhere in the app. Turn one on to
+/// work on it; it then runs as mock data with a `NoBackendTag`, like the others.
+enum HiddenFeature {
+    /// Shared and per-pet Getting in details (address, door code, Wi-Fi). Needs a home access table
+    /// with tight permissions.
+    static let homeAccess = false
+    /// Sitters' dates: picked when inviting, shown on the care team and the Activity month calendar.
+    /// Needs start and end dates on a sitter's relation.
+    static let sitterStays = false
+}
+
 // MARK: Getting in (home access)
 
 /// MOCK DATA: how a caretaker gets in. The shared set lives in `AppStore.mockSharedHome` (edited on

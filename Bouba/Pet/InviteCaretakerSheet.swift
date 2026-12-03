@@ -108,7 +108,7 @@ struct InviteFormSections: View {
             }
         }
 
-        if form.role == .sitter {
+        if HiddenFeature.sitterStays, form.role == .sitter {
             StayDatesCard(stay: $form.stay)
         }
     }
@@ -346,7 +346,7 @@ struct MemberSheet: View {
             }
 
             // MOCK DATA: a sitter's dates, kept on this phone only (AppStore.mockStays).
-            if isOwner, member.role == .sitter, let phone = member.person.phone?.e164 {
+            if HiddenFeature.sitterStays, isOwner, member.role == .sitter, let phone = member.person.phone?.e164 {
                 StayDatesCard(stay: Binding(
                     get: { store.mockStays[petID]?[phone] },
                     set: { store.mockStays[petID, default: [:]][phone] = $0 }))
