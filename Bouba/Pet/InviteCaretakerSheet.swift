@@ -57,6 +57,10 @@ struct InviteCaretakerSheet: View {
         Task {
             do {
                 try await store.invite(to: pet.id, phone: phone, name: form.trimmedName, role: form.role)
+                // MOCK DATA: the sitter's dates stay on this phone (see MockStay).
+                if form.role == .sitter, let stay = form.stay {
+                    store.mockStays[pet.id, default: [:]][phone.e164] = stay
+                }
                 withAnimation(.boubaMove) { sent = form }
             } catch {
                 self.error = error.localizedDescription
@@ -71,6 +75,8 @@ struct InviteForm: Equatable {
     var name = ""
     var phoneText = ""
     var role: Role = .sitter
+    /// MOCK DATA: a sitter's dates, if they only help for a while. Not sent to the backend.
+    var stay: MockStay?
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
     var phone: PhoneNumber? { PhoneNumber(phoneText) }
@@ -100,6 +106,10 @@ struct InviteFormSections: View {
                     withAnimation(.snappy) { form.role = role }
                 }
             }
+        }
+
+        if form.role == .sitter {
+            StayDatesCard(stay: $form.stay)
         }
     }
 
@@ -333,6 +343,13 @@ struct MemberSheet: View {
                         .disabled(isLastOwner && role != .owner)
                     }
                 }
+            }
+
+            // MOCK DATA: a sitter's dates, kept on this phone only (AppStore.mockStays).
+            if isOwner, member.role == .sitter, let phone = member.person.phone?.e164 {
+                StayDatesCard(stay: Binding(
+                    get: { store.mockStays[petID]?[phone] },
+                    set: { store.mockStays[petID, default: [:]][phone] = $0 }))
             }
 
             if !member.isJoined, isOwner, let phone = member.person.phone {

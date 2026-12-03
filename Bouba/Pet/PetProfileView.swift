@@ -37,6 +37,15 @@ struct PetProfileView: View {
                         }
                     }
 
+                    // MOCK DATA: on this phone only (AppStore.mockHome), so only the owner who typed it sees it.
+                    let home = store.mockHome(for: pet.id)
+                    if store.isOwner && !home.isEmpty {
+                        InfoCard(title: "Getting in") {
+                            HomeAccessRows(home: home)
+                            NoBackendTag(detail: "Caretakers don't see this yet")
+                        }
+                    }
+
                     if hasVetInfo(pet) || store.mockVetPermissions[pet.id] != nil {
                         InfoCard(title: "Vet & medical") {
                             if !pet.vetClinic.isEmpty {
@@ -188,7 +197,9 @@ struct PetProfileView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(isMe ? "\(member.person.displayName) (you)" : member.person.displayName)
                                 .font(.bouba(.callout, .semibold))
-                            Text(member.role.label)
+                            // MOCK DATA: a sitter's dates show beside their role (AppStore.mockStays).
+                            Text([member.role.label, store.mockStay(of: member, on: pet.id)?.summary]
+                                    .compactMap { $0 }.joined(separator: " · "))
                                 .font(.boubaSecondary(.subhead))
                                 .foregroundStyle(Color.textSecondary)
                         }
@@ -243,6 +254,8 @@ struct EditPetSheet: View {
     /// MOCK DATA: saved to AppStore.mockVetPermissions on this phone, not to Supabase.
     @State private var permission: VetPermission = .callFirst
     @State private var loadedPermission = false
+    /// MOCK DATA: this pet's Getting in details, saved to AppStore.mockPetHomes on this phone only.
+    @State private var home = HomeAccess()
 
     private struct EditableNote: Identifiable {
         let id = UUID()
@@ -262,6 +275,7 @@ struct EditPetSheet: View {
         guard !loadedPermission else { return }
         loadedPermission = true
         permission = store.mockVetPermissions[draft.id] ?? .callFirst
+        home = store.mockHome(for: draft.id)
     }
 
     var body: some View {
@@ -353,6 +367,13 @@ struct EditPetSheet: View {
                     }
                 }
 
+                // MOCK DATA: on this phone only (AppStore.mockPetHomes over AppStore.mockSharedHome).
+                FormGroup("Getting in",
+                          footer: Text("Starts from the shared details on the Me tab. Change a field to set it for \(draft.name) only, or clear it to go back to the shared one.")) {
+                    NoBackendTag(detail: "Only kept on this phone, and caretakers don't see it yet")
+                    HomeAccessFields(home: $home)
+                }
+
                 FormGroup("",
                           footer: Text("Caretakers find this under Emergency info on the Activity screen.")) {
                     TextField("Clinic name", text: $draft.vetClinic).labeledField("Vet clinic")
@@ -368,6 +389,7 @@ struct EditPetSheet: View {
                         .onAppear(perform: loadPermission)
                 }
             }
+            .onAppear(perform: loadPermission)
             .navigationTitle("Edit \(draft.name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -428,6 +450,7 @@ struct EditPetSheet: View {
         if age != originalAge { pet.bornOn = Pet.bornOn(yearsAgo: age, in: pet.zone) }
         let photo = photo
         store.mockVetPermissions[pet.id] = permission
+        store.mockPetHomes[pet.id] = home.overrides(relativeTo: store.mockSharedHome)
         dismiss()
         Task { await store.updatePet(pet, photo: photo) }
     }

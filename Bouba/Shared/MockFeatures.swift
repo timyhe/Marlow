@@ -200,3 +200,182 @@ struct PostUpdateSheet: View {
         }
     }
 }
+
+// MARK: Getting in (home access)
+
+/// MOCK DATA: how a caretaker gets in. The shared set lives in `AppStore.mockSharedHome` (edited on
+/// the Me tab); each pet keeps only the fields it changes in `AppStore.mockPetHomes`, and an empty
+/// field falls back to the shared one. Holds door codes and Wi-Fi passwords, so the real version
+/// needs careful permissions in the backend.
+struct HomeAccess: Equatable {
+    var address = ""
+    var entry = ""
+    var code = ""
+    var wifiName = ""
+    var wifiPassword = ""
+    var notes = ""
+
+    private static let fields: [WritableKeyPath<HomeAccess, String>] =
+        [\.address, \.entry, \.code, \.wifiName, \.wifiPassword, \.notes]
+
+    var isEmpty: Bool { Self.fields.allSatisfy { self[keyPath: $0].isEmpty } }
+
+    /// This pet's details with any field it leaves empty taken from `base`.
+    func filled(from base: HomeAccess) -> HomeAccess {
+        var result = self
+        for f in Self.fields where result[keyPath: f].isEmpty { result[keyPath: f] = base[keyPath: f] }
+        return result
+    }
+
+    /// Only the fields that differ from `base`, so fields matching it keep following it.
+    func overrides(relativeTo base: HomeAccess) -> HomeAccess {
+        var result = HomeAccess()
+        for f in Self.fields {
+            let value = self[keyPath: f].trimmingCharacters(in: .whitespacesAndNewlines)
+            if value != base[keyPath: f] { result[keyPath: f] = value }
+        }
+        return result
+    }
+
+    var trimmed: HomeAccess {
+        var result = self
+        for f in Self.fields { result[keyPath: f] = result[keyPath: f].trimmingCharacters(in: .whitespacesAndNewlines) }
+        return result
+    }
+}
+
+/// The filled-in Getting in details as rows, for a pet's profile or the shared set on the Me tab.
+struct HomeAccessRows: View {
+    let home: HomeAccess
+
+    var body: some View {
+        if !home.address.isEmpty {
+            KeyValueRow(symbol: "map-pin", label: "Address", value: home.address, copyable: true)
+        }
+        if !home.entry.isEmpty {
+            KeyValueRow(symbol: "door-closed", label: "Entry", value: home.entry)
+        }
+        if !home.code.isEmpty {
+            KeyValueRow(symbol: "lock", label: "Lockbox code", value: home.code, secret: true)
+        }
+        if !home.wifiName.isEmpty {
+            KeyValueRow(symbol: "wifi", label: "Wi-Fi", value: home.wifiName)
+        }
+        if !home.wifiPassword.isEmpty {
+            KeyValueRow(symbol: "key", label: "Wi-Fi password", value: home.wifiPassword, secret: true, copyable: true)
+        }
+        if !home.notes.isEmpty {
+            KeyValueRow(symbol: "note", label: "Notes", value: home.notes)
+        }
+    }
+}
+
+/// The Getting in form fields, shared by a pet's edit sheet and the Me tab's shared details.
+struct HomeAccessFields: View {
+    @Binding var home: HomeAccess
+
+    var body: some View {
+        TextField("Street, apartment", text: $home.address, axis: .vertical)
+            .textContentType(.fullStreetAddress)
+            .labeledField("Address")
+        TextField("Buzzer, side door…", text: $home.entry, axis: .vertical).labeledField("How to get in")
+        TextField("Code", text: $home.code)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .labeledField("Door or lockbox code")
+        TextField("Network", text: $home.wifiName)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .labeledField("Wi-Fi name")
+        TextField("Password", text: $home.wifiPassword)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .labeledField("Wi-Fi password")
+        TextField("Alarm, parking, trash day…", text: $home.notes, axis: .vertical).labeledField("Other notes")
+    }
+}
+
+/// Edits the Getting in details shared by every pet. Pets that changed a field keep their own value.
+struct EditSharedHomeSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = HomeAccess()
+    @State private var loaded = false
+
+    var body: some View {
+        NavigationStack {
+            SheetForm {
+                NoBackendTag(detail: "Only kept on this phone, and caretakers don't see it yet")
+                FormGroup("", footer: Text("Every pet uses these unless you've changed a field on that pet's profile.")) {
+                    HomeAccessFields(home: $draft)
+                }
+            }
+            .navigationTitle("Getting in")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", icon: "cross") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", icon: "check") {
+                        // Pets store only the fields they changed, so every other field picks up the new value.
+                        store.mockSharedHome = draft.trimmed
+                        dismiss()
+                    }
+                    .tint(Color.boubaOrange)
+                }
+            }
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                draft = store.mockSharedHome
+            }
+        }
+    }
+}
+
+// MARK: Sitter stays
+
+/// MOCK DATA: the days a sitter looks after a pet. Kept in `AppStore.mockStays` by pet and the
+/// sitter's number (an invite doesn't return a person id). Shown as bands on the Activity month
+/// calendar. The backend's relations have no dates, so sitters still have access every day.
+struct MockStay: Equatable {
+    var start: Date
+    var end: Date
+
+    static var `default`: MockStay { MockStay(start: Date().startOfDay, end: Date().startOfDay.adding(days: 3)) }
+
+    func contains(_ day: Date) -> Bool {
+        day.startOfDay >= start.startOfDay && day.startOfDay <= end.startOfDay
+    }
+
+    var summary: String { "\(start.shortDay) – \(end.shortDay)" }
+}
+
+/// "Only for certain dates" with a range calendar under it, for a sitter's invite or their sheet.
+struct StayDatesCard: View {
+    @Binding var stay: MockStay?
+
+    var body: some View {
+        FormGroup("When") {
+            CardRows {
+                Toggle("Only for certain dates", isOn: Binding(
+                    get: { stay != nil },
+                    set: { on in withAnimation(.snappy) { stay = on ? (stay ?? .default) : nil } }))
+                    .font(.bouba(.callout, .semibold))
+                    .tint(Color.boubaOrange)
+                    .formRow()
+                if stay != nil {
+                    FormDivider()
+                    RangeCalendar(start: Binding(get: { stay?.start ?? Date() }, set: { stay?.start = $0 }),
+                                  end: Binding(get: { stay?.end ?? Date() }, set: { stay?.end = $0 }),
+                                  filled: false)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                }
+            }
+            NoBackendTag(detail: "Only kept on this phone. They can still see the pet every day.")
+                .padding(.horizontal, 16)
+        }
+    }
+}

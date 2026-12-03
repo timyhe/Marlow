@@ -7,6 +7,7 @@ struct MeView: View {
     @State private var showEditProfile = false
     @State private var removal: PetRemoval?
     @State private var confirmSignOut = false
+    @State private var showEditHome = false
 
     /// Your photo, with a small gray pencil badge in the corner (matches the pet namecard).
     @ViewBuilder private var profileAvatar: some View {
@@ -102,6 +103,10 @@ struct MeView: View {
                         .buttonStyle(CardPressStyle())
                     }
 
+                    if store.pets.contains(where: { store.isOwner(of: $0.id) }) {
+                        gettingInCard
+                    }
+
                     // Theme on top, then how the Activity page lays out tasks, split by a hairline.
                     InfoCard(title: "Appearance") {
                         AppearancePicker()
@@ -134,6 +139,9 @@ struct MeView: View {
                 NavigationStack { EditProfileView() }
                     .solidSheet()
             }
+            .sheet(isPresented: $showEditHome) {
+                EditSharedHomeSheet().solidSheet()
+            }
             .sheet(isPresented: $showInvites) {
                 NavigationStack {
                     InvitesView(onFinish: { showInvites = false })
@@ -145,6 +153,33 @@ struct MeView: View {
                 }
                 .solidSheet()
             }
+        }
+    }
+
+    /// MOCK DATA: the Getting in details every pet starts from (AppStore.mockSharedHome). A pet can
+    /// change any field from its own profile.
+    private var gettingInCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            InfoCard(title: "Getting in") {
+                if store.mockSharedHome.isEmpty {
+                    row("Add address, entry and Wi-Fi", icon: "plus") { showEditHome = true }
+                } else {
+                    HomeAccessRows(home: store.mockSharedHome)
+                }
+            } accessory: {
+                if !store.mockSharedHome.isEmpty {
+                    Button("Edit") { showEditHome = true }
+                        .font(.bouba(.subhead, .semibold))
+                        .foregroundStyle(Color.boubaOrangeText)
+                        .accessibilityLabel("Edit shared Getting in details")
+                }
+            }
+            Text("Shared by all your pets. To change something for one pet, edit it from that pet's profile.")
+                .font(.boubaSecondary(.footnote))
+                .foregroundStyle(Color.textSecondary)
+                .padding(.horizontal, 4)
+            NoBackendTag(detail: "Only kept on this phone")
+                .padding(.horizontal, 4)
         }
     }
 

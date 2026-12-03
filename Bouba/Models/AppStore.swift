@@ -46,6 +46,25 @@ final class AppStore {
     var mockPhone: PhoneNumber?
     /// MOCK DATA: updates posted from the add menu, on this phone only. Nobody else receives them.
     var mockUpdates: [MockPetUpdate] = []
+    /// MOCK DATA: the Getting in details every pet starts from, edited on the Me tab. On this phone
+    /// only: there's no table for home access yet, so caretakers don't see it.
+    var mockSharedHome = HomeAccess()
+    /// MOCK DATA: the Getting in fields each pet changes from the shared set, on this phone only.
+    var mockPetHomes: [PetID: HomeAccess] = [:]
+    /// MOCK DATA: sitters' dates, by pet and the sitter's number (E.164), on this phone only. The
+    /// backend has no dates on a relation, so access isn't limited to them.
+    var mockStays: [PetID: [String: MockStay]] = [:]
+
+    /// MOCK DATA: a pet's Getting in details, its own fields over the shared ones.
+    func mockHome(for pet: PetID) -> HomeAccess {
+        (mockPetHomes[pet] ?? HomeAccess()).filled(from: mockSharedHome)
+    }
+
+    /// MOCK DATA: a team member's dates on a pet, if any were set.
+    func mockStay(of member: Member, on pet: PetID) -> MockStay? {
+        guard member.role == .sitter, let phone = member.person.phone?.e164 else { return nil }
+        return mockStays[pet]?[phone]
+    }
 
     // MARK: Screens
 
