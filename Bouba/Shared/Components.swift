@@ -222,11 +222,14 @@ struct PrimaryButton: View {
     var isLoading = false
     /// The tap's haptic. Pass nil when the result decides the haptic instead (success or error).
     var haptic: BoubaHaptic? = .boubaPrimary
+    /// The fill, and the title and spinner color on it. White on brand orange, except on a screen that's orange itself.
+    var tint: Color = .boubaOrange
+    var foreground: Color = .white
     var action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
-    /// One color for the title and spinner, so they always match: white on orange, gray on the disabled fill.
-    private var contentColor: Color { isEnabled ? .white : Color(.secondaryLabel) }
+    /// One color for the title and spinner, so they always match, gray on the disabled fill.
+    private var contentColor: Color { isEnabled ? foreground : Color(.secondaryLabel) }
 
     var body: some View {
         Button {
@@ -254,7 +257,7 @@ struct PrimaryButton: View {
             .padding(.horizontal, size == .large ? 0 : 8)
         }
         .buttonStyle(.glassProminent)
-        .tint(Color.boubaOrange)
+        .tint(tint)
         .controlSize(size)
         .allowsHitTesting(!isLoading) // in case a caller forgets `.disabled`
         .onAppear { Haptics.prepare() }
