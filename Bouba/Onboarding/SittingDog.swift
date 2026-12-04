@@ -3,7 +3,8 @@ import SwiftUI
 // MARK: - The Bouba dog, sitting
 
 /// The mascot sitting facing front, wagging its tail, blinking, and now and then glancing up and to the side.
-/// Drawn as an illustration: orange fur with a white blaze, muzzle, chest and back paws, outlined in dark rust. The head is the
+/// Drawn flat, without outlines: parts are told apart by tone (darker orange ears, haunches and tail; a white blaze,
+/// muzzle and chest; cream back paws), with a soft shadow under the chin and glossy eyes. The head is the
 /// shipped `dog` icon's head. Explored in `design/mascot/tail-chase.html`
 /// (outside this repo), on a 120-unit canvas with the floor at y 96.5.
 struct SittingDog: View {
@@ -24,23 +25,30 @@ struct SittingDog: View {
     /// The dog, centred on its midline (x 60), with room for the tail's swing.
     static let viewBox = CGRect(x: 13, y: 16, width: 94, height: 83)
 
-    private static let line: CGFloat = 1.25          // outline width, about 3 pt at the welcome size
-    /// A dark rust from the orange family for outlines, eyes and nose: softer on the page than near-black.
-    private static let ink = Color(red: 122 / 255, green: 53 / 255, blue: 20 / 255)
+    // Palette: one orange in three tones, white and cream, and a warm dark brown for the eyes, nose and mouth.
+    private static let fur = Color.boubaOrange
+    private static let furShade = Color(red: 232 / 255, green: 100 / 255, blue: 42 / 255)
+    private static let furLine = Color(red: 201 / 255, green: 80 / 255, blue: 28 / 255)
+    private static let cream = Color(red: 1, green: 228 / 255, blue: 210 / 255)
+    private static let eyeBrown = Color(red: 58 / 255, green: 33 / 255, blue: 24 / 255)
+    private static let shadow = Color(red: 122 / 255, green: 53 / 255, blue: 20 / 255).opacity(0.16)
+    private static let blush = Color(red: 1, green: 154 / 255, blue: 138 / 255).opacity(0.55)
     private static let headScale: CGFloat = 2.35
     /// The 24-unit icon canvas, set at `headScale` with its middle at (60, 37).
     private static let headTransform = CGAffineTransform(translationX: 60, y: 37)
         .scaledBy(x: headScale, y: headScale).translatedBy(x: -12, y: -12.1)
 
     private static let head = Path(svg: "M12 18.31C11.52 18.31 11 18.24 10.55 18.13C10.1 18.02 9.67 17.86 9.29 17.65C8.91 17.44 8.55 17.17 8.25 16.88C7.95 16.59 7.67 16.25 7.48 15.93C7.29 15.61 7.3 15.42 7.1 14.97C6.9 14.52 6.49 13.44 6.26 13.24C6.03 13.04 5.97 13.68 5.7 13.76C5.43 13.84 4.97 13.88 4.63 13.71C4.29 13.55 3.9 13.18 3.68 12.77C3.46 12.36 3.31 11.82 3.3 11.26C3.29 10.7 3.4 9.97 3.61 9.41C3.81 8.85 4.16 8.29 4.53 7.91C4.9 7.53 5.35 7.23 5.83 7.12C6.31 7.01 6.98 7.3 7.43 7.24C7.88 7.18 8.11 6.95 8.52 6.76C8.93 6.57 9.31 6.26 9.89 6.11C10.47 5.96 11.3 5.87 12 5.87C12.7 5.87 13.53 5.96 14.11 6.11C14.69 6.26 15.07 6.57 15.48 6.76C15.89 6.95 16.12 7.18 16.57 7.24C17.02 7.3 17.69 7.01 18.17 7.12C18.65 7.23 19.1 7.53 19.47 7.91C19.84 8.29 20.19 8.85 20.39 9.41C20.59 9.97 20.71 10.7 20.7 11.26C20.69 11.82 20.54 12.36 20.32 12.77C20.1 13.18 19.71 13.55 19.37 13.71C19.03 13.88 18.57 13.84 18.3 13.76C18.03 13.68 17.97 13.04 17.74 13.24C17.51 13.44 17.1 14.52 16.9 14.97C16.7 15.42 16.71 15.61 16.52 15.93C16.33 16.25 16.05 16.59 15.75 16.88C15.45 17.17 15.09 17.44 14.71 17.65C14.33 17.86 13.9 18.02 13.45 18.13C13 18.24 12.48 18.31 12 18.31Z").applying(headTransform)
-    /// Ear edges: lines down the inside of each ear, as on the icon, stopping where the ear meets the face.
-    private static let earLines = Path(svg: "M7.14 8.93C7.14 9.29 7.31 10.38 7.16 11.1C7.01 11.82 6.5 12.6 6.26 13.24M16.86 8.93C16.86 9.29 16.69 10.38 16.84 11.1C16.99 11.82 17.5 12.6 17.74 13.24").applying(headTransform)
+    /// The face: the head without its ears, split from them down the icon's ear lines. Drawn clipped to the head,
+    /// over the head in the darker ear tone.
+    private static let face = Path(svg: "M7.14 3V8.93C7.14 9.29 7.31 10.38 7.16 11.1C7.01 11.82 6.5 12.6 6.26 13.24C6.02 13.88 5.8 14.66 5.71 14.94V21H18.29V14.94C18.2 14.66 17.98 13.88 17.74 13.24C17.5 12.6 16.99 11.82 16.84 11.1C16.69 10.38 16.86 9.29 16.86 8.93V3Z").applying(headTransform)
+    private static let blushCenters = [CGPoint(x: 8.6, y: 14.6), CGPoint(x: 15.4, y: 14.6)].map { $0.applying(headTransform) }
     /// The white blaze down the forehead, widening into the muzzle; drawn clipped to the head.
     private static let blaze = Path(svg: "M12 6.2C11.35 6.2 11.05 8 10.95 9.6C10.85 11 10.1 11.9 8.9 12.9C7.7 13.9 7.6 16.3 9 17.4C10 18.2 11 18.5 12 18.5C13 18.5 14 18.2 15 17.4C16.4 16.3 16.3 13.9 15.1 12.9C13.9 11.9 13.15 11 13.05 9.6C12.95 8 12.65 6.2 12 6.2Z").applying(headTransform)
     private static let nose = Path(svg: "M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z").applying(headTransform)
     private static let mouth = Path(svg: "M12 14.96V15.6M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39 12.77 16.46 14.41 16.16 15.1 14.87").applying(headTransform)
     private static let eyeCenters = [CGPoint(x: 9.3, y: 11.85), CGPoint(x: 14.7, y: 11.85)].map { $0.applying(headTransform) }
-    private static let eyeRadius = 0.95 * headScale
+    private static let eyeRadius = 1.12 * headScale
 
     /// The chest, about as wide as the face, flaring a little toward the floor. Its top tucks up under the chin.
     private static let body = Path(svg: "M51.5 45C49 55 45.5 66 45 76C44.6 84 45 90.5 45.8 94C46.2 95.8 47.4 96.5 49.5 96.5H70.5C72.6 96.5 73.8 95.8 74.2 94C75 90.5 75.4 84 75 76C74.5 66 71 55 68.5 45Z")
@@ -95,57 +103,58 @@ struct SittingDog: View {
         g.scaleBy(x: s, y: s)
         g.translateBy(x: -vb.minX, y: -vb.minY)
 
-        let fur = GraphicsContext.Shading.color(.boubaOrange)
-        let white = GraphicsContext.Shading.color(.white)
-        let outline = GraphicsContext.Shading.color(ink)
         let round = { (w: CGFloat) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
-        /// Fills a shape and outlines it, so it sits cleanly over whatever was drawn before.
-        func part(_ c: GraphicsContext, _ path: Path, _ fill: GraphicsContext.Shading) {
-            c.fill(path, with: fill)
-            c.stroke(path, with: outline, style: round(line))
-        }
 
-        // Back to front: tail, haunches, back paws, chest and front legs, then the head.
+        // Back to front: tail, haunches and back paws, chest and front legs, then the head.
         var tailContext = g
         let wag = sin(t * 2 * .pi * wagHz) * wagDegrees
         tailContext.translateBy(x: tailBase.x, y: tailBase.y)
         tailContext.rotate(by: .degrees(-wag))
         tailContext.translateBy(x: -tailBase.x, y: -tailBase.y)
-        tailContext.stroke(tail, with: outline, style: round(6.5 + 2 * line))
-        tailContext.stroke(tail, with: fur, style: round(6.5))
+        tailContext.stroke(tail, with: .color(furShade), style: round(6.5))
 
-        part(g, haunches, fur)
-        part(g, backPaws, white)
-
-        g.fill(body, with: fur)
-        var chest = g
-        chest.clip(to: body)
-        chest.fill(bib, with: white)
-        g.stroke(body, with: outline, style: round(line))
-        g.stroke(legLines, with: outline, style: round(line))
-        g.stroke(toeLines, with: outline, style: round(line * 0.8))
+        g.fill(haunches, with: .color(furShade))
+        g.fill(backPaws, with: .color(cream))
 
         // Glancing up, the head tips and the eyes look up and to the side.
         let look = glance(at: t)
-        var h = g
-        h.translateBy(x: neck.x, y: neck.y)
-        h.rotate(by: .degrees(headTilt * look))
-        h.translateBy(x: -neck.x, y: -neck.y)
+        let headTurn = CGAffineTransform(translationX: neck.x, y: neck.y)
+            .rotated(by: headTilt * look * .pi / 180)
+            .translatedBy(x: -neck.x, y: -neck.y)
 
-        h.fill(head, with: fur)
-        var face = h
-        face.clip(to: head)
-        face.fill(blaze, with: white)
-        h.stroke(head, with: outline, style: round(line))
-        h.stroke(earLines, with: outline, style: round(line))
-        h.stroke(mouth, with: outline, style: round(line))
-        h.fill(nose, with: outline)
+        g.fill(body, with: .color(fur))
+        var chest = g
+        chest.clip(to: body)
+        chest.fill(bib, with: .color(.white))
+        // The head's shadow on the chest, just below the chin, so the white muzzle and chest don't run together.
+        chest.fill(head.applying(headTurn).offsetBy(dx: 0, dy: 2.6), with: .color(shadow))
+        g.stroke(legLines, with: .color(furLine), style: round(0.9))
+        g.stroke(toeLines, with: .color(furLine), style: round(0.8))
+
+        var h = g
+        h.concatenate(headTurn)
+        h.fill(head, with: .color(furShade))
+        var faceContext = h
+        faceContext.clip(to: head)
+        faceContext.fill(face, with: .color(fur))
+        faceContext.fill(blaze, with: .color(.white))
+        for c in blushCenters {
+            h.fill(Path(ellipseIn: CGRect(x: c.x - 0.9 * headScale, y: c.y - 0.5 * headScale,
+                                          width: 1.8 * headScale, height: 1.0 * headScale)), with: .color(blush))
+        }
+        h.stroke(mouth, with: .color(eyeBrown), style: round(0.42 * headScale))
+        h.fill(nose, with: .color(eyeBrown))
 
         let phase = t.truncatingRemainder(dividingBy: blinkEvery) - (blinkEvery - blinkLength)
         let lid = phase > 0 ? max(0.1, abs(phase - blinkLength / 2) / (blinkLength / 2)) : 1
         for c in eyeCenters {
             let r = eyeRadius, e = CGPoint(x: c.x + gaze.width * look, y: c.y + gaze.height * look)
-            h.fill(Path(ellipseIn: CGRect(x: e.x - r, y: e.y - r * lid, width: 2 * r, height: 2 * r * lid)), with: outline)
+            h.fill(Path(ellipseIn: CGRect(x: e.x - r, y: e.y - r * lid, width: 2 * r, height: 2 * r * lid)), with: .color(eyeBrown))
+            // A highlight up and to the right, gone while the eye is mostly shut.
+            if lid > 0.6 {
+                let hr = r * 0.34, hc = CGPoint(x: e.x + r * 0.34, y: e.y - r * 0.36 * lid)
+                h.fill(Path(ellipseIn: CGRect(x: hc.x - hr, y: hc.y - hr, width: 2 * hr, height: 2 * hr)), with: .color(.white))
+            }
         }
     }
 }
