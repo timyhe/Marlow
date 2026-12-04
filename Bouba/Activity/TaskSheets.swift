@@ -155,20 +155,25 @@ private struct TaskDetailBody: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Daily at \(task.timeString)")
                         .font(.bouba(.body, .semibold))
-                    Text(Calendar.current.isDateInToday(day.date) ? "Today" : day.date.relativeDay)
-                        .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(Color.textSecondary)
-                    // MOCK DATA: timing is only kept on this phone (AppStore.mockTaskTiming). In orange,
-                    // with its own icon and words, only when it has to happen on time.
-                    if HiddenFeature.taskTiming, let timing = store.mockTaskTiming[task.id] {
-                        HStack(spacing: 4) {
-                            Image(timing.isTimeSensitive ? "clock-alert" : "clock")
-                            Text(timing.isTimeSensitive ? "Time sensitive" : "Flexible timing")
+                    HStack(spacing: 6) {
+                        // MOCK DATA: timing is only kept on this phone (AppStore.mockTaskTiming). In orange,
+                        // with its own icon and words, only when it has to happen on time. Leads the line.
+                        if HiddenFeature.taskTiming, let timing = store.mockTaskTiming[task.id] {
+                            HStack(spacing: 4) {
+                                Image(timing.isTimeSensitive ? "clock-alert" : "clock")
+                                Text(timing.isTimeSensitive ? "Time sensitive" : "Flexible timing")
+                            }
+                            .foregroundStyle(timing.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
+                            Text("·")
+                                .foregroundStyle(Color.textSecondary)
+                                .accessibilityHidden(true)
                         }
-                        .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(timing.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
-                        .accessibilityElement(children: .combine)
+                        Text(Calendar.current.isDateInToday(day.date) ? "Today" : day.date.relativeDay)
+                            .foregroundStyle(Color.textSecondary)
                     }
+                    .font(.boubaSecondary(.subhead))
+                    .lineLimit(1)
+                    .accessibilityElement(children: .combine)
                 }
             }
 
