@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - The Bouba dog, sitting
 
-/// The mascot sitting facing front, wagging its tail, blinking, and now and then glancing up and to the side.
+/// The mascot sitting facing front, wagging its tail, blinking, now and then glancing up and to the side, and once in a while sticking out his tongue.
 /// Drawn flat, without outlines: parts are told apart by tone (darker orange ears, haunches and tail; a white blaze,
 /// muzzle and chest; cream back paws), with a soft shadow under the chin. The head is the
 /// shipped `dog` icon's head. Explored in `design/mascot/tail-chase.html`
@@ -30,7 +30,8 @@ struct SittingDog: View {
     private static let furShade = Color.boubaOrangeShade
     private static let cream = Color(red: 1, green: 228 / 255, blue: 210 / 255)
     private static let creamShade = Color(red: 240 / 255, green: 196 / 255, blue: 172 / 255)
-    private static let eyeBrown = Color(red: 58 / 255, green: 33 / 255, blue: 24 / 255)
+    /// A warm chocolate brown for the eyes, nose and smile: dark enough to read, softer than near-black.
+    private static let eyeBrown = Color(red: 96 / 255, green: 52 / 255, blue: 34 / 255)
     private static let shadow = Color(red: 122 / 255, green: 53 / 255, blue: 20 / 255).opacity(0.16)
     private static let headScale: CGFloat = 2.35
     /// The 24-unit icon canvas, set at `headScale` with its middle at (60, 37).
@@ -38,6 +39,12 @@ struct SittingDog: View {
         .scaledBy(x: headScale, y: headScale).translatedBy(x: -12, y: -12.1)
 
     private static let head = Path(svg: "M12 18.31C11.52 18.31 11 18.24 10.55 18.13C10.1 18.02 9.67 17.86 9.29 17.65C8.91 17.44 8.55 17.17 8.25 16.88C7.95 16.59 7.67 16.25 7.48 15.93C7.29 15.61 7.3 15.42 7.1 14.97C6.9 14.52 6.49 13.44 6.26 13.24C6.03 13.04 5.97 13.68 5.7 13.76C5.43 13.84 4.97 13.88 4.63 13.71C4.29 13.55 3.9 13.18 3.68 12.77C3.46 12.36 3.31 11.82 3.3 11.26C3.29 10.7 3.4 9.97 3.61 9.41C3.81 8.85 4.16 8.29 4.53 7.91C4.9 7.53 5.35 7.23 5.83 7.12C6.31 7.01 6.98 7.3 7.43 7.24C7.88 7.18 8.11 6.95 8.52 6.76C8.93 6.57 9.31 6.26 9.89 6.11C10.47 5.96 11.3 5.87 12 5.87C12.7 5.87 13.53 5.96 14.11 6.11C14.69 6.26 15.07 6.57 15.48 6.76C15.89 6.95 16.12 7.18 16.57 7.24C17.02 7.3 17.69 7.01 18.17 7.12C18.65 7.23 19.1 7.53 19.47 7.91C19.84 8.29 20.19 8.85 20.39 9.41C20.59 9.97 20.71 10.7 20.7 11.26C20.69 11.82 20.54 12.36 20.32 12.77C20.1 13.18 19.71 13.55 19.37 13.71C19.03 13.88 18.57 13.84 18.3 13.76C18.03 13.68 17.97 13.04 17.74 13.24C17.51 13.44 17.1 14.52 16.9 14.97C16.7 15.42 16.71 15.61 16.52 15.93C16.33 16.25 16.05 16.59 15.75 16.88C15.45 17.17 15.09 17.44 14.71 17.65C14.33 17.86 13.9 18.02 13.45 18.13C13 18.24 12.48 18.31 12 18.31Z").applying(headTransform)
+    /// The tongue, out in full: hanging from the middle of the smile, drawn growing down from `tongueRoot`.
+    private static let tongue = Path(svg: "M11.05 15.3C11.05 17.1 11.45 17.95 12 17.95C12.55 17.95 12.95 17.1 12.95 15.3Z").applying(headTransform)
+    private static let tongueCrease = Path(svg: "M12 15.6V16.9").applying(headTransform)
+    private static let tongueRoot = CGPoint(x: 12, y: 15.3).applying(headTransform)
+    private static let tongueColor = Color(red: 1, green: 112 / 255, blue: 125 / 255)
+    private static let tongueShade = Color(red: 222 / 255, green: 82 / 255, blue: 100 / 255)
     /// The face: the head without its ears, split from them down the icon's ear lines. Drawn clipped to the head,
     /// over the head in the darker ear tone.
     private static let face = Path(svg: "M7.14 3V8.93C7.14 9.29 7.31 10.38 7.16 11.1C7.01 11.82 6.5 12.6 6.26 13.24C6.02 13.88 5.8 14.66 5.71 14.94V21H18.29V14.94C18.2 14.66 17.98 13.88 17.74 13.24C17.5 12.6 16.99 11.82 16.84 11.1C16.69 10.38 16.86 9.29 16.86 8.93V3Z").applying(headTransform)
@@ -95,6 +102,19 @@ struct SittingDog: View {
         return 0
     }
 
+    /// Once a loop, between the glances, he pokes his tongue out, holds it, and draws it back in.
+    private static let tongueStart = 8.5
+    private static let tongueHold = 1.6
+    private static let tongueTurn = 0.22
+
+    /// How far his tongue is out at `t`: 0 in, 1 all the way out.
+    private static func tongueOut(at t: Double) -> Double {
+        let x = t.truncatingRemainder(dividingBy: glanceLoop) - tongueStart
+        guard x > 0, x < tongueHold + 2 * tongueTurn else { return 0 }
+        let k = min(1, x / tongueTurn, (tongueHold + 2 * tongueTurn - x) / tongueTurn)
+        return k * k * (3 - 2 * k)
+    }
+
     private static func draw(in g: inout GraphicsContext, size: CGSize, time t: Double) {
         let vb = viewBox
         let s = min(size.width / vb.width, size.height / vb.height)
@@ -140,6 +160,16 @@ struct SittingDog: View {
         faceContext.clip(to: head)
         faceContext.fill(face, with: .color(fur))
         faceContext.fill(blaze, with: .color(.white))
+        // The tongue grows down out of the smile, under the mouth line.
+        let lick = tongueOut(at: t)
+        if lick > 0.01 {
+            var tongueContext = h
+            tongueContext.translateBy(x: tongueRoot.x, y: tongueRoot.y)
+            tongueContext.scaleBy(x: 0.7 + 0.3 * lick, y: lick)
+            tongueContext.translateBy(x: -tongueRoot.x, y: -tongueRoot.y)
+            tongueContext.fill(tongue, with: .color(tongueColor))
+            tongueContext.stroke(tongueCrease, with: .color(tongueShade), style: round(0.22 * headScale))
+        }
         h.stroke(mouth, with: .color(eyeBrown), style: round(0.42 * headScale))
         h.fill(nose, with: .color(eyeBrown))
 
