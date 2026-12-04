@@ -3,7 +3,7 @@ import PhotosUI
 
 struct MeView: View {
     @Environment(AppStore.self) private var store
-    @State private var showInvites = false
+    @State private var showAddPet = false
     @State private var showEditProfile = false
     @State private var removal: PetRemoval?
     @State private var confirmSignOut = false
@@ -87,22 +87,15 @@ struct MeView: View {
                         }
                         Hairline()
                             .padding(.bottom, -10)
-                        Button { showInvites = true } label: {
+                        // Invites wait for the backend; for now this row starts the add pet flow.
+                        Button { showAddPet = true } label: {
                             HStack(spacing: InfoCardMetrics.gap) {
-                                Image("envelope-open")
+                                Image("plus")
                                     .font(.system(size: 21, weight: .semibold))
                                     .frame(width: InfoCardMetrics.iconColumn)
                                     .foregroundStyle(Color.textTertiary)
-                                Text("Invites").font(.bouba(.body, .semibold))
+                                Text("Add pet").font(.bouba(.body, .semibold))
                                 Spacer()
-                                if !store.invites.isEmpty {
-                                    Text("\(store.invites.count)")
-                                        .font(.bouba(.footnote, .semibold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 8)
-                                        .frame(minWidth: 22, minHeight: 22)
-                                        .background(Color.boubaOrange, in: Capsule())
-                                }
                             }
                             .padding(.vertical, 6)
                             .contentShape(Rectangle())
@@ -158,16 +151,9 @@ struct MeView: View {
             .sheet(isPresented: $showEditHome) {
                 EditSharedHomeSheet().solidSheet()
             }
-            .sheet(isPresented: $showInvites) {
-                NavigationStack {
-                    InvitesView(onFinish: { showInvites = false })
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Close", icon: "cross") { showInvites = false }
-                            }
-                        }
-                }
-                .solidSheet()
+            .sheet(isPresented: $showAddPet) {
+                NavigationStack { CreatePetFlow(isSheet: true) }
+                    .solidSheet()
             }
         }
     }
@@ -178,7 +164,7 @@ struct MeView: View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 14) {
                 if store.mockSharedHome.isEmpty {
-                    row("Add address, entry and Wi-Fi", icon: "plus") { showEditHome = true }
+                    row("Add address, entry and Wi-Fi", icon: "house", badge: "plus-circle") { showEditHome = true }
                 } else {
                     HomeAccessRows(home: store.mockSharedHome)
                     Hairline()
@@ -221,12 +207,14 @@ struct MeView: View {
     }
 
     /// A tappable row with an icon in the card's icon column.
-    private func row(_ title: String, icon: String, color: Color = .primary,
+    /// A badge icon sits on the bottom-right corner of the main one, cut out of it so the two read apart.
+    private func row(_ title: String, icon: String, badge: String? = nil, color: Color = .primary,
                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: InfoCardMetrics.gap) {
                 Image(icon)
                     .font(.system(size: 21, weight: .semibold))
+                    .badgeCutout(badge)
                     .frame(width: InfoCardMetrics.iconColumn)
                     // Icons sit back in light gray; a colored row (Sign out) keeps its color.
                     .foregroundStyle(color == .primary ? Color.textTertiary : color)
@@ -238,6 +226,34 @@ struct MeView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(CardPressStyle())
+    }
+}
+
+private extension View {
+    /// Overlays a small icon on the bottom-right corner, with a ring cut out of this view around it.
+    @ViewBuilder func badgeCutout(_ badge: String?) -> some View {
+        if let badge {
+            let offset = CGSize(width: 5, height: 4)
+            self
+                .mask {
+                    Rectangle()
+                        .padding(-8)
+                        .overlay(alignment: .bottomTrailing) {
+                            Circle()
+                                .frame(width: 16, height: 16)
+                                .offset(offset)
+                                .blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    Image(badge)
+                        .font(.system(size: 12, weight: .semibold))
+                        .offset(offset)
+                }
+        } else {
+            self
+        }
     }
 }
 
