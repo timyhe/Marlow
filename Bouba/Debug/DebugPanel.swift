@@ -8,6 +8,9 @@ struct DebugPanelHost: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How far the panel is out while a finger is on it, 0...1; nil when no drag is under way.
     @State private var dragProgress: CGFloat?
+    /// True while the panel animates shut, so it stays drawn until it's off the screen.
+    /// Without it the panel vanished the moment it was told to close.
+    @State private var settling = false
 
     static let width: CGFloat = 300
 
@@ -25,16 +28,12 @@ struct DebugPanelHost: ViewModifier {
                     },
                     onEnded: { dx, speed in
                         guard !store.showingDebugPanel else { return }
-                        let open = dx > Self.width * 0.35 || speed > 500
-                        withAnimation(.boubaMove) {
-                            dragProgress = nil
-                            store.showingDebugPanel = open
-                        }
+                        settle(open: dx > Self.width * 0.35 || speed > 500)
                     })
                 .allowsHitTesting(false)
             }
             .overlay {
-                if progress > 0 {
+                if progress > 0 || settling {
                     ZStack(alignment: .trailing) {
                         Color.black.opacity(0.25 * progress)
                             .ignoresSafeArea()
@@ -48,10 +47,7 @@ struct DebugPanelHost: ViewModifier {
                                 .onEnded { value in
                                     let shut = value.translation.width > Self.width * 0.3
                                         || value.predictedEndTranslation.width > Self.width * 0.6
-                                    withAnimation(.boubaMove) {
-                                        dragProgress = nil
-                                        store.showingDebugPanel = !shut
-                                    }
+                                    settle(open: !shut)
                                 })
                     }
                     .transition(.identity)
@@ -60,8 +56,18 @@ struct DebugPanelHost: ViewModifier {
             .boubaFeedback(trigger: store.showingDebugPanel) { _, open in open ? .boubaSelect : nil }
     }
 
-    private func close() {
-        withAnimation(reduceMotion ? .boubaFade : .boubaMove) { store.showingDebugPanel = false }
+    private func close() { settle(open: false) }
+
+    /// Animates the panel to fully open or fully shut from wherever it is, finger or not.
+    private func settle(open: Bool) {
+        if !open { settling = true }
+        withAnimation(reduceMotion ? .boubaFade : .boubaMove) {
+            dragProgress = nil
+            store.showingDebugPanel = open
+        } completion: {
+            // A swipe that opened it again meanwhile keeps it.
+            if !store.showingDebugPanel && dragProgress == nil { settling = false }
+        }
     }
 }
 

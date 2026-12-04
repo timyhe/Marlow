@@ -255,7 +255,17 @@ struct VerifyCodeView: View {
             do {
                 try await store.verify(phone, code: code)
                 // Someone with pets goes straight in; everyone else confirms their name first.
-                if !store.finishedOnboarding { path.append(.name) }
+                if store.canSkipOnboarding {
+                    // Let go of the keyboard before the whole onboarding stack slides away. Swapping the
+                    // root out while the code field was still first responder froze the slide halfway,
+                    // with the number pad stuck over the app.
+                    focused = false
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                    to: nil, from: nil, for: nil)
+                    store.finishedOnboarding = true
+                } else {
+                    path.append(.name)
+                }
             } catch {
                 self.error = error.localizedDescription
                 self.code = ""
@@ -291,6 +301,8 @@ private struct OneTimeCodeField: UIViewRepresentable {
         if isFocused && !field.isFirstResponder {
             // Once the push has landed; raising the keyboard mid-transition stalls it.
             DispatchQueue.main.async { field.becomeFirstResponder() }
+        } else if !isFocused && field.isFirstResponder {
+            field.resignFirstResponder()
         }
     }
 
@@ -313,6 +325,10 @@ private struct OneTimeCodeField: UIViewRepresentable {
         }
 
         func textFieldDidBeginEditing(_ field: UITextField) { parent.isFocused = true }
+        // Without this, focus stayed true after the keyboard went away, and the next update raised it again.
+        func textFieldDidEndEditing(_ field: UITextField) {
+            if parent.isFocused { parent.isFocused = false }
+        }
     }
 }
 

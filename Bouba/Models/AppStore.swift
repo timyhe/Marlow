@@ -271,7 +271,7 @@ final class AppStore {
                 await reload()
                 if phase == .launching {
                     // A stored session: open where they left off.
-                    finishedOnboarding = !pets.isEmpty && !myName.isEmpty
+                    finishedOnboarding = canSkipOnboarding
                 }
                 phase = .signedIn
             } else {
@@ -292,9 +292,10 @@ final class AppStore {
             try await Task.sleep(for: .milliseconds(50))
         }
         if !hasLoaded { throw BackendError(code: "offline") }
-        // Someone signing back in goes straight to their pets.
-        if !pets.isEmpty && !myName.isEmpty { finishedOnboarding = true }
     }
+
+    /// Someone signing back in with a name and pets can skip onboarding and go straight to their pets.
+    var canSkipOnboarding: Bool { !pets.isEmpty && !myName.isEmpty }
 
     func signOut() async {
         await backend.signOut()
