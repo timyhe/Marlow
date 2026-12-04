@@ -255,31 +255,34 @@ struct EditablePhotoGrid: View {
         }
     }
 
+    /// One light gray for the add tiles' icon, text and dashed outline, so they read as a single mark.
+    private static let tileInk = Color(.systemGray3)
+
     private var emptyTile: some View {
         VStack(spacing: 10) {
             Image("photos").font(.system(size: 30))
             Text(emptyTitle).font(.bouba(.callout, .semibold))
         }
-        .foregroundStyle(Color.textSecondary)
+        .foregroundStyle(Self.tileInk)
         .frame(maxWidth: .infinity)
         .frame(height: emptyHeight)
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color(.systemGray3), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [10, 8]))
+                .strokeBorder(Self.tileInk, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [10, 8]))
         }
     }
 
     private var addTile: some View {
         Image("plus")
             .font(.system(size: 24, weight: .semibold))
-            .foregroundStyle(Color.textSecondary)
+            .foregroundStyle(Self.tileInk)
             .frame(maxWidth: .infinity)
             .frame(height: cellHeight)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color(.systemGray3), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [8, 6]))
+                    .strokeBorder(Self.tileInk, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [8, 6]))
             }
             .accessibilityLabel("Add photos")
     }

@@ -278,7 +278,7 @@ struct IconTile: View {
     private let badgeSize: CGFloat = 18
     private let ringWidth: CGFloat = 2
     /// How far the badge hangs past the tile's corner.
-    private var badgeOverhang: CGFloat { (size * 0.14).rounded() }
+    private var badgeOverhang: CGFloat { (size * 0.14).rounded() - 2 }
 
     var body: some View {
         Image(kind.symbol)
