@@ -21,21 +21,26 @@ struct WelcomeView: View {
             VStack(spacing: 0) {
                 Spacer()
                 // The rings circle wide of the dog and run on down behind the text, fading out under it.
-                OrbitHero {
-                    SittingDog()
-                        .frame(width: SittingDog.welcomeWidth)
-                }
-                .offset(y: SittingDog.welcomeDrop)
+                // An overlay, so the rings, wider than the screen, don't widen the layout.
+                Color.clear
+                    .frame(height: 370)
+                    .overlay {
+                        OrbitHero {
+                            SittingDog()
+                                .frame(width: SittingDog.welcomeWidth)
+                        }
+                        .offset(y: SittingDog.welcomeDrop)
+                    }
                 Spacer()
 
                 VStack(spacing: 0) {
                 // Title and tagline sit right on top of the button.
                 VStack(spacing: 8) {
-                    // Wordmark: Black (900), 95% line height, -2% tracking.
+                    // Wordmark: Black (900), 98% line height, -2% tracking.
                     Text("Bouba")
                         .font(.bouba(.display, .black))
                         .tracking(BoubaTextStyle.display.size * -0.02)
-                        .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.95))
+                        .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.98))
                     Text("Everything your pet needs,\nin good hands.")
                         .font(.boubaSecondary(.title3))
                         .foregroundStyle(Color.textSecondary)
@@ -107,7 +112,7 @@ struct OrbitHero<Center: View>: View {
 
     /// Wide enough that the inner ring's icons clear the sitting dog's paws and ears.
     private static var innerRadius: CGFloat { 155 }
-    private static var outerRadius: CGFloat { 215 }
+    private static var outerRadius: CGFloat { 250 }
 
     // Inner ring drifts one way, outer ring the other, both icons moving about 23 points a second.
     private let orbiters: [Orbiter] = {
@@ -173,7 +178,7 @@ struct OrbitHero<Center: View>: View {
 /// Behind the welcome text and button: the page colour, blurring and fading in from above,
 /// so the rings run down into it instead of crossing the words.
 private struct WelcomeFade: View {
-    private let reach: CGFloat = 100   // how far above the text the fade starts
+    private let reach: CGFloat = 80   // how far above the text the fade starts
 
     var body: some View {
         ZStack {

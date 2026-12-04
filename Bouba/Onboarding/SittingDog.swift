@@ -215,5 +215,5 @@ extension SittingDog {
     /// Its width on the welcome and launch screens, the same on both so it keeps its size from one to the other.
     static let welcomeWidth: CGFloat = 218
     /// How far below its spot in the layout it sits on those screens, with its rings on the welcome screen.
-    static let welcomeDrop: CGFloat = 50
+    static let welcomeDrop: CGFloat = 80
 }
