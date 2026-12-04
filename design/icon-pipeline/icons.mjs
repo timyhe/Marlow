@@ -110,6 +110,8 @@ export const icons = {
   "check-circle": [f(circle(12, 12, 9.25 + W / 2)), xs("M8 12.3L10.8 15L16 9.5", W)],
   "question-circle": [f(circle(12, 12, 9.25 + W / 2)), xs(QUESTION_HOOK, 1.95), x(QUESTION_DOT)],
   circle: [s(RING)],
+  // Kept as strokes in the solid set too: a filled lens would read as a ball.
+  search: [k(s(circle(10.75, 10.75, 6.5))), k(s("M15.6 15.6L19.75 19.75"))],
   // The cross turned 45° (arms 5.5·√2 from center), so the add button's plus rotates exactly into it.
   plus: [s("M12 4.2218V19.7782M4.2218 12H19.7782")],
   "plus-circle": [s(RING), s("M12 8V16M8 12H16")],
@@ -201,6 +203,13 @@ export const icons = {
   sun: [s(circle(12, 12, 3.75)), s(Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4, p = (r) => `${(12 + r * Math.cos(a)).toFixed(3)} ${(12 + r * Math.sin(a)).toFixed(3)}`; return `M${p(7)}L${p(9.1)}`; }).join(""))],
   smartphone: [s(rrect(6.5, 2.75, 11, 18.5, 3)), s("M10.5 17.75H13.5")],
   "moon-zz": [shape([circle(10, 13.5, 7.5)], [circle(15, 8.5, 6)]), s("M15.5 3.5H19.5L15.5 8H19.5")],
+  // A domed cranium over a narrower jaw, round eye sockets, a soft nose, and two tooth gaps that cut up through the jaw.
+  skull: [
+    s("M12 3.2C7.4 3.2 4.2 6.4 4.2 10.6C4.2 12.9 5.2 14.7 6.9 15.8V18C6.9 19.4 8 20.5 9.4 20.5H14.6C16 20.5 17.1 19.4 17.1 18V15.8C18.8 14.7 19.8 12.9 19.8 10.6C19.8 6.4 16.6 3.2 12 3.2Z"),
+    f(circle(8.9, 11.1, 1.9) + circle(15.1, 11.1, 1.9)),
+    f("M12 13.5C12.35 13.5 13.3 15 13.3 15.35C13.3 15.65 12.45 15.75 12 15.75C11.55 15.75 10.7 15.65 10.7 15.35C10.7 15 11.65 13.5 12 13.5Z"),
+    s("M9.72 17.6V20.5M14.28 17.6V20.5"), // jaw solid 6.03–17.97 less two 1.75 cuts: three 2.82 prongs
+  ],
   smiley: [s(RING), f(circle(9, 10, 1.15) + circle(15, 10, 1.15)), s("M8.5 14.2C9.3 15.5 10.6 16.2 12 16.2C13.4 16.2 14.7 15.5 15.5 14.2")],
 
   // animals

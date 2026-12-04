@@ -38,12 +38,10 @@ enum VetPermission: String, CaseIterable, Identifiable {
 
 /// Every vet permission as its own selectable card, in onboarding and the pet's edit sheet.
 struct VetPermissionPicker: View {
-    let petName: String
     @Binding var selection: VetPermission
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("If \(petName) seems unwell, a caretaker can…").font(.bouba(.body, .semibold))
             ForEach(VetPermission.allCases) { p in
                 SelectionCard(isSelected: selection == p, radius: 18, padding: 14) {
                     selection = p

@@ -83,14 +83,14 @@ struct SittingDog: View {
     private static let frontToes = Path(svg: "M48.7 95.4V93.6M52 95.4V93.6M68 95.4V93.6M71.3 95.4V93.6")
     private static let backToes = Path(svg: "M38.6 95.5V93.4M41.9 95.5V93.2M81.4 95.5V93.4M78.1 95.5V93.2")
     private static let backPaws = Path(svg: "M36.6 96.8C35 96.8 34.1 95.6 34.3 94C34.7 91.2 37.5 89.4 41 89.4C44.6 89.4 47.6 91.5 47.6 94.6C47.6 96 46.8 96.8 45.4 96.8ZM83.4 96.8C85 96.8 85.9 95.6 85.7 94C85.3 91.2 82.5 89.4 79 89.4C75.4 89.4 72.4 91.5 72.4 94.6C72.4 96 73.2 96.8 74.6 96.8Z")
-    private static let tail = Path(svg: "M78.5 84C87.5 83.5 93.5 77 94 67.5")
-    private static let tailBase = CGPoint(x: 78.5, y: 84)
+    /// The tail at rest, as a cubic from its base: base, two control points, tip.
+    private static let tailRest = [CGPoint(x: 78.5, y: 84), CGPoint(x: 87.5, y: 83.5), CGPoint(x: 93.5, y: 77), CGPoint(x: 94, y: 67.5)]
 
 
     // MARK: Motion
 
     private static let wagHz = 2.4           // wags a second
-    private static let wagDegrees = 16.0
+    private static let wagDegrees = 14.0     // swing at the base; further along it swings wider and later
     private static let blinkEvery = 3.6      // seconds between blinks
     private static let blinkLength = 0.14
     /// A glance: the head tips a little about the neck, and the eyes shift toward where he's looking.
@@ -148,6 +148,26 @@ struct SittingDog: View {
         return 1 - p * p * p
     }
 
+    /// The wagging tail at `t`. Each point along it swings about the base, the further out the wider and the later,
+    /// so the tail bends as it goes and its tip whips through after the base turns, like a spring. The wag also
+    /// drifts a little in pace and swells and calms in strength, so it never settles into a metronome.
+    private static func tailPath(at t: Double) -> Path {
+        let phase = t * 2 * .pi * wagHz + 0.6 * sin(t * 2 * .pi / 3.1)
+        let strength = 0.85 + 0.25 * sin(t * 2 * .pi / 4.7)
+        // Swing (times wagDegrees) and lag (radians) of the two control points and the tip.
+        let reach: [(swing: Double, lag: Double)] = [(1.0, 0.0), (1.4, 0.6), (1.8, 1.15)]
+        let base = tailRest[0]
+        let p = zip(tailRest.dropFirst(), reach).map { point, r -> CGPoint in
+            let a = -sin(phase - r.lag) * wagDegrees * r.swing * strength * .pi / 180
+            let dx = point.x - base.x, dy = point.y - base.y
+            return CGPoint(x: base.x + dx * cos(a) - dy * sin(a), y: base.y + dx * sin(a) + dy * cos(a))
+        }
+        var path = Path()
+        path.move(to: base)
+        path.addCurve(to: p[2], control1: p[0], control2: p[1])
+        return path
+    }
+
     private static func draw(in g: inout GraphicsContext, size: CGSize, time t: Double) {
         let vb = viewBox
         let s = min(size.width / vb.width, size.height / vb.height)
@@ -158,12 +178,7 @@ struct SittingDog: View {
         let round = { (w: CGFloat) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
 
         // Back to front: tail, haunches and back paws, chest and front legs, then the head.
-        var tailContext = g
-        let wag = sin(t * 2 * .pi * wagHz) * wagDegrees
-        tailContext.translateBy(x: tailBase.x, y: tailBase.y)
-        tailContext.rotate(by: .degrees(-wag))
-        tailContext.translateBy(x: -tailBase.x, y: -tailBase.y)
-        tailContext.stroke(tail, with: .color(furShade), style: round(6.5))
+        g.stroke(tailPath(at: t), with: .color(furShade), style: round(6.5))
 
         g.fill(haunches, with: .color(furShade))
         g.fill(backPaws, with: .color(cream))

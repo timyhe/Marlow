@@ -122,14 +122,14 @@ struct InviteFormSections: View {
         }
     }
 
-    private var footer: Text {
+    private var footer: Text? {
         if let error {
             return Text(error).foregroundStyle(Color.dangerText)
         }
         if PhoneFormat.isHopeless(form.phoneText) {
             return Text("Enter a 10-digit US number, or start with + and the country code.")
         }
-        return Text("They'll join by signing in to Bouba with this number.")
+        return nil
     }
 }
 
@@ -369,7 +369,7 @@ struct MemberSheet: View {
             }
 
             if !member.isJoined, isOwner, let phone = member.person.phone {
-                FormGroup("", footer: Text("They'll see the invite when they sign in to Bouba with this number.")) {
+                FormGroup("") {
                     TextInviteButton(name: member.person.displayName, phone: phone, petName: pet.name)
                 }
             }

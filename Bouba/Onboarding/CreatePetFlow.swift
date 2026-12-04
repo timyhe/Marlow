@@ -65,13 +65,17 @@ struct CreatePetFlow: View {
     @State private var name = ""
     @State private var breed = ""
     @State private var age = 3
+    /// The age field's text, kept apart from `age` so the field can be empty while typing.
+    @State private var ageText = "3"
+    /// Starts on medium; the size step has no Skip, so there's always a size to save.
     @State private var size: PetSize = .medium
+    /// What's typed in the breed step's search field.
+    @State private var breedQuery = ""
     @State private var photo: UIImage?
     /// MOCK DATA: the avatar color picked on the photo step, an index into `Pet.palette`
     /// Kept in MockPetColors on this phone once the pet exists, not in Supabase.
     @State private var avatarColor = 0
     @State private var showAvatarSheet = false
-    @State private var showBreedSheet = false
     @State private var routine: Set<String> = []
     @State private var vetName = ""
     @State private var vetPhone = ""
@@ -94,10 +98,14 @@ struct CreatePetFlow: View {
     @State private var error: String?
     @FocusState private var focusedField: Field?
 
-    private enum Field { case name, inviteName }
+    private enum Field { case name, breedSearch, age, inviteName }
 
-    private let totalSteps = 8
-    private enum StepID { static let avatar = 2, routine = 4, invite = 6, share = 7 }
+    private let totalSteps = 10
+    private enum StepID {
+        static let avatar = 2, breed = 3, age = 4, size = 5, routine = 6, emergency = 7, invite = 8, share = 9
+        /// Steps with Skip in the top right. Age and size start on a default instead.
+        static let skippable: Set<Int> = [breed]
+    }
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? "your pet" : trimmed
@@ -126,6 +134,8 @@ struct CreatePetFlow: View {
                         stepContent
                     }
                     .padding(24)
+                    // A clearer gap under the progress bar.
+                    .padding(.top, 12)
                     // Room to scroll the last field above the floating button while the keyboard is up.
                     .padding(.bottom, 72)
                 }
@@ -168,9 +178,9 @@ struct CreatePetFlow: View {
         }
         .onDisappear { swipeBack?.innerBlocked = false }
         .toolbar {
-            if step == StepID.invite {
+            if step == StepID.invite || StepID.skippable.contains(step) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Skip") { skipInvite() }
+                    Button("Skip") { step == StepID.invite ? skipInvite() : skipStep() }
                         .font(.bouba(.callout, .semibold))
                         .tint(Color.primary)
                         .disabled(saving)
@@ -184,9 +194,6 @@ struct CreatePetFlow: View {
                         .tint(Color.primary)
                 }
             }
-        }
-        .sheet(isPresented: $showBreedSheet) {
-            BreedSheet(species: species, selected: breed) { breed = $0 }
         }
         .sheet(isPresented: $showAvatarSheet) {
             PetAvatarSheet(species: species, color: avatarColor) { image in
@@ -252,8 +259,8 @@ struct CreatePetFlow: View {
         routine = Set(result.routine.filter(\.selectedByDefault).map(\.id))
         name = result.name
         breed = result.breed
-        age = result.age
-        size = result.size
+        setAge(result.age)
+        if result.size != .unknown { size = result.size }
         vetName = result.vetName
         vetPhone = result.vetPhone
         permission = result.permission
@@ -272,6 +279,8 @@ struct CreatePetFlow: View {
     private var primaryDisabled: Bool {
         switch step {
         case 1: return name.trimmingCharacters(in: .whitespaces).isEmpty
+        case StepID.breed: return breed.isEmpty
+        case StepID.age: return ageText.isEmpty
         case StepID.invite: return !invite.isComplete
         default: return false
         }
@@ -297,6 +306,13 @@ struct CreatePetFlow: View {
         } else {
             finish()
         }
+    }
+
+    /// Skip on the breed step: leaves the breed out and moves on.
+    private func skipStep() {
+        breed = ""
+        breedQuery = ""
+        advance()
     }
 
     /// Back a step; from the first, back out of the flow. Once the pet is saved there's no going back to
@@ -468,9 +484,11 @@ struct CreatePetFlow: View {
         case 0: speciesStep
         case 1: nameStep
         case StepID.avatar: avatarStep
-        case 3: aboutStep
+        case StepID.breed: breedStep
+        case StepID.age: ageStep
+        case StepID.size: sizeStep
         case StepID.routine: routineStep
-        case 5: emergencyStep
+        case StepID.emergency: emergencyStep
         case StepID.invite: inviteStep
         default: shareStep
         }
@@ -502,12 +520,17 @@ struct CreatePetFlow: View {
                                 .foregroundStyle(species == s ? Color.boubaOrange : Color.textTertiary)
                                 .frame(height: 50)
                             Text(s.label).font(.bouba(.body, .semibold))
-                                // Unselected options sit back in gray, like the Appearance tiles on Me.
-                                .foregroundStyle(species == s ? Color.primary : Color.textSecondary)
+                                // Dark orange when selected and gray otherwise, like the Appearance tiles on Me.
+                                .foregroundStyle(species == s ? Color.boubaOrangeText : Color.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 22)
-                        .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        // White, with the Me tiles' light orange wash over it when selected.
+                        .background {
+                            let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            shape.fill(Color.cardFill)
+                                .overlay { if species == s { shape.fill(Color.boubaOrange.opacity(0.1)) } }
+                        }
                         // Flat with a hairline, like the role cards on the welcome screen.
                         .overlay {
                             RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -564,7 +587,7 @@ struct CreatePetFlow: View {
 
     private var avatarStep: some View {
         VStack(alignment: .leading, spacing: 32) {
-            title("Add a photo of \(displayName)", "Or pick a color. You can change it any time.")
+            title("Add a photo of \(displayName)", "Or pick a different color")
 
             EditablePetAvatar(species: species, color: Pet.palette[avatarColor], photo: photo, size: 128) {
                 showAvatarSheet = true
@@ -573,67 +596,149 @@ struct CreatePetFlow: View {
         }
     }
 
-    private var aboutStep: some View {
+    /// The breeds shown on the breed step: matches for the search, with a breed of their own added
+    /// earlier at the top.
+    private var breedResults: [String] {
+        let query = breedQuery.trimmingCharacters(in: .whitespaces)
+        let matches = Breeds.matching(query, for: species)
+        guard !breed.isEmpty, !matches.contains(breed), query.isEmpty || breed.localizedStandardContains(query) else {
+            return matches
+        }
+        return [breed] + matches
+    }
+
+    private var breedStep: some View {
         VStack(alignment: .leading, spacing: 24) {
-            title("A little about \(displayName)")
+            title("What breed is \(displayName)?")
 
-            // No labels over the pieces: each one says what it is.
-            VStack(alignment: .leading, spacing: 16) {
-                BreedField(breed: breed) { showBreedSheet = true }
-
-                HStack {
-                    Button { if age > 0 { age -= 1 } } label: {
-                        Image("minus").font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
-                    }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .tint(Color.primary)
-                    .accessibilityLabel("Decrease age")
-                    Spacer()
-                    VStack(spacing: 0) {
-                        Text("\(age)").boubaFont(.display).contentTransition(.numericText(value: Double(age)))
-                        Text(age == 1 ? "year" : "years").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
-                    }
-                    Spacer()
-                    Button { if age < 30 { age += 1 } } label: {
-                        Image("plus").font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
-                    }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .tint(Color.primary)
-                    .accessibilityLabel("Increase age")
-                }
-                .animation(.snappy, value: age)
-                .boubaFeedback(.boubaTick, trigger: age)
-                .staticCard(padding: 14)
-
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(PetSize.choices, id: \.self) { s in
-                        Button {
-                            size = s
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s.label).font(.bouba(.body, .semibold)).foregroundStyle(.primary)
-                                Text(s.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16)
-                            .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            // Flat with a hairline, like the role cards on the welcome screen.
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .strokeBorder(size == s ? Color.boubaOrange : Color(.systemGray5), lineWidth: size == s ? 2.5 : 1)
-                            }
-                            // Colors and border snap; only the pop below animates.
-                            .transaction { $0.animation = nil }
+            VStack(spacing: 12) {
+                HStack(spacing: 10) {
+                    Image("search")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Color.textTertiary)
+                    TextField("Search breeds", text: $breedQuery)
+                        .focused($focusedField, equals: .breedSearch)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                    if !breedQuery.isEmpty {
+                        Button { breedQuery = "" } label: {
+                            Image("cross-circle")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(Color.textTertiary)
                         }
-                        .buttonStyle(InstantSelectStyle())
-                        .accessibilityAddTraits(size == s ? .isSelected : [])
-                        .selectionPop(size == s)
+                        .accessibilityLabel("Clear search")
                     }
                 }
-                .boubaFeedback(.boubaSelect, trigger: size)
+                .fieldStyle()
+                .id(Field.breedSearch)
+
+                if breedResults.isEmpty {
+                    BreedEmptyState {
+                        breed = breedQuery.trimmingCharacters(in: .whitespaces)
+                        breedQuery = ""
+                        focusedField = nil
+                    }
+                    .padding(.top, 32)
+                } else {
+                    BreedList(breeds: breedResults, selected: breed) { breed = $0 }
+                }
             }
+        }
+    }
+
+    private var ageStep: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            title("How old is \(displayName)?")
+
+            HStack {
+                ageButton("minus", label: "Decrease age") { setAge(age - 1) }
+                Spacer()
+                VStack(spacing: 6) {
+                    // Tapping the number brings up the number pad.
+                    TextField("0", text: $ageText)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.center)
+                        .font(.bouba(.largeTitle))
+                        .focused($focusedField, equals: .age)
+                        .frame(width: 88)
+                        .padding(.vertical, 10)
+                        .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .id(Field.age)
+                        .accessibilityLabel("Age in years")
+                    Text(age == 1 ? "year" : "years").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
+                }
+                Spacer()
+                ageButton("plus", label: "Increase age") { setAge(age + 1) }
+            }
+            .boubaFeedback(.boubaTick, trigger: age)
+            .staticCard(padding: 14)
+            .onChange(of: ageText) { _, text in
+                // Digits only, up to 30.
+                let digits = String(text.filter(\.isNumber).prefix(2))
+                if let value = Int(digits), value > 30 {
+                    ageText = "30"
+                } else if digits != text {
+                    ageText = digits
+                } else if let value = Int(digits) {
+                    age = value
+                }
+            }
+        }
+    }
+
+    private func ageButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(icon).font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .tint(Color.primary)
+        .accessibilityLabel(label)
+    }
+
+    private func setAge(_ value: Int) {
+        age = min(max(value, 0), 30)
+        ageText = String(age)
+    }
+
+    private var sizeStep: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            title("How big is \(displayName)?")
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(PetSize.choices, id: \.self) { s in
+                    Button {
+                        size = s
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.label).font(.bouba(.body, .semibold))
+                                .foregroundStyle(size == s ? Color.boubaOrangeText : Color.primary)
+                            // A lighter step of the label's dark orange when selected.
+                            Text(s.detail).font(.boubaSecondary(.subhead))
+                                .foregroundStyle(size == s ? Color.boubaOrangeText.opacity(0.75) : Color.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        // White, with the Me tiles' light orange wash over it when selected.
+                        .background {
+                            let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            shape.fill(Color.cardFill)
+                                .overlay { if size == s { shape.fill(Color.boubaOrange.opacity(0.1)) } }
+                        }
+                        // Flat with a hairline, like the role cards on the welcome screen.
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .strokeBorder(size == s ? Color.boubaOrange : Color(.systemGray5), lineWidth: size == s ? 2.5 : 1)
+                        }
+                        // Colors and border snap; only the pop below animates.
+                        .transaction { $0.animation = nil }
+                    }
+                    .buttonStyle(InstantSelectStyle())
+                    .accessibilityAddTraits(size == s ? .isSelected : [])
+                    .selectionPop(size == s)
+                }
+            }
+            .boubaFeedback(.boubaSelect, trigger: size)
         }
     }
 
@@ -708,7 +813,7 @@ struct CreatePetFlow: View {
             }
 
             if HiddenFeature.vetPermission {
-                VetPermissionPicker(petName: displayName, selection: $permission)
+                VetPermissionPicker(selection: $permission)
             }
         }
     }
@@ -729,13 +834,14 @@ struct CreatePetFlow: View {
                     .id(Field.inviteName)
                 PhoneNumberField(text: $invite.phoneText)
                     .fieldStyle()
-                Text(error ?? (PhoneFormat.isHopeless(invite.phoneText)
-                               ? "Enter a 10-digit US number, or start with + and the country code."
-                               : "They'll join by signing in to Bouba with this number."))
-                    .font(.boubaSecondary(.footnote))
-                    .foregroundStyle(error == nil ? Color.textSecondary : Color.dangerText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
+                if let message = error ?? (PhoneFormat.isHopeless(invite.phoneText)
+                                           ? "Enter a 10-digit US number, or start with + and the country code." : nil) {
+                    Text(message)
+                        .font(.boubaSecondary(.footnote))
+                        .foregroundStyle(error == nil ? Color.textSecondary : Color.dangerText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 4)
+                }
             }
 
             VStack(spacing: 10) {

@@ -151,7 +151,8 @@ struct OnboardingTitle: View {
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 subtitle
-                    .font(.boubaSecondary(.body))
+                    // 1pt over body, the secondary weight; no role on the type scale sits at 18.
+                    .font(Font(AlloFont.uiFont(size: 18, weight: 470) as CTFont))
                     .foregroundStyle(Color.textSecondary)
             }
         }

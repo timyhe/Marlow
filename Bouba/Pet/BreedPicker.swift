@@ -1,32 +1,5 @@
 import SwiftUI
 
-// MARK: - Card that opens the picker
-
-/// "Add breed" with a chevron, or the breed once one is picked. Tapping it opens `BreedSheet`.
-struct BreedField: View {
-    let breed: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Text(breed.isEmpty ? "Add breed" : breed)
-                    .font(.bouba(.body, .semibold))
-                    .foregroundStyle(breed.isEmpty ? Color.textSecondary : Color.primary)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Image("chevron-right")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .card(padding: 18)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(CardPressStyle())
-        .accessibilityLabel(breed.isEmpty ? "Add breed" : "Breed, \(breed)")
-    }
-}
-
 // MARK: - Sheet
 
 /// A searchable list of common breeds for the species, in one card. Tapping a breed picks it and closes
@@ -49,11 +22,7 @@ struct BreedSheet: View {
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
-    private var results: [String] {
-        let all = Breeds.list(for: species)
-        guard !trimmedQuery.isEmpty else { return all }
-        return all.filter { $0.localizedStandardContains(trimmedQuery) }
-    }
+    private var results: [String] { Breeds.matching(trimmedQuery, for: species) }
 
     var body: some View {
         NavigationStack {
@@ -84,25 +53,7 @@ struct BreedSheet: View {
     }
 
     private var list: some View {
-        // Dividers run edge to edge; the rows carry their own side padding.
-        LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(results.enumerated()), id: \.element) { index, breed in
-                if index > 0 { Hairline() }
-                row(breed)
-            }
-        }
-        .boubaFeedback(.boubaSelect, trigger: selected)
-        // 4pt above the first row and below the last, tighter than other row cards.
-        .padding(.vertical, 4)
-        .card(padding: 0)
-        // The search bar's width, close under it.
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
-    }
-
-    private func row(_ breed: String) -> some View {
-        let isSelected = breed == selected
-        return Button {
+        BreedList(breeds: results, selected: selected) { breed in
             // Picks in one tap, holding a moment so the check is seen before the sheet closes.
             guard !closing else { return }
             selected = breed
@@ -111,6 +62,51 @@ struct BreedSheet: View {
                 try? await Task.sleep(for: .milliseconds(350))
                 pick(breed)
             }
+        }
+        // The search bar's width, close under it.
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+    }
+
+    private var emptyState: some View {
+        // Adds and closes in one tap: what was typed is the answer.
+        BreedEmptyState { pick(trimmedQuery) }
+            .padding(.horizontal, 24)
+    }
+
+    private func pick(_ breed: String) {
+        onPick(breed)
+        dismiss()
+    }
+}
+
+// MARK: - Shared pieces
+
+/// Breeds as rows in one card, hairlines edge to edge between them, with a check circle on the selected one.
+/// In the breed sheet and on the breed step of adding a pet.
+struct BreedList: View {
+    let breeds: [String]
+    let selected: String
+    var onTap: (String) -> Void
+
+    var body: some View {
+        // Dividers run edge to edge; the rows carry their own side padding.
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(breeds.enumerated()), id: \.element) { index, breed in
+                if index > 0 { Hairline() }
+                row(breed)
+            }
+        }
+        .boubaFeedback(.boubaSelect, trigger: selected)
+        // 4pt above the first row and below the last, tighter than other row cards.
+        .padding(.vertical, 4)
+        .card(padding: 0)
+    }
+
+    private func row(_ breed: String) -> some View {
+        let isSelected = breed == selected
+        return Button {
+            onTap(breed)
         } label: {
             HStack(spacing: 8) {
                 Text(breed).font(.bouba(.body, .semibold))
@@ -131,8 +127,14 @@ struct BreedSheet: View {
         .buttonStyle(CardPressStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+}
 
-    private var emptyState: some View {
+/// When a search finds no breed: a question mark, "Can't find this breed", and a gray Add breed button
+/// that takes what was typed.
+struct BreedEmptyState: View {
+    var onAdd: () -> Void
+
+    var body: some View {
         VStack(spacing: 20) {
             Image("question-circle")
                 .font(.system(size: 44, weight: .semibold))
@@ -148,17 +150,8 @@ struct BreedSheet: View {
             }
             .multilineTextAlignment(.center)
 
-            // Adds and closes in one tap: what was typed is the answer.
-            PrimaryButton(title: "Add breed", size: .regular, tint: Color(.systemGray5), foreground: .primary) {
-                pick(trimmedQuery)
-            }
+            PrimaryButton(title: "Add breed", size: .regular, tint: Color(.systemGray5), foreground: .primary, action: onAdd)
         }
-        .padding(.horizontal, 24)
-    }
-
-    private func pick(_ breed: String) {
-        onPick(breed)
-        dismiss()
     }
 }
 
@@ -166,6 +159,13 @@ struct BreedSheet: View {
 
 /// Common breeds offered in `BreedSheet`, by species. Anything else can be typed in.
 enum Breeds {
+    /// The breeds for the species whose names contain the search, or all of them for an empty search.
+    static func matching(_ query: String, for species: Species) -> [String] {
+        let all = list(for: species)
+        guard !query.isEmpty else { return all }
+        return all.filter { $0.localizedStandardContains(query) }
+    }
+
     static func list(for species: Species) -> [String] {
         switch species {
         case .dog: dogs

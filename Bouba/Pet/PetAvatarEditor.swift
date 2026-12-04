@@ -158,6 +158,9 @@ private struct PetColorPage: View {
     let species: Species
     var onDone: (Int) -> Void
     @State private var selected: Int
+    /// The rows under the first fade in once the sheet has grown. The page keeps the shorter sheet's frame
+    /// until then, so they were cut off and popped in at the end.
+    @State private var lowerRowsShown = false
 
     init(species: Species, initial: Int, onDone: @escaping (Int) -> Void) {
         self.species = species
@@ -200,6 +203,7 @@ private struct PetColorPage: View {
                             swatch(i).frame(maxWidth: .infinity)
                         }
                     }
+                    .opacity(start == 0 || lowerRowsShown ? 1 : 0)
                 }
             }
             // One haptic for the grid; on each swatch it fired once per swatch.
@@ -207,6 +211,10 @@ private struct PetColorPage: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
+        .onAppear {
+            // Starts as the sheet finishes growing, about 0.45s after the push, so the row fades up from nothing.
+            withAnimation(.easeOut(duration: 0.3).delay(0.45)) { lowerRowsShown = true }
+        }
     }
 
     private func swatch(_ i: Int) -> some View {

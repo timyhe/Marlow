@@ -29,11 +29,23 @@ struct PetProfileView: View {
 
                     if !pet.mustNotEat.isEmpty {
                         InfoCard(title: "") {
-                            Text("\(pet.name) can't eat...")
-                                .font(.bouba(.callout, .semibold))  // Same as the Vet / Vet phone labels.
-                                .foregroundStyle(Color.textSecondary)
-                            FlowLayout {
-                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText) }
+                            // Laid out like KeyValueRow: the skull in the same icon column as the
+                            // vet rows' icons, and the label and tags lined up with their text.
+                            HStack(alignment: .top, spacing: InfoCardMetrics.gap) {
+                                Image("skull")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.textSecondary)
+                                    .frame(width: InfoCardMetrics.iconColumn, height: 22)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 14) {  // The card's own row spacing, as before.
+                                    Text("\(pet.name) can't eat...")
+                                        .font(.bouba(.callout, .semibold))  // Same as the Vet / Vet phone labels.
+                                        .foregroundStyle(Color.textSecondary)
+                                    FlowLayout {
+                                        ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText) }
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
@@ -263,6 +275,8 @@ struct EditPetSheet: View {
     @State private var home = HomeAccess()
     /// MOCK DATA: emergency contacts besides the owners, saved to AppStore.mockContacts.
     @State private var contacts: [MockContact] = []
+    /// The pages pushed in the sheet, so it can open straight onto one (Emergency info's Add info).
+    @State private var path: [InfoPage]
 
     private struct EditableNote: Identifiable {
         let id = UUID()
@@ -270,8 +284,9 @@ struct EditPetSheet: View {
         var body: String
     }
 
-    init(pet: Pet) {
+    init(pet: Pet, openingTo page: InfoPage? = nil) {
         _draft = State(initialValue: pet)
+        _path = State(initialValue: page.map { [$0] } ?? [])
         _age = State(initialValue: pet.ageYears)
         // With no notes yet, About opens with one blank title and details block ready to fill in.
         // Blank notes are dropped on save.
@@ -292,7 +307,7 @@ struct EditPetSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             SheetForm {
                 EditablePetAvatar(species: draft.species,
                                   color: Pet.palette[color],
@@ -371,7 +386,7 @@ struct EditPetSheet: View {
     }
 
     /// The pages behind the rows in `infoCard`, each pushed inside the sheet.
-    private enum InfoPage: Hashable {
+    enum InfoPage: Hashable {
         case about, mustNotEat, gettingIn, emergency
 
         var title: String {
@@ -530,7 +545,7 @@ struct EditPetSheet: View {
                             .lineLimit(3...8)
                             .labeledField("Medical notes")
                         if HiddenFeature.vetPermission {
-                            VetPermissionPicker(petName: draft.name, selection: $permission)
+                            VetPermissionPicker(selection: $permission)
                                 .padding(.vertical, 6)
                         }
                     }
