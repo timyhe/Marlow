@@ -165,27 +165,15 @@ private struct PetColorPage: View {
         _selected = State(initialValue: initial)
     }
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 5)
+    private let columnCount = 5
 
     var body: some View {
-        VStack(spacing: 28) {
-            PetAvatar(photoPath: nil, species: species, color: Pet.palette[selected], size: 120)
-                .animation(.snappy, value: selected)
-                // Shrinks and pops with each new color, like the swatch that was tapped.
-                .changePop(on: selected)
-                .accessibilityHidden(true)
-
-            LazyVGrid(columns: columns, spacing: 14) {
-                ForEach(Pet.paletteOrder, id: \.self) { i in
-                    swatch(i)
-                }
-            }
-            // One haptic for the grid; on each swatch it fired once per swatch.
-            .boubaFeedback(.boubaTick, trigger: selected)
+        // In a scroll view, which takes the header's inset from the moment it's pushed. Laid out plain, the page slid
+        // in tucked under the header and dropped into place once the push ended.
+        ScrollView {
+            content
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .scrollBounceBehavior(.basedOnSize)
         .navigationTitle("Change color")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -196,6 +184,31 @@ private struct PetColorPage: View {
         }
     }
 
+    private var content: some View {
+        VStack(spacing: 28) {
+            PetAvatar(photoPath: nil, species: species, color: Pet.palette[selected], size: 120)
+                .animation(.snappy, value: selected)
+                // Shrinks and pops with each new color, like the swatch that was tapped.
+                .changePop(on: selected)
+                .accessibilityHidden(true)
+
+            // Not lazy, so every swatch is drawn while the sheet grows.
+            Grid(horizontalSpacing: 0, verticalSpacing: 14) {
+                ForEach(Array(stride(from: 0, to: Pet.paletteOrder.count, by: columnCount)), id: \.self) { start in
+                    GridRow {
+                        ForEach(Pet.paletteOrder[start..<min(start + columnCount, Pet.paletteOrder.count)], id: \.self) { i in
+                            swatch(i).frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
+            // One haptic for the grid; on each swatch it fired once per swatch.
+            .boubaFeedback(.boubaTick, trigger: selected)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+    }
+
     private func swatch(_ i: Int) -> some View {
         let isSelected = selected == i
         return Button {
@@ -203,9 +216,10 @@ private struct PetColorPage: View {
         } label: {
             Circle()
                 .fill(Pet.palette[i])
-                .frame(width: 40, height: 40)
-                .padding(4)
-                .overlay(Circle().strokeBorder(isSelected ? Pet.palette[i] : .clear, lineWidth: 2.5))
+                .frame(width: 36, height: 36)
+                // Room between the swatch and its selected ring; 52pt across either way.
+                .padding(8)
+                .overlay(Circle().strokeBorder(isSelected ? Pet.palette[i] : .clear, lineWidth: 4.5))
                 // Pops as it becomes the pick, after shrinking under the finger.
                 .selectionPop(isSelected)
         }
