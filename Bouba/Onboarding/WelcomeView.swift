@@ -116,20 +116,28 @@ struct OrbitHero<Center: View>: View {
 
     // Inner ring drifts one way, outer ring the other, both icons moving about 23 points a second.
     private let orbiters: [Orbiter] = {
+        // About 140 points apart round each ring, colours spread so neighbours differ.
         let inner: [(String, Color)] = [
             ("cat", .teal),
+            ("bone", .red),
             ("ball", purple),
+            ("walk", .green),
             ("fish", .blue),
+            ("bowl", .foodBrown),
             ("heart", .pink),
         ]
         let outer: [(String, Color)] = [
             ("bird", .yellow),
             ("paw", .boubaOrange),
             ("rabbit", .mint),
-            ("carrot", .orange),
+            ("pill", .red),
             ("tortoise", .green),
+            ("comb", purple),
+            ("carrot", .orange),
             ("drop", .cyan),
+            ("star", .yellow),
             ("leaf", .indigo),
+            ("house", .blue),
         ]
         return inner.enumerated().map { i, item in
             Orbiter(symbol: item.0, color: item.1, size: 50, radius: Self.innerRadius,
