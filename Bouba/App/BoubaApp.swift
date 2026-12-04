@@ -130,12 +130,14 @@ struct RootView: View {
     }
 }
 
-/// Shown for the moment it takes to find a stored session and load it.
+/// Shown for the moment it takes to find a stored session and load it: the welcome screen's orange and dog.
 private struct LaunchView: View {
     var body: some View {
         ZStack {
-            Color.surface.ignoresSafeArea()
-            OrbitHero.bubble("dog", color: .boubaOrange, size: 128)
+            Color.boubaOrange.ignoresSafeArea()
+            SittingDog()
+                .frame(width: SittingDog.welcomeWidth)
+                .offset(y: SittingDog.welcomeDrop)
         }
     }
 }

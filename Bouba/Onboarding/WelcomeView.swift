@@ -20,7 +20,9 @@ struct WelcomeView: View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 Spacer()
-                OrbitHero()
+                SittingDog()
+                    .frame(width: SittingDog.welcomeWidth)
+                    .offset(y: SittingDog.welcomeDrop)
                 Spacer()
 
                 // Title and tagline sit right on top of the button.
@@ -32,27 +34,31 @@ struct WelcomeView: View {
                         .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.95))
                     Text("Everything your pet needs,\nin good hands.")
                         .font(.boubaSecondary(.title3))
-                        .foregroundStyle(Color.textSecondary)
+                        .foregroundStyle(.white.opacity(0.9))
                         .multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 28)
 
                 VStack(spacing: 12) {
-                    PrimaryButton(title: "Continue") {
+                    // White on the orange screen, its title in the dark brand orange (5.6:1 on white).
+                    PrimaryButton(title: "Continue", tint: .white,
+                                  foreground: Color(red: 179 / 255, green: 66 / 255, blue: 0)) {
                         path.append(store.isSignedIn ? store.nextSignUpStep : .phone)
                     }
 
                     Text("By continuing you agree to Bouba's Terms & Privacy Policy.")
                         .font(.boubaSecondary(.footnote))
-                        .foregroundStyle(Color.textSecondary)
+                        .foregroundStyle(.white.opacity(0.85))
                         .multilineTextAlignment(.center)
                         .padding(.top, 4)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 12)
             }
-            .background(OnboardingBackground())
+            // The whole welcome screen is brand orange, in dark mode too; the wordmark and text are white on it.
+            .foregroundStyle(.white)
+            .background(Color.boubaOrange.ignoresSafeArea())
             // Warm the haptic engine so the first tap doesn't pay for starting it.
             .onAppear { Haptics.prepare() }
             .navigationDestination(for: OnboardingRoute.self) { route in
@@ -85,82 +91,6 @@ extension AppStore {
     /// so someone invited can still add a pet of their own, or sign out.
     var nextSignUpStep: OnboardingRoute {
         myName.isEmpty ? .name : .choice
-    }
-}
-
-// MARK: - Splash hero: icon circles orbiting the dog
-
-struct OrbitHero: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private struct Orbiter {
-        let symbol: String
-        let color: Color
-        let size: CGFloat
-        let radius: CGFloat
-        let phase: Double   // starting angle, radians
-        let speed: Double   // radians per second; negative runs the other way
-    }
-
-    private static let purple = Color(red: 0.56, green: 0.40, blue: 0.95)
-
-    // Inner ring drifts one way, outer ring the other.
-    private let orbiters: [Orbiter] = {
-        let inner: [(String, Color)] = [
-            ("cat", .teal),
-            ("ball", purple),
-            ("fish", .blue),
-            ("heart", .pink),
-        ]
-        let outer: [(String, Color)] = [
-            ("bird", .yellow),
-            ("paw", .boubaOrange),
-            ("rabbit", .mint),
-            ("carrot", .orange),
-            ("tortoise", .green),
-            ("drop", .cyan),
-            ("leaf", .indigo),
-        ]
-        return inner.enumerated().map { i, item in
-            Orbiter(symbol: item.0, color: item.1, size: 50, radius: 104,
-                    phase: Double(i) / Double(inner.count) * 2 * .pi, speed: 0.22)
-        } + outer.enumerated().map { i, item in
-            Orbiter(symbol: item.0, color: item.1, size: 42, radius: 162,
-                    phase: (Double(i) + 0.5) / Double(outer.count) * 2 * .pi, speed: -0.14)
-        }
-    }()
-
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            ZStack {
-                ForEach([104.0, 162.0], id: \.self) { r in
-                    Circle()
-                        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-                        .frame(width: r * 2, height: r * 2)
-                }
-
-                ForEach(orbiters.indices, id: \.self) { i in
-                    let o = orbiters[i]
-                    let angle = o.phase + t * o.speed
-                    Self.bubble(o.symbol, color: o.color, size: o.size)
-                        .offset(x: cos(angle) * o.radius, y: sin(angle) * o.radius)
-                }
-
-                Self.bubble("dog", color: .boubaOrange, size: 128)
-            }
-        }
-        .frame(height: 370)
-        .accessibilityHidden(true)
-    }
-
-    static func bubble(_ symbol: String, color: Color, size: CGFloat) -> some View {
-        Image(symbol)
-            .font(.system(size: size * 0.44, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(color, in: Circle())
-            .overlay(Circle().strokeBorder(.white, lineWidth: size > 60 ? 4 : 3))
     }
 }
 
