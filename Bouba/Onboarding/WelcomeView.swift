@@ -127,8 +127,8 @@ struct OrbitHero<Center: View>: View {
     private static var purple: Color { Color(red: 0.56, green: 0.40, blue: 0.95) }
 
     /// Wide enough that the inner ring's icons clear the sitting dog's paws and ears.
-    private static var innerRadius: CGFloat { 155 }
-    private static var outerRadius: CGFloat { 250 }
+    private static var innerRadius: CGFloat { 168 }
+    private static var outerRadius: CGFloat { 268 }
 
     // Inner ring drifts one way, outer ring the other, both icons moving about 23 points a second.
     private let orbiters: [Orbiter] = {
