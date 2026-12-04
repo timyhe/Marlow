@@ -141,7 +141,8 @@ struct MeView: View {
             .tabBarInset()
             .refreshable { await store.reload() }
             .petRemovalConfirmation($removal)
-            .confirmationDialog("Sign out of Bouba?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            .alert("Sign out of Bouba?", isPresented: $confirmSignOut) {
+                Button("Cancel", role: .cancel) {}
                 Button("Sign out", role: .destructive) { Task { await store.signOut() } }
             }
             .sheet(isPresented: $showEditProfile) {
