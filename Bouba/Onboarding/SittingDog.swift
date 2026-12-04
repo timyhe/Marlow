@@ -2,9 +2,9 @@ import SwiftUI
 
 // MARK: - The Bouba dog, sitting
 
-/// The mascot sitting facing front, wagging its tail, blinking, now and then glancing up and to the side, and once in a while sticking out his tongue.
+/// The mascot sitting facing front, wagging its tail, blinking, now and then glancing about, and once in a while sticking out his tongue.
 /// Drawn flat, without outlines: parts are told apart by tone (darker orange ears, haunches and tail; a white blaze,
-/// muzzle and chest; cream back paws), with a soft shadow under the chin. The head is the
+/// muzzle and chest; cream back paws), with a red collar and yellow buckle under the chin. The head is the
 /// shipped `dog` icon's head. Explored in `design/mascot/tail-chase.html`
 /// (outside this repo), on a 120-unit canvas with the floor at y 96.5.
 struct SittingDog: View {
@@ -32,7 +32,6 @@ struct SittingDog: View {
     private static let creamShade = Color(red: 240 / 255, green: 196 / 255, blue: 172 / 255)
     /// A warm chocolate brown for the eyes, nose and smile: dark enough to read, softer than near-black.
     private static let eyeBrown = Color(red: 96 / 255, green: 52 / 255, blue: 34 / 255)
-    private static let shadow = Color(red: 122 / 255, green: 53 / 255, blue: 20 / 255).opacity(0.16)
     private static let headScale: CGFloat = 2.35
     /// The 24-unit icon canvas, set at `headScale` with its middle at (60, 37).
     private static let headTransform = CGAffineTransform(translationX: 60, y: 37)
@@ -65,9 +64,20 @@ struct SittingDog: View {
     /// Its top tucks up under the chin.
     private static let body = Path(svg: "M51.5 45C49 55 45.5 66 45 76C44.6 84 44.8 89 45.3 91.8C45.8 95 47.6 96.8 50.3 96.8C53 96.8 54.8 95.6 55.4 94.2H64.6C65.2 95.6 67 96.8 69.7 96.8C72.4 96.8 74.2 95 74.7 91.8C75.2 89 75.4 84 75 76C74.5 66 71 55 68.5 45Z")
     /// The white chest, down between the front legs to the floor; drawn clipped to the body.
-    private static let bib = Path(svg: "M52 46C54 58 54.8 66 55 74V97H65V74C65.2 66 66 58 68 46Z")
-    /// The haunches: narrow, close to the chest, and sloping outward toward the floor.
-    private static let haunches = Path(svg: "M48 68.5C43 70 39.2 76 37.6 82.5C36.2 88.5 36.6 94.5 41 96.5H49ZM72 68.5C77 70 80.8 76 82.4 82.5C83.8 88.5 83.4 94.5 79 96.5H71Z")
+    /// The white chest and belly, from under the chin to a rounded bottom above the floor, with orange fur under the belly.
+    private static let bib = Path(svg: "M52 46C54 58 54.8 66 55 74V86.5C55 89.4 57.2 90.8 60 90.8C62.8 90.8 65 89.4 65 86.5V74C65.2 66 66 58 68 46Z")
+    /// A red collar round the neck, keeping the white muzzle and chest apart. It curves round the neck (the ends ride
+    /// higher than the middle), runs just past the neck with rounded ends, and its top tucks under the head,
+    /// so it sits flush against the chin. Drawn under the head.
+    private static let collar = Path(svg: "M49.7 47.5C54 50.4 66 50.4 70.3 47.5C71.3 47.7 71.7 50.6 70.8 51.6C66.2 56.4 53.8 56.4 49.2 51.6C48.3 50.6 48.7 47.7 49.7 47.5Z")
+    /// The collar's buckle: a yellow frame with the red showing through, and its prong down the middle.
+    private static let buckle = Path(roundedRect: CGRect(x: 57.7, y: 51.8, width: 4.6, height: 3.7), cornerRadius: 1.3)
+    private static let buckleProng = Path(svg: "M60 52.7V54.6")
+    private static let collarRed = Color(red: 226 / 255, green: 58 / 255, blue: 64 / 255)
+    private static let buckleYellow = Color(red: 1, green: 196 / 255, blue: 54 / 255)
+    /// The haunches: a rounded thigh swelling out from the hip to the knee, then the leg bending back in at an angle
+    /// down to the back paw, as a sitting dog's folded hind leg does.
+    private static let haunches = Path(svg: "M48.5 67C43 67.5 37.5 72.5 36.3 79C35.5 83 37.3 86.3 40.5 88.6L44 91.5V96.5H49ZM71.5 67C77 67.5 82.5 72.5 83.7 79C84.5 83 82.7 86.3 79.5 88.6L76 91.5V96.5H71Z")
     /// The back paws, pointing outward, tucked behind the front paws.
     /// Light lines parting the toes: two on each front paw, two on the visible part of each back paw.
     private static let frontToes = Path(svg: "M48.7 95.4V93.6M52 95.4V93.6M68 95.4V93.6M71.3 95.4V93.6")
@@ -83,41 +93,59 @@ struct SittingDog: View {
     private static let wagDegrees = 16.0
     private static let blinkEvery = 3.6      // seconds between blinks
     private static let blinkLength = 0.14
-    /// A glance up: the head tips a little about the neck, and the eyes shift up and to the side,
-    /// toward the icons orbiting above on the welcome screen.
-    private static let headTilt = -6.0
+    /// A glance: the head tips a little about the neck, and the eyes shift toward where he's looking.
+    private struct Glance {
+        let start: Double     // seconds into the loop
+        let gaze: CGSize      // how far the eyes move, looking all the way
+        let tilt: Double      // degrees the head tips; negative tips it to his right (our left)
+    }
     private static let neck = CGPoint(x: 60, y: 52)
-    private static let gaze = CGSize(width: -0.45 * headScale, height: -0.4 * headScale)
-    /// He mostly looks out at you, and now and then glances up. Two glances in each
-    /// loop, unevenly spaced, so it doesn't read as a metronome.
-    private static let glanceLoop = 17.0
-    private static let glanceStarts = [4.0, 12.5]
-    private static let glanceHold = 1.6       // seconds held looking up
-    private static let glanceTurn = 0.35      // seconds to look down, and to look back up
+    /// He mostly looks out at you, and now and then glances somewhere else: up at the icons orbiting above,
+    /// off to the side, down at the floor. Unevenly spaced, so it doesn't read as a metronome.
+    private static let glanceLoop = 22.0
+    private static let glances = [
+        Glance(start: 3.0, gaze: CGSize(width: -0.45 * headScale, height: -0.4 * headScale), tilt: -6),   // up and left
+        Glance(start: 7.8, gaze: CGSize(width: 0.5 * headScale, height: 0.05 * headScale), tilt: 3),      // off to the right
+        Glance(start: 13.0, gaze: CGSize(width: 0.45 * headScale, height: -0.4 * headScale), tilt: 6),    // up and right
+        Glance(start: 18.2, gaze: CGSize(width: -0.3 * headScale, height: 0.35 * headScale), tilt: -3),   // down at the floor
+    ]
+    private static let glanceHold = 1.6       // seconds held looking away
+    private static let glanceTurn = 0.35      // seconds to look away, and to look back
 
-    /// How far into a glance he is at `t`: 0 straight ahead, 1 looking up.
-    private static func glance(at t: Double) -> Double {
+    /// Where he's glancing at `t` and how far: 0 straight ahead, 1 looking all the way.
+    private static func glance(at t: Double) -> (amount: Double, gaze: CGSize, tilt: Double) {
         let u = t.truncatingRemainder(dividingBy: glanceLoop)
-        for start in glanceStarts {
-            let x = u - start
+        for g in glances {
+            let x = u - g.start
             guard x > 0, x < glanceHold + 2 * glanceTurn else { continue }
             let k = min(1, x / glanceTurn, (glanceHold + 2 * glanceTurn - x) / glanceTurn)
-            return k * k * (3 - 2 * k)
+            return (k * k * (3 - 2 * k), g.gaze, g.tilt)
         }
-        return 0
+        return (0, .zero, 0)
     }
 
-    /// Once a loop, between the glances, he pokes his tongue out, holds it, and draws it back in.
-    private static let tongueStart = 8.5
-    private static let tongueHold = 1.6
-    private static let tongueTurn = 0.22
+    /// Once a loop, looking straight out between two glances, he pokes his tongue out, holds it, and draws it back in.
+    private static let tongueStart = 10.6
+    private static let tongueHold = 1.5
+    private static let tongueOutTime = 0.34   // seconds to pop out
+    private static let tongueInTime = 0.2     // seconds to slip back in
 
-    /// How far his tongue is out at `t`: 0 in, 1 all the way out.
+    /// How far his tongue is out at `t`: 0 in, 1 all the way out. It pops out with a springy overshoot,
+    /// stretching about 10% past full before settling, and slips back in slowly at first, then quickly.
     private static func tongueOut(at t: Double) -> Double {
         let x = t.truncatingRemainder(dividingBy: glanceLoop) - tongueStart
-        guard x > 0, x < tongueHold + 2 * tongueTurn else { return 0 }
-        let k = min(1, x / tongueTurn, (tongueHold + 2 * tongueTurn - x) / tongueTurn)
-        return k * k * (3 - 2 * k)
+        guard x > 0 else { return 0 }
+        if x < tongueOutTime {
+            // Ease-out with overshoot ("back" easing).
+            let p = x / tongueOutTime - 1, c = 1.70158
+            return 1 + (c + 1) * p * p * p + c * p * p
+        }
+        let back = x - tongueOutTime - tongueHold
+        guard back > 0 else { return 1 }
+        guard back < tongueInTime else { return 0 }
+        // Ease-in: slow to start, quick at the end.
+        let p = back / tongueInTime
+        return 1 - p * p * p
     }
 
     private static func draw(in g: inout GraphicsContext, size: CGSize, time t: Double) {
@@ -144,19 +172,20 @@ struct SittingDog: View {
         backFeet.clip(to: backPaws)
         backFeet.stroke(backToes, with: .color(creamShade), style: round(0.75))
 
-        // Glancing up, the head tips and the eyes look up and to the side.
-        let look = glance(at: t)
+        // Glancing away, the head tips and the eyes look where he's looking.
+        let (look, gaze, tilt) = glance(at: t)
         let headTurn = CGAffineTransform(translationX: neck.x, y: neck.y)
-            .rotated(by: headTilt * look * .pi / 180)
+            .rotated(by: tilt * look * .pi / 180)
             .translatedBy(x: -neck.x, y: -neck.y)
 
         g.fill(body, with: .color(fur))
         var chest = g
         chest.clip(to: body)
         chest.fill(bib, with: .color(.white))
-        // The head's shadow on the chest, just below the chin, so the white muzzle and chest don't run together.
-        chest.fill(head.applying(headTurn).offsetBy(dx: 0, dy: 2.6), with: .color(shadow))
         chest.stroke(frontToes, with: .color(furShade), style: round(0.75))
+        g.fill(collar, with: .color(collarRed))
+        g.stroke(buckle, with: .color(buckleYellow), lineWidth: 1.1)
+        g.stroke(buckleProng, with: .color(buckleYellow), style: round(0.8))
 
         var h = g
         h.concatenate(headTurn)
@@ -182,8 +211,11 @@ struct SittingDog: View {
         let phase = t.truncatingRemainder(dividingBy: blinkEvery) - (blinkEvery - blinkLength)
         let lid = phase > 0 ? max(0.1, abs(phase - blinkLength / 2) / (blinkLength / 2)) : 1
         for c in eyeCenters {
-            let r = eyeRadius, e = CGPoint(x: c.x + gaze.width * look, y: c.y + gaze.height * look)
-            h.fill(Path(ellipseIn: CGRect(x: e.x - r, y: e.y - r * lid, width: 2 * r, height: 2 * r * lid)), with: .color(eyeBrown))
+            // Tall pills, squashing to a short dash as he blinks.
+            let e = CGPoint(x: c.x + gaze.width * look, y: c.y + gaze.height * look)
+            let w = eyeRadius * 1.5, ht = max(eyeRadius * 0.25, eyeRadius * 2.2 * lid)
+            h.fill(Path(roundedRect: CGRect(x: e.x - w / 2, y: e.y - ht / 2, width: w, height: ht), cornerRadius: min(w, ht) / 2),
+                   with: .color(eyeBrown))
         }
     }
 }

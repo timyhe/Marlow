@@ -81,6 +81,7 @@ struct RootView: View {
             // Activity screen already in place underneath.
             if store.phase == .launching {
                 LaunchView()
+                    .transition(.opacity)
             } else if let error = store.loadError, !store.hasLoaded {
                 LoadFailedView(message: error)
             } else if showsApp {
@@ -95,6 +96,8 @@ struct RootView: View {
             }
         }
         .animation(.boubaScreen, value: showsApp)
+        // The launch screen fades into whatever comes next.
+        .animation(.easeOut(duration: 0.25), value: store.phase == .launching)
         // Swipe in from the right edge for the debug switches.
         .debugPanel()
         // Meeting a pet just joined during onboarding opens over everything, so finishing can
@@ -130,15 +133,16 @@ struct RootView: View {
     }
 }
 
-/// Shown for the moment it takes to find a stored session and load it: the welcome screen's dog and rings, in
-/// the same place, so going on to the welcome screen just brings in its words and button.
+/// Shown for the moment it takes to find a stored session and load it: the orange dog in the middle of the page,
+/// drawn exactly as the system launch screen draws it (same image, same size, centered), so the two meet without a jump.
 private struct LaunchView: View {
     var body: some View {
-        // In a navigation stack like the welcome screen's, so both lay out in the same space.
-        NavigationStack {
-            WelcomeLayout(showsText: false)
-        }
-        .allowsHitTesting(false)
+        Image("LaunchDog")
+            .accessibilityHidden(true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color("LaunchBackground"))
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
     }
 }
 

@@ -55,12 +55,14 @@ const DOG_JAW = dogS("M6.26 13.24C6.4 13.53 6.9 14.52 7.1 14.97C7.3 15.42 7.29 1
 const DOG_SIL = dogS("M12 18.31C11.52 18.31 11 18.24 10.55 18.13C10.1 18.02 9.67 17.86 9.29 17.65C8.91 17.44 8.55 17.17 8.25 16.88C7.95 16.59 7.67 16.25 7.48 15.93C7.29 15.61 7.3 15.42 7.1 14.97C6.9 14.52 6.49 13.44 6.26 13.24C6.03 13.04 5.97 13.68 5.7 13.76C5.43 13.84 4.97 13.88 4.63 13.71C4.29 13.55 3.9 13.18 3.68 12.77C3.46 12.36 3.31 11.82 3.3 11.26C3.29 10.7 3.4 9.97 3.61 9.41C3.81 8.85 4.16 8.29 4.53 7.91C4.9 7.53 5.35 7.23 5.83 7.12C6.31 7.01 6.98 7.3 7.43 7.24C7.88 7.18 8.11 6.95 8.52 6.76C8.93 6.57 9.31 6.26 9.89 6.11C10.47 5.96 11.3 5.87 12 5.87C12.7 5.87 13.53 5.96 14.11 6.11C14.69 6.26 15.07 6.57 15.48 6.76C15.89 6.95 16.12 7.18 16.57 7.24C17.02 7.3 17.69 7.01 18.17 7.12C18.65 7.23 19.1 7.53 19.47 7.91C19.84 8.29 20.19 8.85 20.39 9.41C20.59 9.97 20.71 10.7 20.7 11.26C20.69 11.82 20.54 12.36 20.32 12.77C20.1 13.18 19.71 13.55 19.37 13.71C19.03 13.88 18.57 13.84 18.3 13.76C18.03 13.68 17.97 13.04 17.74 13.24C17.51 13.44 17.1 14.52 16.9 14.97C16.7 15.42 16.71 15.61 16.52 15.93C16.33 16.25 16.05 16.59 15.75 16.88C15.45 17.17 15.09 17.44 14.71 17.65C14.33 17.86 13.9 18.02 13.45 18.13C13 18.24 12.48 18.31 12 18.31Z"); // solid: the whole head
 const DOG_EAR_CUT = dogS("M7.14 8.93C7.14 9.29 7.31 10.38 7.16 11.1C7.01 11.82 6.5 12.6 6.26 13.24C6.02 13.88 5.8 14.66 5.71 14.94"); // solid: on the line drawing's ear edge, out through the corner under the ear tip
 const DOG_CUT_W = 1.0;
-const DOG_EYES = dogS(circle(9.3, 11.85, 0.9) + circle(14.7, 11.85, 0.9));
+// Pill eyes, like the welcome-screen mascot's: 1.5 × r wide and 2.2 × r tall, fully rounded, where r is the old round eye's radius.
+const pill = (cx, cy, r) => rrect(cx - 0.75 * r, cy - 1.1 * r, 1.5 * r, 2.2 * r, 0.75 * r);
+const DOG_EYES = dogS(pill(9.3, 11.85, 0.9) + pill(14.7, 11.85, 0.9));
 const DOG_NOSE = dogS("M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z");
 const DOG_MOUTH = dogS("M12 14.96V15.6M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39 12.77 16.46 14.41 16.16 15.1 14.87"); // the stem runs on to 15.6, past the smile's cusp (15.39), so its cap fills the notch under the cusp
 const PET_LINE_W = 1.4; // cat and dog line drawings: outlines lighter than the set's 1.75
-// Cat eyes match the dog's rendered eyes (r 0.9 × DOG_SCALE); the ovals read as a different style beside it.
-const CAT_EYES = circle(8.9, 11.9, 0.9 * DOG_SCALE) + circle(15.1, 11.9, 0.9 * DOG_SCALE);
+// Cat eyes match the dog's rendered eyes (pills at r 0.9 × DOG_SCALE).
+const CAT_EYES = pill(8.9, 11.9, 0.9 * DOG_SCALE) + pill(15.1, 11.9, 0.9 * DOG_SCALE);
 // Nose and mouth grown 1.2 about the nose top (12, 13.5), so they grow down, away from the eyes.
 const catF = (d) => svgpath(d).translate(-12, -13.5).scale(1.2).translate(12, 13.5).round(2).toString();
 const CAT_NOSE = catF("M11 13.5H13C13.45 13.5 13.65 14 13.35 14.3L12.45 15.05C12.2 15.25 11.8 15.25 11.55 15.05L10.65 14.3C10.35 14 10.55 13.5 11 13.5Z");
@@ -93,6 +95,10 @@ const ALARM_BELLS = [[-150, -112], [-68, -30]].map(([a, b]) => { const r = 10.6,
 const KEY_BLADE = "M10.5 10.4H20.8L22.4 12L20.8 13.6H20.4V16.6H18V13.6H16.8V15.6H14.6V13.6H10.5Z";
 const HOUSE = "M4 10.6C4 10 4.3 9.4 4.8 9L10.6 4.4C11.4 3.8 12.6 3.8 13.4 4.4L19.2 9C19.7 9.4 20 10 20 10.6V17.5C20 19.2 18.7 20.5 17 20.5H7C5.3 20.5 4 19.2 4 17.5Z";
 const CHEVRON_RIGHT = "M9.5 6L15.5 12L9.5 18";
+const CHEVRON_W = 2.25; // chevrons run heavier than the set's 1.75: at that weight they read thin beside text
+// A question mark sized to sit in the circle like check-circle's check: a hook down to a short stem, and a dot.
+const QUESTION_HOOK = "M9.74 9.34A2.26 2.26 0 1 1 13.6 10.94L12.14 12.17L12 13.18";
+const QUESTION_DOT = circle(12, 15.92, 1.18);
 const ARROW_UP = "M12 19.5V5M5.5 11.5L12 5L18.5 11.5";
 
 // ---- the set ----------------------------------------------------------------
@@ -102,15 +108,16 @@ export const icons = {
   "cross-circle": [s(RING), s("M9 9L15 15M15 9L9 15")],
   check: [s("M5 12.5L9.6 17L19 7.5")],
   "check-circle": [f(circle(12, 12, 9.25 + W / 2)), xs("M8 12.3L10.8 15L16 9.5", W)],
+  "question-circle": [f(circle(12, 12, 9.25 + W / 2)), xs(QUESTION_HOOK, 1.95), x(QUESTION_DOT)],
   circle: [s(RING)],
   // The cross turned 45° (arms 5.5·√2 from center), so the add button's plus rotates exactly into it.
   plus: [s("M12 4.2218V19.7782M4.2218 12H19.7782")],
   "plus-circle": [s(RING), s("M12 8V16M8 12H16")],
   upgrade: [s(RING), s("M12 16.5V7.5M8 11.5L12 7.5L16 11.5")],
   minus: [s("M5.5 12H18.5")],
-  "chevron-right": [s(CHEVRON_RIGHT)],
-  "chevron-left": [s(mirror(CHEVRON_RIGHT))],
-  "chevron-up-down": [s("M8 9.5L12 5.5L16 9.5M8 14.5L12 18.5L16 14.5")],
+  "chevron-right": [sw(CHEVRON_RIGHT, CHEVRON_W)],
+  "chevron-left": [sw(mirror(CHEVRON_RIGHT), CHEVRON_W)],
+  "chevron-up-down": [sw("M8 9.5L12 5.5L16 9.5M8 14.5L12 18.5L16 14.5", CHEVRON_W)],
   "arrow-up": [s(ARROW_UP)],
   "arrow-down": [s(flipV(ARROW_UP))],
   "arrow-return": [s("M9 4.8L4.5 9.3L9 13.8M4.5 9.3H14.5C17.3 9.3 19.5 11.5 19.5 14.3C19.5 17.1 17.3 19.3 14.5 19.3H11.5")],
