@@ -47,7 +47,7 @@ struct SittingDog: View {
     private static let nose = Path(svg: "M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z").applying(headTransform)
     private static let mouth = Path(svg: "M12 14.96V15.6M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39 12.77 16.46 14.41 16.16 15.1 14.87").applying(headTransform)
     private static let eyeCenters = [CGPoint(x: 9.3, y: 11.85), CGPoint(x: 14.7, y: 11.85)].map { $0.applying(headTransform) }
-    private static let eyeRadius = 0.9 * headScale
+    private static let eyeRadius = 0.8 * headScale
 
     /// The chest, about as wide as the face, flaring a little toward the floor and ending in two round front paws.
     /// Its top tucks up under the chin.
