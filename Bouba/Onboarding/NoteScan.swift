@@ -276,7 +276,10 @@ private struct ScanningNote: View {
                 let progress = reduceMotion ? 0.5 : (1 - cos(phase * 2 * .pi)) / 2
                 let goingDown = phase < 0.5
                 let y = geo.size.height * progress
-                let trail: CGFloat = 70
+                // The trail follows the beam's speed: full mid-sweep, nothing at the turn, so it never
+                // flips from one side of the beam to the other in a single frame.
+                let speed = reduceMotion ? 0 : abs(sin(phase * 2 * .pi))
+                let trail: CGFloat = 70 * speed
 
                 ZStack(alignment: .topLeading) {
                     if part == .glow {
@@ -286,6 +289,7 @@ private struct ScanningNote: View {
                                    endPoint: goingDown ? .bottom : .top)
                         .frame(height: trail)
                         .offset(y: goingDown ? y - trail : y)
+                        .opacity(speed)
                         .blendMode(.multiply)
                     } else {
                     // The beam: a soft orange glow with no hard core, fading out at both ends past the paper.
@@ -300,7 +304,8 @@ private struct ScanningNote: View {
                                                    .init(color: .black, location: 0.88),
                                                    .init(color: .clear, location: 1)],
                                            startPoint: .leading, endPoint: .trailing)
-                                .padding(.vertical, -24)
+                                // Tall enough that the blur's soft edges are never trimmed.
+                                .padding(.vertical, -40)
                         }
                         .frame(width: geo.size.width + Self.beamOverhang * 2)
                         .offset(x: -Self.beamOverhang, y: y - 1.5)
