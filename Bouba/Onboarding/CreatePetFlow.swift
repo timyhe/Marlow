@@ -493,7 +493,7 @@ struct CreatePetFlow: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 22)
-                        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                         // Flat with a hairline, like the role cards on the welcome screen.
                         .overlay {
                             RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -586,7 +586,7 @@ struct CreatePetFlow: View {
                             .background(Color(.systemGray5), in: Circle())
                             // Solid ring drawn as a disc behind, so no fringe shows around it.
                             .padding(3)
-                            .background(Color(.systemBackground), in: Circle())
+                            .background(Color.surface, in: Circle())
                     }
                 }
                 .buttonStyle(PressableStyle())
@@ -665,7 +665,7 @@ struct CreatePetFlow: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(16)
-                            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .background(Color.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                             // Flat with a hairline, like the role cards on the welcome screen.
                             .overlay {
                                 RoundedRectangle(cornerRadius: 20, style: .continuous)

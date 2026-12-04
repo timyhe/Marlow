@@ -73,7 +73,7 @@ struct PetDrawerHost: ViewModifier {
             }
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Color(.systemBackground))
+                    .fill(Color.surface)
                     .shadow(color: .black.opacity(0.08 * progress), radius: 20)
                     .ignoresSafeArea()
             }
@@ -156,7 +156,7 @@ struct PetDrawerHost: ViewModifier {
     /// Light at the drawer's edge, solid by the screen's edge: the gradient spans just the strip of app
     /// still on screen once the drawer is fully out.
     private var fade: some View {
-        let page = Color(.systemBackground)
+        let page = Color.surface
         let strip = max(screenWidth - drawerWidth, 1) / max(screenWidth, 1)
         return LinearGradient(stops: [
             .init(color: page.opacity(0.15), location: 0),
@@ -261,17 +261,23 @@ private struct PetDrawer: View {
                     .boubaFont(.largeTitle)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button(action: onEmergency) {
-                    Image("warning-line")
-                        .font(.system(size: 19, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .frame(width: 46, height: 46)
-                        .contentShape(Circle())
+                // TEMPORARY: with notifications hidden, emergency info lives in the Activity header,
+                // so the drawer doesn't repeat it. Restore unconditionally when the bell comes back.
+                if HiddenFeature.notifications {
+                    Button(action: onEmergency) {
+                        Image("warning-line")
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .frame(width: 46, height: 46)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.glassLabel)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityLabel("Emergency info for \(store.pet.name)")
                 }
-                .buttonStyle(.glassLabel)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel("Emergency info for \(store.pet.name)")
             }
+            // Keeps the title row the button's height so the drawer doesn't shift without it.
+            .frame(minHeight: 46)
             .padding(.leading, 2)
             .padding(.top, 8)
             .padding(.bottom, 16)

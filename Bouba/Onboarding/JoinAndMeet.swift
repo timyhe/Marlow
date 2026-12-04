@@ -412,7 +412,7 @@ private struct MeetCard<Content: View>: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemBackground))
+        .background(Color.surface)
         .clipShape(shape)
         // The same lifted look as the Activity task cards.
         .layeredShadow(shape)

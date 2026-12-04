@@ -38,6 +38,9 @@ struct ActivityView: View {
     @State private var dayChange: DayChange = .slide
     /// The day's content width; days sit one page (this plus the page margins) apart on a single plane.
     @State private var contentWidth: CGFloat = 0
+    /// The scroll view's visible height and the header's, so the empty state can center itself on the page.
+    @State private var viewportHeight: CGFloat = 0
+    @State private var headerHeight: CGFloat = 0
     /// The day a released swipe is gliding onto; it becomes the selected date when the glide lands.
     @State private var swipeLanding: Date?
     /// True once a drag passes the point where letting go changes the date.
@@ -59,15 +62,20 @@ struct ActivityView: View {
           ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if store.useNewActivityHeader {
-                        glassHeader
-                            // Above the day's content, so the open calendar draws over the cards.
-                            .zIndex(1)
-                    } else {
-                        header
-                        WeekStrip()
-                            .padding(.horizontal, -16)
+                    Group {
+                        if store.useNewActivityHeader {
+                            glassHeader
+                        } else {
+                            VStack(alignment: .leading, spacing: 16) {
+                                header
+                                WeekStrip()
+                                    .padding(.horizontal, -16)
+                            }
+                        }
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+                    // Above the day's content, so the open calendar draws over the cards.
+                    .zIndex(1)
                     // Days sit side by side on one plane, a page apart. A swipe drags the plane, with the
                     // neighboring day coming in beside this one; other date changes slide it the same way.
                     ZStack(alignment: .top) {
@@ -90,6 +98,9 @@ struct ActivityView: View {
             }
             .scrollIndicators(.hidden)
             .scrollDisabled(calendarOpen)
+            .onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.containerSize.height - geo.contentInsets.top - geo.contentInsets.bottom
+            } action: { _, height in viewportHeight = height }
             // While the calendar is open, a tap anywhere else on the page closes it. Out here rather than in
             // the scroll content: taps past the content's own bounds (blank space, above the header) never
             // reached a catcher in there. The calendar itself is cut out so its days still take taps.
@@ -334,7 +345,7 @@ struct ActivityView: View {
                     HeaderCalendar(onPick: pickFromCalendar, onClose: { setCalendar(open: false) })
                     .fixedSize(horizontal: false, vertical: true)
                     // Tinted toward the page so the task cards underneath don't show through as color.
-                    .glassEffect(.regular.tint(Color(.systemBackground).opacity(0.7)),
+                    .glassEffect(.regular.tint(Color.surface.opacity(0.7)),
                                  in: RoundedRectangle(cornerRadius: 30, style: .continuous))
                     .glassEffectID("date", in: headerGlass)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { calendarFrame = $0 }
@@ -477,7 +488,7 @@ struct ActivityView: View {
                 addTaskRow
             }
         }
-        .background(Color(.systemBackground), in: shape)
+        .background(Color.surface, in: shape)
         .clipShape(shape)
         .layeredShadow(shape)
     }
@@ -595,16 +606,37 @@ struct ActivityView: View {
         .buttonStyle(PressableStyle())
     }
 
+    /// The room below the header, so the empty state sits in the middle of the visible page.
+    private var emptyStateHeight: CGFloat {
+        max(0, viewportHeight - headerHeight - 16 - 40)
+    }
+
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label("No tasks yet", image: "clipboard")
-        } description: {
+        VStack(spacing: 0) {
+            TaskPile()
+                .padding(.bottom, 24)
+                .accessibilityHidden(true)
+            Text("No tasks yet")
+                .boubaFont(.title2)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             Text(store.isOwner
                  ? "Add feeding, walks, meds and anything else \(store.pet.name) needs."
                  : "\(store.pet.name)'s owners haven't added any tasks for this day.")
                 .font(.boubaSecondary(.body))
+                .foregroundStyle(Color.textSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 8)
+                .padding(.horizontal, 24)
+            if store.isOwner {
+                PrimaryButton(title: "Add task", size: .regular, icon: "plus") { showNewTask = true }
+                    .fixedSize()
+                    .padding(.top, 24)
+            }
         }
-        .padding(.vertical, 30)
+        .frame(maxWidth: .infinity, minHeight: emptyStateHeight)
+        // Lifted a touch above true center, where the eye expects the middle to be.
+        .padding(.bottom, emptyStateHeight > 0 ? 24 : 0)
     }
 
     // MARK: Next task
@@ -665,9 +697,6 @@ struct ActivityView: View {
                 taskList(tasks, on: date, live: live)
             } else {
                 taskGrid(tasks, on: date, live: live)
-            }
-            if store.isOwner && tasks.isEmpty {
-                addTaskButton(on: date)
             }
         }
     }
@@ -1148,7 +1177,7 @@ extension View {
         return self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.systemBackground), in: shape)
+            .background(Color.surface, in: shape)
             .layeredShadow(shape)
     }
 }
@@ -1269,7 +1298,7 @@ struct WeekStrip: View {
         let shape = DayTileShape(bumpWidth: count > 0 ? DayCell.pileWidth(count: count) + 4 : 0,
                                  bumpHeight: DayCell.pileHeight + 4)
         return shape
-            .fill(Color(.systemBackground))
+            .fill(Color.surface)
             .layeredShadow(shape)
             .frame(width: DayCell.width, height: DayCell.tileHeight)
             .offset(x: CGFloat(index ?? 0) * (DayCell.width + 8), y: DayCell.pileHeight / 2)
@@ -1348,7 +1377,7 @@ private struct DayCell: View {
             ForEach(carers) { carer in
                 InitialsAvatar(person: carer, size: avatarSize)
                     .padding(1.5)
-                    .background(Circle().fill(Color(.systemBackground)))
+                    .background(Circle().fill(Color.surface))
             }
         }
         .frame(height: pileHeight)
@@ -1465,5 +1494,37 @@ private struct CutoutShape: Shape {
         var path = Path(rect)
         path.addRoundedRect(in: cutout, cornerSize: CGSize(width: 30, height: 30), style: .continuous)
         return path
+    }
+}
+
+/// The empty state's picture: a walk, food and pills tile tumbled into a little pile, each cut out
+/// of the page by a 4pt ring so the overlaps read.
+private struct TaskPile: View {
+    private let size: CGFloat = 64
+    private let ring: CGFloat = 4
+    /// Back to front: the middle tile sits on top.
+    private let tiles: [(kind: TaskKind, x: CGFloat, y: CGFloat, angle: Double)] = [
+        (.walk, -46, 6, -12),
+        (.medication, 46, 8, 12),
+        (.food, 0, -6, -3),
+    ]
+
+    var body: some View {
+        ZStack {
+            ForEach(tiles, id: \.kind) { tile in
+                // Gray rather than the kinds' own colors: a quiet placeholder, not real tasks.
+                Image(tile.kind.symbol)
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(Color(.systemGray))
+                    .frame(width: size, height: size)
+                    .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+                    .padding(ring)
+                    .background(Color.surface,
+                                in: RoundedRectangle(cornerRadius: size * 0.3 + ring, style: .continuous))
+                    .rotationEffect(.degrees(tile.angle))
+                    .offset(x: tile.x, y: tile.y)
+            }
+        }
+        .frame(width: size * 2.6, height: size + 32)
     }
 }

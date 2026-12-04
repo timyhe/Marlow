@@ -329,7 +329,7 @@ private struct EditProfileView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .ignoresSafeArea(.keyboard)
-        .background(Color(.systemBackground))
+        .background(Color.surface)
         .navigationTitle("Edit profile")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -414,7 +414,7 @@ private struct EditProfileView: View {
                     .frame(width: 32, height: 32)
                     .background(Color(.systemGray5), in: Circle())
                     .padding(3)
-                    .background(Color(.systemBackground), in: Circle())
+                    .background(Color.surface, in: Circle())
             }
         }
         .buttonStyle(PressableStyle())
@@ -568,7 +568,7 @@ private struct SettingTile<Icon: View>: View {
         .padding(.vertical, 24)
         // White, with a light orange wash over it when selected, under the orange ring.
         .background {
-            shape.fill(Color(.systemBackground))
+            shape.fill(Color.surface)
                 .overlay { if isSelected { shape.fill(Color.boubaOrange.opacity(0.1)) } }
         }
         .overlay {

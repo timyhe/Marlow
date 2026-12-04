@@ -20,7 +20,7 @@ struct CardStyle: ViewModifier {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.systemBackground), in: shape)
+            .background(Color.surface, in: shape)
             .cardSurface(shape, flat: flat)
     }
 }
@@ -167,7 +167,7 @@ struct SelectionCard<Content: View>: View {
             }
             .padding(padding)
             .padding(.leading, 4) // extra room so the leading icon isn't tight against the edge
-            .background(Color(.systemBackground), in: shape)
+            .background(Color.surface, in: shape)
             .overlay {
                 shape.strokeBorder(isSelected ? Color.boubaOrange : Color(.systemGray5),
                                    lineWidth: isSelected ? 2 : 0.5)
@@ -209,9 +209,11 @@ extension View {
     func selectionPop(_ isSelected: Bool) -> some View { modifier(SelectionPop(isSelected: isSelected)) }
 }
 
-/// Full-width primary action using native Liquid Glass.
+/// Primary action using native Liquid Glass. Full width at `.large` (the default); at `.regular`
+/// it's a medium button that hugs its title, for spots like an empty state.
 struct PrimaryButton: View {
     let title: String
+    var size: ControlSize = .large
     /// One of the app's icons (Assets.xcassets/Icons), shown before the title.
     var icon: String? = nil
     /// Shows a spinner beside the title. Pair it with `.disabled`: the button grays out and can't be tapped twice,
@@ -246,12 +248,13 @@ struct PrimaryButton: View {
             .foregroundStyle(contentColor)
             // Text swaps (Next → Done) land instantly instead of cross-fading.
             .contentTransition(.identity)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .frame(maxWidth: size == .large ? .infinity : nil)
+            .padding(.vertical, size == .large ? 6 : 4)
+            .padding(.horizontal, size == .large ? 0 : 8)
         }
         .buttonStyle(.glassProminent)
         .tint(Color.boubaOrange)
-        .controlSize(.large)
+        .controlSize(size)
         .allowsHitTesting(!isLoading) // in case a caller forgets `.disabled`
         .onAppear { Haptics.prepare() }
     }
@@ -738,7 +741,7 @@ extension View {
 extension View {
     /// Sheets get a solid background instead of the system's translucent glass.
     func solidSheet() -> some View {
-        presentationBackground(Color(.systemBackground))
+        presentationBackground(Color.surface)
     }
 }
 
@@ -776,7 +779,7 @@ struct CardRows<Content: View>: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         VStack(spacing: 0) { content }
-            .background(Color(.systemBackground), in: shape)
+            .background(Color.surface, in: shape)
             .layeredShadow(shape)
     }
 }
