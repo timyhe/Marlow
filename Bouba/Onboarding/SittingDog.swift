@@ -27,7 +27,7 @@ struct SittingDog: View {
 
     // Palette: one orange in three tones, white and cream, and a warm dark brown for the eyes, nose and mouth.
     private static let fur = Color.boubaOrange
-    private static let furShade = Color(red: 232 / 255, green: 100 / 255, blue: 42 / 255)
+    private static let furShade = Color.boubaOrangeShade
     private static let cream = Color(red: 1, green: 228 / 255, blue: 210 / 255)
     private static let creamShade = Color(red: 240 / 255, green: 196 / 255, blue: 172 / 255)
     private static let eyeBrown = Color(red: 58 / 255, green: 33 / 255, blue: 24 / 255)

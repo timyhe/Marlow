@@ -79,8 +79,8 @@ struct WelcomeLayout: View {
                         .font(.bouba(.display, .black))
                         .tracking(BoubaTextStyle.display.size * -0.02)
                         .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.98))
-                        // The dark brand orange: 5.6:1 on white, a lighter orange in dark mode.
-                        .foregroundStyle(Color.boubaOrangeText)
+                        // The orange of the dog's ears: 3.3:1 on white, enough for text this large.
+                        .foregroundStyle(Color.boubaOrangeShade)
                     Text("Everything your pet needs,\nin good hands.")
                         .font(.boubaSecondary(.title3))
                         .foregroundStyle(Color.textSecondary)
