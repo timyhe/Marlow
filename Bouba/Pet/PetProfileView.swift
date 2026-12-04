@@ -249,8 +249,13 @@ struct EditPetSheet: View {
     private let originalAge: Int
     /// Notes in the form, each with an id so rows animate in and out cleanly.
     @State private var notes: [EditableNote]
-    @State private var photoItem: PhotosPickerItem?
     @State private var photo: UIImage?
+    /// MOCK DATA: the avatar color, an index into `Pet.palette`, kept in MockPetColors on this phone
+    /// (not saved to Supabase).
+    @State private var color: Int
+    private let originalColor: Int
+    @State private var showAvatarSheet = false
+    @State private var showBreedSheet = false
     /// MOCK DATA: saved to AppStore.mockVetPermissions on this phone, not to Supabase.
     @State private var permission: VetPermission = .callFirst
     @State private var loadedPermission = false
@@ -273,6 +278,8 @@ struct EditPetSheet: View {
         let notes = pet.notes.map { EditableNote(title: $0.title, body: $0.body) }
         _notes = State(initialValue: notes.isEmpty ? [EditableNote(title: "", body: "")] : notes)
         originalAge = pet.ageYears
+        _color = State(initialValue: pet.paletteIndex)
+        originalColor = pet.paletteIndex
     }
 
     /// Once, so scrolling the picker out of view and back doesn't undo a change.
@@ -287,23 +294,21 @@ struct EditPetSheet: View {
     var body: some View {
         NavigationStack {
             SheetForm {
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    VStack(spacing: 8) {
-                        PetAvatar(pet: draft, size: 100, picked: photo)
-                        Text("Change photo").font(.bouba(.footnote, .semibold))
-                    }
+                EditablePetAvatar(species: draft.species,
+                                  color: Pet.palette[color],
+                                  photoPath: draft.photoPath, photo: photo, size: 100,
+                                  background: .pageBackground) {
+                    showAvatarSheet = true
                 }
-                // The same press as the photo on Edit profile.
-                .buttonStyle(PressableStyle())
-                .frame(maxWidth: .infinity)
 
                 FormGroup("") {
                     TextField("Name", text: $draft.name)
                         .textInputAutocapitalization(.words)
-                        .labeledField("Name")
-                    TextField("Goldendoodle", text: $draft.breed).labeledField("Breed")
+                        .fieldStyle()
                     CardRows {
                         speciesRow
+                        FormDivider()
+                        breedRow
                         FormDivider()
                         Stepper("\(age) yr\(age == 1 ? "" : "s")", value: $age, in: 0...30)
                             .accessibilityLabel("Age")
@@ -312,7 +317,7 @@ struct EditPetSheet: View {
                         FormDivider()
                         sizeRow
                     }
-                    // 16pt below Breed: the group's 10pt spacing plus 6.
+                    // 16pt below Name: the group's 10pt spacing plus 6.
                     .padding(.top, 6)
                 }
 
@@ -321,6 +326,8 @@ struct EditPetSheet: View {
                     .padding(.top, -8)
             }
             .onAppear(perform: loadPermission)
+            // A breed belongs to one species, so a new species starts with none.
+            .onChange(of: draft.species) { draft.breed = "" }
             .navigationTitle("Edit \(draft.name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -347,13 +354,17 @@ struct EditPetSheet: View {
                         }
                     }
             }
-            .onChange(of: photoItem) { _, item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                       let image = UIImage(data: data) {
-                        photo = image
-                    }
+            .sheet(isPresented: $showBreedSheet) {
+                BreedSheet(species: draft.species, selected: draft.breed) { draft.breed = $0 }
+            }
+            .sheet(isPresented: $showAvatarSheet) {
+                PetAvatarSheet(species: draft.species, color: color) { image in
+                    photo = image
+                } onColor: { picked in
+                    // A color is shown on the pet's icon, so it takes the place of the photo, which goes on save.
+                    color = picked
+                    photo = nil
+                    draft.photoPath = nil
                 }
             }
         }
@@ -562,6 +573,28 @@ struct EditPetSheet: View {
     }
 
     /// Like `MenuRow`, with its own label so the species icon gets room beside the name.
+    /// Opens the same breed list as adding a pet.
+    private var breedRow: some View {
+        Button { showBreedSheet = true } label: {
+            HStack(spacing: 10) {
+                Text("Breed").foregroundStyle(Color.primary)
+                Spacer(minLength: 8)
+                Text(draft.breed.isEmpty ? "None" : draft.breed)
+                    .foregroundStyle(draft.breed.isEmpty ? Color.textSecondary : Color.primary)
+                    .lineLimit(1)
+                Image("chevron-right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
+            .formRow()
+        }
+        .buttonStyle(CardPressStyle())
+        .accessibilityLabel("Breed")
+        .accessibilityValue(draft.breed.isEmpty ? "None" : draft.breed)
+    }
+
     private var speciesRow: some View {
         HStack {
             Text("Species")
@@ -574,7 +607,7 @@ struct EditPetSheet: View {
                 HStack(spacing: 10) {
                     Image(draft.species.symbol)
                     Text(draft.species.label)
-                    Image("chevron-up-down").font(.system(size: 13, weight: .semibold))
+                    Image("chevron-up-down").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
                 }
                 .frame(minHeight: 28)
                 .contentShape(Rectangle())
@@ -597,7 +630,7 @@ struct EditPetSheet: View {
             } label: {
                 HStack(spacing: 10) {
                     Text(draft.size.label)
-                    Image("chevron-up-down").font(.system(size: 13, weight: .semibold))
+                    Image("chevron-up-down").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
                 }
                 .frame(minHeight: 28)
                 .contentShape(Rectangle())
@@ -619,6 +652,7 @@ struct EditPetSheet: View {
         // Only a changed age moves the birthday, so an untouched one keeps its month.
         if age != originalAge { pet.bornOn = Pet.bornOn(yearsAgo: age, in: pet.zone) }
         let photo = photo
+        if color != originalColor { MockPetColors.picked[pet.id] = color }
         if HiddenFeature.vetPermission { store.mockVetPermissions[pet.id] = permission }
         if HiddenFeature.homeAccess {
             store.mockPetHomes[pet.id] = home.overrides(relativeTo: store.mockSharedHome)

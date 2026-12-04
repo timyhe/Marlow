@@ -96,8 +96,11 @@ extension ButtonStyle where Self == GlassLabelStyle {
 
 /// For selection tiles: a slight shrink on press but no dim, so the new selection shows the instant you tap.
 struct InstantSelectStyle: ButtonStyle {
+    /// How far it shrinks while pressed; small things like color swatches take a deeper press.
+    var scale: CGFloat = 0.97
+
     func makeBody(configuration: Configuration) -> some View {
-        PressScale(label: configuration.label.contentShape(Rectangle()), isPressed: configuration.isPressed)
+        PressScale(label: configuration.label.contentShape(Rectangle()), isPressed: configuration.isPressed, scale: scale)
     }
 }
 
@@ -206,8 +209,27 @@ struct SelectionPop: ViewModifier {
     }
 }
 
+/// Shrinks a little and pops back each time `value` changes, like a preview taking on a new pick.
+struct ChangePop<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: 1.0, trigger: value) { view, scale in
+            view.scaleEffect(reduceMotion ? 1 : scale)
+        } keyframes: { _ in
+            CubicKeyframe(0.92, duration: 0.07)
+            CubicKeyframe(1.05, duration: 0.1)
+            CubicKeyframe(1.0, duration: 0.1)
+        }
+    }
+}
+
 extension View {
     func selectionPop(_ isSelected: Bool) -> some View { modifier(SelectionPop(isSelected: isSelected)) }
+
+    /// Shrinks and pops back whenever `value` changes.
+    func changePop<Value: Equatable>(on value: Value) -> some View { modifier(ChangePop(value: value)) }
 }
 
 /// Primary action using native Liquid Glass. Full width at `.large` (the default); at `.regular`

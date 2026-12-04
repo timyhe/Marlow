@@ -184,9 +184,6 @@ enum HiddenFeature {
     static var taskPhotos: Bool { isOn(.taskPhotos) }
     /// A task's amount ("1 cup") and "Time sensitive" switch. Needs two columns on `care_tasks`.
     static var taskTiming: Bool { isOn(.taskTiming) }
-    /// Picking a pet's avatar color in pet creation instead of the color from its id. Needs a
-    /// column on `pets`.
-    static var petColor: Bool { isOn(.petColor) }
     /// Emergency contacts besides the owners (a neighbor, a backup sitter), added from the pet's edit
     /// sheet and shown with call and text buttons on Emergency info. Needs a contacts table.
     static var emergencyContacts: Bool { isOn(.emergencyContacts) }
@@ -221,7 +218,6 @@ enum HiddenFeature {
         case vetPermission
         case taskPhotos
         case taskTiming
-        case petColor
         case emergencyContacts
         case completionDetails
         case sitterStays
@@ -239,7 +235,6 @@ enum HiddenFeature {
             case .vetPermission: return "Vet permission"
             case .taskPhotos: return "Task photos"
             case .taskTiming: return "Task amount & timing"
-            case .petColor: return "Pet color"
             case .emergencyContacts: return "Emergency contacts"
             case .completionDetails: return "Completion details"
             case .sitterStays: return "Sitter dates"
@@ -257,7 +252,6 @@ enum HiddenFeature {
             case .vetPermission: return "\"If [pet] seems unwell, a caretaker can…\""
             case .taskPhotos: return "Reference photos on saved tasks, with a full-screen viewer."
             case .taskTiming: return "Amount and \"Time sensitive\" on saved tasks."
-            case .petColor: return "Pick an avatar color in pet creation."
             case .emergencyContacts: return "Contacts besides the owners, from the pet's edit sheet."
             case .completionDetails: return "A quick answer and photo when completing a task."
             case .sitterStays: return "When inviting a sitter, and bands on the month calendar."
@@ -494,7 +488,8 @@ struct StayDatesCard: View {
 
 // MARK: Pet color
 
-/// MOCK DATA: avatar colors picked in pet creation, as an index into `Pet.palette`, on this phone only.
+/// MOCK DATA: avatar colors picked when adding a pet or on Edit profile, as an index into `Pet.palette`, on this
+/// phone only, so they're gone on relaunch and nobody else sees them. Needs a column on `pets`.
 enum MockPetColors {
     nonisolated(unsafe) static var picked: [PetID: Int] = [:]
 }

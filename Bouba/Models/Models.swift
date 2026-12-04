@@ -60,7 +60,8 @@ extension PetSize {
 }
 
 extension Pet {
-    /// Avatar colors. A pet's is picked from its id, so it's the same on every phone.
+    /// Avatar colors. A pet's is picked from its id, so it's the same on every phone. New colors go on the end,
+    /// since a picked color is kept as its index; `paletteOrder` sets the order they're offered in.
     static let palette: [Color] = [
         .boubaOrange,
         Color(red: 1.0, green: 0.42, blue: 0.68),   // pink
@@ -68,13 +69,27 @@ extension Pet {
         Color(red: 0.20, green: 0.58, blue: 1.0),   // blue
         Color(red: 0.10, green: 0.68, blue: 0.70),  // teal
         Color(red: 0.20, green: 0.72, blue: 0.45),  // green
+        Color(red: 0.93, green: 0.30, blue: 0.30),  // red
+        Color(red: 0.95, green: 0.66, blue: 0.10),  // yellow
+        Color(red: 0.33, green: 0.38, blue: 0.88),  // indigo
+        Color(red: 0.62, green: 0.45, blue: 0.33),  // brown
     ]
 
-    var color: Color {
-        // MOCK DATA: a color picked in pet creation, on this phone only (see HiddenFeature.petColor).
-        if HiddenFeature.petColor, let picked = MockPetColors.picked[id] { return Self.palette[picked] }
-        return Self.palette[Int(id.rawValue.uuid.0) % Self.palette.count]
+    static let paletteNames = ["Orange", "Pink", "Purple", "Blue", "Teal", "Green", "Red", "Yellow", "Indigo", "Brown"]
+
+    /// The palette round the color wheel, for showing as swatches.
+    static let paletteOrder = [6, 0, 7, 5, 4, 3, 8, 2, 1, 9]
+
+    /// Where this pet's color sits in `palette`.
+    var paletteIndex: Int {
+        // MOCK DATA: a color picked on this phone (see MockPetColors).
+        if let picked = MockPetColors.picked[id], Self.palette.indices.contains(picked) {
+            return picked
+        }
+        return Int(id.rawValue.uuid.0) % Self.palette.count
     }
+
+    var color: Color { Self.palette[paletteIndex] }
 
     var ageYears: Int { age(on: Date()) }
 

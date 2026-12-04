@@ -8,6 +8,7 @@ import UIKit
 struct InvitesView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.onboardingSwipeBack) private var swipeBack
     /// Closes the sheet this sits in, once a joined pet has been met. Nil during onboarding.
     var onFinish: (() -> Void)? = nil
 
@@ -15,25 +16,18 @@ struct InvitesView: View {
     @State private var met: PetID?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(store.invites.isEmpty ? "Waiting for an invite" : "You're invited!")
-                        .boubaFont(.largeTitle)
-                    Text(store.invites.isEmpty ? emptyDetail : "Join to see the routine and start helping.")
-                        .font(.boubaSecondary(.body))
-                        .foregroundStyle(Color.textSecondary)
-                }
-
-                ForEach(store.invites) { invite in
-                    inviteCard(invite)
-                }
+        OnboardingPage(title: Text(store.invites.isEmpty ? "Waiting for an invite" : "You're invited!"),
+                       subtitle: Text(store.invites.isEmpty ? emptyDetail : "Join to see the routine and start helping."),
+                       // In a sheet from the app, Close takes Back's place.
+                       back: onFinish == nil ? .pop : .none,
+                       scrolls: true) {
+            ForEach(store.invites) { invite in
+                inviteCard(invite)
             }
-            .padding(24)
-            .animation(.snappy, value: store.invites)
         }
-        .background(OnboardingBackground())
-        .navigationBarTitleDisplayMode(.inline)
+        .animation(.snappy, value: store.invites)
+        // Meeting a pet just joined is past going back.
+        .onChange(of: met) { _, met in swipeBack?.innerBlocked = met != nil }
         .navigationDestination(isPresented: Binding(get: { met != nil }, set: { if !$0 { met = nil } })) {
             if let met {
                 MeetThePetView(petID: met, onFinish: { onFinish?() })

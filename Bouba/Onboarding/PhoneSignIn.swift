@@ -7,6 +7,9 @@ struct PhoneEntryView: View {
     @Environment(AppStore.self) private var store
     @Binding var path: [OnboardingRoute]
 
+    /// The number just signed out of, after Back from the name screen, to fill in again.
+    var initialNumber = ""
+
     @State private var text = ""
     @State private var sending = false
     @State private var error: String?
@@ -43,30 +46,18 @@ struct PhoneEntryView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("What's your number?").boubaFont(.largeTitle)
-                Text("We'll text you a code to sign in. No passwords to remember.")
-                    .font(.boubaSecondary(.body))
-                    .foregroundStyle(Color.textSecondary)
-            }
-
+        OnboardingPage("What's your number?",
+                       subtitle: "We'll text you a code to sign in. No passwords to remember.",
+                       error: error) {
             SignInPhoneField(text: $text, focused: $focused) { error = nil }
-
-            if let error {
-                Text(error)
-                    .font(.bouba(.footnote))
-                    .foregroundStyle(Color.dangerText)
-            }
-
-            Spacer()
-
+        } footer: {
             PrimaryButton(title: "Send code", isLoading: sending, action: send)
                 .disabled(phone == nil)
         }
-        .padding(24)
-        .background(OnboardingBackground())
-        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            // This screen can already be in the stack from before the sign-out, so fill it in as it reappears.
+            if text.isEmpty { text = initialNumber }
+        }
         .task {
             // Raise the keyboard once the push has landed. Bringing it up mid-transition
             // stalls the push, badly on first launch when the keyboard has to load.
@@ -158,14 +149,8 @@ struct VerifyCodeView: View {
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Enter the code").boubaFont(.largeTitle)
-                Text("Sent to \(phone.formatted)")
-                    .font(.boubaSecondary(.body))
-                    .foregroundStyle(Color.textSecondary)
-            }
-
+        OnboardingPage(title: Text("Enter the code"), subtitle: Text("Sent to \(phone.formatted)"),
+                       back: onMockVerified == nil ? .pop : .system, error: error) {
             ZStack {
                 // Hidden field drives the boxes and supports SMS autofill. UIKit underneath: a
                 // SwiftUI field fed six digits in a burst (as autofill does) sometimes never
@@ -186,12 +171,6 @@ struct VerifyCodeView: View {
                 .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0), value: code.count)
                 .contentShape(Rectangle())
                 .onTapGesture { focused = true }
-            }
-
-            if let error {
-                Text(error)
-                    .font(.bouba(.footnote))
-                    .foregroundStyle(Color.dangerText)
             }
 
             Group {
@@ -216,9 +195,7 @@ struct VerifyCodeView: View {
                 }
             }
             .font(.boubaSecondary(.body))
-
-            Spacer()
-
+        } footer: {
             // Stays above the keyboard. The code verifies itself once all digits are in,
             // so the button only shows progress and never needs a tap.
             PrimaryButton(title: verifying ? "Verifying…" : "Continue", isLoading: verifying, haptic: nil) {
@@ -226,9 +203,6 @@ struct VerifyCodeView: View {
             }
             .disabled(code.count < length || verifying)
         }
-        .padding(24)
-        .background(OnboardingBackground())
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear { focused = true }
         .onReceive(timer) { _ in
             if secondsLeft > 0 { secondsLeft -= 1 }
@@ -349,6 +323,8 @@ private struct OneTimeCodeField: UIViewRepresentable {
 struct NameEntryView: View {
     @Environment(AppStore.self) private var store
     @Binding var path: [OnboardingRoute]
+    /// Back from here. Signed in by now, so there's no going back to the code: it signs out to the phone screen.
+    var onBack: () -> Void
 
     @State private var name = ""
     @State private var saving = false
@@ -358,14 +334,8 @@ struct NameEntryView: View {
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("What's your name?").boubaFont(.largeTitle)
-                Text("It's how owners and sitters will see you.")
-                    .font(.boubaSecondary(.body))
-                    .foregroundStyle(Color.textSecondary)
-            }
-
+        OnboardingPage("What's your name?", subtitle: "It's how owners and sitters will see you.",
+                       back: .action { focused = false; onBack() }, error: error) {
             TextField("Your name", text: $name)
                 .textContentType(.givenName)
                 .textInputAutocapitalization(.words)
@@ -375,25 +345,17 @@ struct NameEntryView: View {
                 .onSubmit(save)
                 .font(.bouba(.title3))
                 .fieldStyle()
-
-            if let error {
-                Text(error)
-                    .font(.bouba(.footnote))
-                    .foregroundStyle(Color.dangerText)
-            }
-
-            Spacer()
-
+        } footer: {
             PrimaryButton(title: "Continue", isLoading: saving, action: save)
                 .disabled(trimmed.isEmpty)
         }
-        .padding(24)
-        .background(OnboardingBackground())
-        .navigationBarTitleDisplayMode(.inline)
-        // Signed in by now, so there's no going back to the code.
-        .navigationBarBackButtonHidden()
         .onAppear {
             if name.isEmpty { name = store.myName }
+        }
+        .task {
+            // Once the push or pop has landed, as on the phone screen: a keyboard raised mid-transition
+            // stalls it, and coming back from the choice it left Continue hidden behind the keyboard.
+            try? await Task.sleep(for: .milliseconds(400))
             focused = true
         }
     }

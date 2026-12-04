@@ -15,19 +15,24 @@ struct OnboardingBackground: View {
 struct WelcomeView: View {
     @Environment(AppStore.self) private var store
     @State private var path: [OnboardingRoute] = []
+    @State private var swipeBack = OnboardingSwipeBack()
+    /// The number just signed out of from the name screen, to fill in again on the phone screen.
+    @State private var lastNumber = ""
+    /// Set while Back on the name screen signs out, so the sign-out lands on the phone screen, not the welcome screen.
+    @State private var changingNumber = false
 
     var body: some View {
         NavigationStack(path: $path) {
             WelcomeLayout {
-                path.append(store.isSignedIn ? store.nextSignUpStep : .phone)
+                if store.isSignedIn { path = store.signUpPath } else { path.append(.phone) }
             }
             // Warm the haptic engine so the first tap doesn't pay for starting it.
             .onAppear { Haptics.prepare() }
             .navigationDestination(for: OnboardingRoute.self) { route in
                 switch route {
-                case .phone: PhoneEntryView(path: $path)
+                case .phone: PhoneEntryView(path: $path, initialNumber: lastNumber)
                 case .verify(let phone): VerifyCodeView(phone: phone, path: $path)
-                case .name: NameEntryView(path: $path)
+                case .name: NameEntryView(path: $path, onBack: changeNumber)
                 case .choice: RoleChoiceView(path: $path)
                 case .createPet: CreatePetFlow()
                 case .join: InvitesView()
@@ -36,23 +41,35 @@ struct WelcomeView: View {
         }
         // Onboarding cards don't need shadows.
         .environment(\.flatCards, true)
+        .environment(\.onboardingSwipeBack, swipeBack)
         // Signed in without a pet (a relaunch mid-signup, or after leaving their last pet):
         // pick up where they are instead of at the welcome screen.
         .onAppear {
-            if store.isSignedIn && path.isEmpty { path = [store.nextSignUpStep] }
+            if store.isSignedIn && path.isEmpty { path = store.signUpPath }
         }
         .onChange(of: store.isSignedIn) { _, signedIn in
-            if !signedIn { path = [] }
+            guard !signedIn else { return }
+            path = changingNumber ? [.phone] : []
+            changingNumber = false
+        }
+        .onChange(of: path, initial: true) { _, path in
+            // Back on the name screen signs out, so the edge swipe mustn't just pop it.
+            swipeBack.routeAllows = path.last != .name
         }
     }
 
+    /// Back from the name screen: signs out and returns to the phone screen with the number still in,
+    /// for someone who typed the wrong one.
+    private func changeNumber() {
+        lastNumber = String((store.accountPhone ?? "").filter(\.isNumber).suffix(10))
+        changingNumber = true
+        if let phone = path.firstIndex(of: .phone) { path = Array(path[...phone]) }
+        Task { await store.signOut() }
+    }
 }
 
 /// The welcome screen's layout: the dog in its rings, then the wordmark, tagline and Continue button over a fade.
-/// The launch screen shows it too, with the words and button hidden but still taking their room, so the dog and
-/// rings sit exactly where the welcome screen will have them.
 struct WelcomeLayout: View {
-    var showsText = true
     var onContinue: () -> Void = {}
 
     var body: some View {
@@ -101,8 +118,6 @@ struct WelcomeLayout: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 12)
             }
-            .opacity(showsText ? 1 : 0)
-            .accessibilityHidden(!showsText)
             .background { WelcomeFade() }
         }
         // Plain background; the dog, its rings and the button carry the colour.
@@ -194,8 +209,12 @@ struct OrbitHero<Center: View>: View {
             .font(.system(size: size * 0.44, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(color, in: Circle())
-            .overlay(Circle().strokeBorder(.white, lineWidth: size > 60 ? 4 : 3))
+            // A white disc with the colour inset inside it, so the white ring is the outer edge. Stroking a
+            // white border over a full-size coloured disc let the colour show as a thin halo outside the ring.
+            .background(color, in: Circle().inset(by: size > 60 ? 4 : 3))
+            .background(.white, in: Circle())
+            // The same soft shadow and hairline the cards use.
+            .layeredShadow(Circle())
     }
 }
 
@@ -223,10 +242,11 @@ private struct WelcomeFade: View {
 // MARK: -
 
 extension AppStore {
-    /// Where someone signed in but without a pet goes next. The choice comes before any invites,
-    /// so someone invited can still add a pet of their own, or sign out.
-    var nextSignUpStep: OnboardingRoute {
-        myName.isEmpty ? .name : .choice
+    /// Where someone signed in but without a pet picks up, with the screens before it in place so Back
+    /// still works: Back from the name screen signs out to the phone screen, and the choice steps back to the name.
+    /// The choice comes before any invites, so someone invited can still add a pet of their own.
+    var signUpPath: [OnboardingRoute] {
+        myName.isEmpty ? [.phone, .name] : [.phone, .name, .choice]
     }
 }
 
@@ -240,20 +260,16 @@ struct RoleChoiceView: View {
     @State private var role: Role?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("How will you\nuse Bouba?")
-                .boubaFont(.largeTitle)
-                .padding(.bottom, 8)
-
-            choice(.owner, symbol: "house", title: "I have a pet",
-                   detail: "Set up a profile and then invite people to help.")
-            choice(.caretaker, symbol: "heart", title: "I'm caring for a pet",
-                   detail: store.invites.isEmpty
-                       ? "Join a pet an owner invited your number to."
-                       : "You're invited to join \(store.invites.map(\.petName).formatted(.list(type: .and))).")
-
-            Spacer()
-
+        OnboardingPage("How will you\nuse Bouba?") {
+            VStack(spacing: 16) {
+                choice(.owner, symbol: "house", title: "I have a pet",
+                       detail: "Set up a profile and then invite people to help.")
+                choice(.caretaker, symbol: "heart", title: "I'm caring for a pet",
+                       detail: store.invites.isEmpty
+                           ? "Join a pet an owner invited your number to."
+                           : "You're invited to join \(store.invites.map(\.petName).formatted(.list(type: .and))).")
+            }
+        } footer: {
             PrimaryButton(title: "Continue") {
                 switch role {
                 case .owner: path.append(.createPet)
@@ -262,18 +278,6 @@ struct RoleChoiceView: View {
                 }
             }
             .disabled(role == nil)
-        }
-        .padding(24)
-        .background(OnboardingBackground())
-        .navigationBarTitleDisplayMode(.inline)
-        // Signed in by now: there's no going back to the code, only signing out.
-        .navigationBarBackButtonHidden()
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Sign out") { Task { await store.signOut() } }
-                    .font(.bouba(.callout, .semibold))
-                    .tint(Color.primary)
-            }
         }
         .boubaFeedback(.boubaSelect, trigger: role)
     }

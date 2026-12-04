@@ -52,6 +52,7 @@ struct CreatePetFlow: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.onboardingSwipeBack) private var swipeBack
     var isSheet = false
 
     @State private var step = 0
@@ -66,10 +67,11 @@ struct CreatePetFlow: View {
     @State private var age = 3
     @State private var size: PetSize = .medium
     @State private var photo: UIImage?
-    /// MOCK DATA: the avatar color picked on the name step, an index into `Pet.palette`
-    /// (HiddenFeature.petColor). Kept in MockPetColors on this phone once the pet exists.
+    /// MOCK DATA: the avatar color picked on the photo step, an index into `Pet.palette`
+    /// Kept in MockPetColors on this phone once the pet exists, not in Supabase.
     @State private var avatarColor = 0
-    @State private var photoItem: PhotosPickerItem?
+    @State private var showAvatarSheet = false
+    @State private var showBreedSheet = false
     @State private var routine: Set<String> = []
     @State private var vetName = ""
     @State private var vetPhone = ""
@@ -92,10 +94,10 @@ struct CreatePetFlow: View {
     @State private var error: String?
     @FocusState private var focusedField: Field?
 
-    private enum Field { case name, breed, inviteName }
+    private enum Field { case name, inviteName }
 
-    private let totalSteps = 7
-    private enum StepID { static let routine = 3, invite = 5, share = 6 }
+    private let totalSteps = 8
+    private enum StepID { static let avatar = 2, routine = 4, invite = 6, share = 7 }
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? "your pet" : trimmed
@@ -135,13 +137,6 @@ struct CreatePetFlow: View {
                             : .asymmetric(insertion: .move(edge: goingBack ? .leading : .trailing).combined(with: .opacity),
                                           removal: .move(edge: goingBack ? .trailing : .leading).combined(with: .opacity)))
             }
-            // The button floats over the content, so fields scroll beneath it instead of being cut off by a band.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                PrimaryButton(title: primaryTitle, isLoading: saving) { advance() }
-                    .disabled(primaryDisabled)
-                    .padding(.horizontal, 24)
-                .padding(.bottom, 12)
-            }
             // Keep the focused field clear of the keyboard and the floating button.
             .onChange(of: focusedField) { _, field in
                 guard let field else { return }
@@ -153,19 +148,26 @@ struct CreatePetFlow: View {
             }
             }
         }
+        // The button floats over the content, so fields scroll beneath it instead of being cut off by a band,
+        // and rides on top of the keyboard. On the whole screen, as on OnboardingPage, so it measures the same.
+        .onboardingFooter {
+            PrimaryButton(title: primaryTitle, isLoading: saving) { advance() }
+                .disabled(primaryDisabled)
+        }
         .background(OnboardingBackground())
         .simultaneousGesture(edgeSwipeBack)
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(step > 0)
+        .onboardingBar(back: back)
+        // Past the first step this flow pages back itself, so the stack's own swipe stands aside.
+        .onAppear { swipeBack?.innerBlocked = step > 0 || createdPetID != nil }
+        .onChange(of: step) { _, step in swipeBack?.innerBlocked = step > 0 || createdPetID != nil }
+        .task(id: step) {
+            // The name step brings the keyboard up once its page has slid in, so you can type straight away.
+            guard step == 1 else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            if step == 1 { focusedField = .name }
+        }
+        .onDisappear { swipeBack?.innerBlocked = false }
         .toolbar {
-            if step > 0 && createdPetID == nil {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Back", icon: "chevron-left") {
-                        go(to: step - 1)
-                    }
-                    .tint(Color.primary)
-                }
-            }
             if step == StepID.invite {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Skip") { skipInvite() }
@@ -175,19 +177,24 @@ struct CreatePetFlow: View {
                 }
             }
             if isSheet {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", icon: "cross") { dismiss() }
+                // On the right, apart from Back, so closing the sheet is never mistaken for a step back.
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Close", icon: "cross") { dismiss() }
                         .tint(Color.primary)
                 }
             }
         }
-        .onChange(of: photoItem) { _, item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self),
-                   let image = UIImage(data: data) {
-                    photo = image
-                }
+        .sheet(isPresented: $showBreedSheet) {
+            BreedSheet(species: species, selected: breed) { breed = $0 }
+        }
+        .sheet(isPresented: $showAvatarSheet) {
+            PetAvatarSheet(species: species, color: avatarColor) { image in
+                photo = image
+            } onColor: { color in
+                // A color is shown on the pet's icon, so it takes the place of any photo.
+                avatarColor = color
+                photo = nil
             }
         }
         .onChange(of: species, initial: true) { _, _ in
@@ -292,6 +299,14 @@ struct CreatePetFlow: View {
         }
     }
 
+    /// Back a step; from the first, back out of the flow. Once the pet is saved there's no going back to
+    /// change it, and the sheet's first step has Cancel instead.
+    private var back: OnboardingBack {
+        if createdPetID != nil { return .none }
+        if step > 0 { return .action { go(to: step - 1) } }
+        return isSheet ? .none : .pop
+    }
+
     /// Moves between steps. When the direction flips, the outgoing page needs one update with the
     /// new direction before it leaves, so the step changes on the next tick.
     private func go(to newStep: Int) {
@@ -392,7 +407,7 @@ struct CreatePetFlow: View {
             Backend.NewTask(kind: $0.kind, title: $0.title, instructions: "", dueTime: $0.time)
         }, photo: photo)
         createdPetID = id
-        if HiddenFeature.petColor { MockPetColors.picked[id] = avatarColor }
+        MockPetColors.picked[id] = avatarColor
         if HiddenFeature.vetPermission { store.mockVetPermissions[id] = permission }
         return id
     }
@@ -452,9 +467,10 @@ struct CreatePetFlow: View {
         switch step {
         case 0: speciesStep
         case 1: nameStep
-        case 2: aboutStep
+        case StepID.avatar: avatarStep
+        case 3: aboutStep
         case StepID.routine: routineStep
-        case 4: emergencyStep
+        case 5: emergencyStep
         case StepID.invite: inviteStep
         default: shareStep
         }
@@ -465,12 +481,7 @@ struct CreatePetFlow: View {
     }
 
     private func title(_ text: String, _ subtitle: Text? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(text).boubaFont(.largeTitle)
-            if let subtitle {
-                subtitle.font(.boubaSecondary(.body)).foregroundStyle(Color.textSecondary)
-            }
-        }
+        OnboardingTitle(Text(text), subtitle: subtitle)
     }
 
     private var speciesStep: some View {
@@ -480,6 +491,9 @@ struct CreatePetFlow: View {
             HStack(spacing: 12) {
                 ForEach(Species.choices, id: \.self) { s in
                     Button {
+                        // A breed belongs to one species, so switching clears it. Here rather than on any change,
+                        // so a scanned note can set both together.
+                        if species != s { breed = "" }
                         species = s
                     } label: {
                         VStack(spacing: 8) {
@@ -532,70 +546,9 @@ struct CreatePetFlow: View {
         }
     }
 
-    /// MOCK DATA: the avatar color swatches (HiddenFeature.petColor).
-    private var colorPicker: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 14) {
-                ForEach(Pet.palette.indices, id: \.self) { i in
-                    let selected = avatarColor == i
-                    Button {
-                        avatarColor = i
-                    } label: {
-                        Circle()
-                            .fill(Pet.palette[i])
-                            .frame(width: 32, height: 32)
-                            .padding(4)
-                            .overlay(Circle().strokeBorder(selected ? Pet.palette[i] : .clear, lineWidth: 2.5))
-                    }
-                    .buttonStyle(InstantSelectStyle())
-                    .accessibilityLabel(["Orange", "Pink", "Purple", "Blue", "Teal", "Green"][i])
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            // One haptic for the row; on each swatch it fired once per swatch.
-            .boubaFeedback(.boubaTick, trigger: avatarColor)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
     private var nameStep: some View {
         VStack(alignment: .leading, spacing: 24) {
             title("What's their name?")
-
-            HStack {
-                Spacer()
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    ZStack(alignment: .bottomTrailing) {
-                        Group {
-                            if let photo {
-                                Image(uiImage: photo).resizable().scaledToFill()
-                            } else {
-                                ZStack {
-                                    HiddenFeature.petColor ? Pet.palette[avatarColor] : Color.boubaOrange
-                                    Image(species.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(.white)
-                                }
-                            }
-                        }
-                        .frame(width: 132, height: 132)
-                        .clipShape(Circle())
-
-                        Image("camera")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color(.systemGray))
-                            .frame(width: 32, height: 32)
-                            .background(Color(.systemGray5), in: Circle())
-                            // Solid ring drawn as a disc behind, so no fringe shows around it.
-                            .padding(3)
-                            .background(Color.surface, in: Circle())
-                    }
-                }
-                .buttonStyle(PressableStyle())
-                Spacer()
-            }
-
-            if HiddenFeature.petColor {
-                colorPicker
-            }
 
             TextField("Name", text: $name)
                 .textInputAutocapitalization(.words)
@@ -609,22 +562,25 @@ struct CreatePetFlow: View {
         }
     }
 
+    private var avatarStep: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            title("Add a photo of \(displayName)", "Or pick a color. You can change it any time.")
+
+            EditablePetAvatar(species: species, color: Pet.palette[avatarColor], photo: photo, size: 128) {
+                showAvatarSheet = true
+            }
+            .padding(.top, 8)
+        }
+    }
+
     private var aboutStep: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: 24) {
             title("A little about \(displayName)")
 
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Breed (optional)").font(.bouba(.body, .semibold))
-                TextField("Goldendoodle", text: $breed)
-                    .textInputAutocapitalization(.words)
-                    .focused($focusedField, equals: .breed)
-                    .submitLabel(.done)
-                    .fieldStyle()
-                    .id(Field.breed)
-            }
+            // No labels over the pieces: each one says what it is.
+            VStack(alignment: .leading, spacing: 16) {
+                BreedField(breed: breed) { showBreedSheet = true }
 
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Age").font(.bouba(.body, .semibold))
                 HStack {
                     Button { if age > 0 { age -= 1 } } label: {
                         Image("minus").font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
@@ -650,10 +606,7 @@ struct CreatePetFlow: View {
                 .animation(.snappy, value: age)
                 .boubaFeedback(.boubaTick, trigger: age)
                 .staticCard(padding: 14)
-            }
 
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Size").font(.bouba(.body, .semibold))
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(PetSize.choices, id: \.self) { s in
                         Button {
