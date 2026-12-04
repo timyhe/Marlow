@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The mascot sitting facing front, wagging its tail, blinking, and now and then glancing up and to the side.
 /// Drawn flat, without outlines: parts are told apart by tone (darker orange ears, haunches and tail; a white blaze,
-/// muzzle and chest; cream back paws), with a soft shadow under the chin and glossy eyes. The head is the
+/// muzzle and chest; cream back paws), with a soft shadow under the chin. The head is the
 /// shipped `dog` icon's head. Explored in `design/mascot/tail-chase.html`
 /// (outside this repo), on a 120-unit canvas with the floor at y 96.5.
 struct SittingDog: View {
@@ -28,11 +28,9 @@ struct SittingDog: View {
     // Palette: one orange in three tones, white and cream, and a warm dark brown for the eyes, nose and mouth.
     private static let fur = Color.boubaOrange
     private static let furShade = Color(red: 232 / 255, green: 100 / 255, blue: 42 / 255)
-    private static let furLine = Color(red: 201 / 255, green: 80 / 255, blue: 28 / 255)
     private static let cream = Color(red: 1, green: 228 / 255, blue: 210 / 255)
     private static let eyeBrown = Color(red: 58 / 255, green: 33 / 255, blue: 24 / 255)
     private static let shadow = Color(red: 122 / 255, green: 53 / 255, blue: 20 / 255).opacity(0.16)
-    private static let blush = Color(red: 1, green: 154 / 255, blue: 138 / 255).opacity(0.55)
     private static let headScale: CGFloat = 2.35
     /// The 24-unit icon canvas, set at `headScale` with its middle at (60, 37).
     private static let headTransform = CGAffineTransform(translationX: 60, y: 37)
@@ -42,7 +40,7 @@ struct SittingDog: View {
     /// The face: the head without its ears, split from them down the icon's ear lines. Drawn clipped to the head,
     /// over the head in the darker ear tone.
     private static let face = Path(svg: "M7.14 3V8.93C7.14 9.29 7.31 10.38 7.16 11.1C7.01 11.82 6.5 12.6 6.26 13.24C6.02 13.88 5.8 14.66 5.71 14.94V21H18.29V14.94C18.2 14.66 17.98 13.88 17.74 13.24C17.5 12.6 16.99 11.82 16.84 11.1C16.69 10.38 16.86 9.29 16.86 8.93V3Z").applying(headTransform)
-    private static let blushCenters = [CGPoint(x: 8.6, y: 14.6), CGPoint(x: 15.4, y: 14.6)].map { $0.applying(headTransform) }
+
     /// The white blaze down the forehead, widening into the muzzle; drawn clipped to the head.
     private static let blaze = Path(svg: "M12 6.2C11.35 6.2 11.05 8 10.95 9.6C10.85 11 10.1 11.9 8.9 12.9C7.7 13.9 7.6 16.3 9 17.4C10 18.2 11 18.5 12 18.5C13 18.5 14 18.2 15 17.4C16.4 16.3 16.3 13.9 15.1 12.9C13.9 11.9 13.15 11 13.05 9.6C12.95 8 12.65 6.2 12 6.2Z").applying(headTransform)
     private static let nose = Path(svg: "M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z").applying(headTransform)
@@ -56,10 +54,6 @@ struct SittingDog: View {
     private static let bib = Path(svg: "M52 46C54 58 54.8 66 55 74V97H65V74C65.2 66 66 58 68 46Z")
     /// The haunches: narrow, close to the chest, and sloping outward toward the floor.
     private static let haunches = Path(svg: "M48 68.5C43 70 39.2 76 37.6 82.5C36.2 88.5 36.6 94.5 41 96.5H49ZM72 68.5C77 70 80.8 76 82.4 82.5C83.8 88.5 83.4 94.5 79 96.5H71Z")
-    /// The inner edges of the two front legs, from mid-chest to the floor.
-    private static let legLines = Path(svg: "M55 74C54.6 82 54.6 90 55 96.5M65 74C65.4 82 65.4 90 65 96.5")
-    /// Two toes on each front paw.
-    private static let toeLines = Path(svg: "M48.6 96.5V94M51.8 96.5V94M68.2 96.5V94M71.4 96.5V94")
     /// The back paws, pointing outward, tucked behind the front paws.
     private static let backPaws = Path(svg: "M34.5 96.5C34.5 93 37.2 90.8 40.5 90.8C44 90.8 48.5 93 48.5 96.5ZM85.5 96.5C85.5 93 82.8 90.8 79.5 90.8C76 90.8 71.5 93 71.5 96.5Z")
     private static let tail = Path(svg: "M78.5 84C87.5 83.5 93.5 77 94 67.5")
@@ -128,8 +122,6 @@ struct SittingDog: View {
         chest.fill(bib, with: .color(.white))
         // The head's shadow on the chest, just below the chin, so the white muzzle and chest don't run together.
         chest.fill(head.applying(headTurn).offsetBy(dx: 0, dy: 2.6), with: .color(shadow))
-        g.stroke(legLines, with: .color(furLine), style: round(0.9))
-        g.stroke(toeLines, with: .color(furLine), style: round(0.8))
 
         var h = g
         h.concatenate(headTurn)
@@ -138,10 +130,6 @@ struct SittingDog: View {
         faceContext.clip(to: head)
         faceContext.fill(face, with: .color(fur))
         faceContext.fill(blaze, with: .color(.white))
-        for c in blushCenters {
-            h.fill(Path(ellipseIn: CGRect(x: c.x - 0.9 * headScale, y: c.y - 0.5 * headScale,
-                                          width: 1.8 * headScale, height: 1.0 * headScale)), with: .color(blush))
-        }
         h.stroke(mouth, with: .color(eyeBrown), style: round(0.42 * headScale))
         h.fill(nose, with: .color(eyeBrown))
 
@@ -150,11 +138,6 @@ struct SittingDog: View {
         for c in eyeCenters {
             let r = eyeRadius, e = CGPoint(x: c.x + gaze.width * look, y: c.y + gaze.height * look)
             h.fill(Path(ellipseIn: CGRect(x: e.x - r, y: e.y - r * lid, width: 2 * r, height: 2 * r * lid)), with: .color(eyeBrown))
-            // A highlight up and to the right, gone while the eye is mostly shut.
-            if lid > 0.6 {
-                let hr = r * 0.34, hc = CGPoint(x: e.x + r * 0.34, y: e.y - r * 0.36 * lid)
-                h.fill(Path(ellipseIn: CGRect(x: hc.x - hr, y: hc.y - hr, width: 2 * hr, height: 2 * hr)), with: .color(.white))
-            }
         }
     }
 }
