@@ -134,6 +134,14 @@ private struct TaskDetailBody: View {
     var onWriteNote: () -> Void = {}
     var onUndo: () -> Void = {}
     @State private var lightbox: LightboxItem?
+    /// "I'll do it" and the "on it" banner share one frame, so claiming grows the button into the banner.
+    @Namespace private var claimMorph
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The button and banner cross-fade inside the shared frame; Reduce Motion keeps only the fade.
+    private var claimTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97))
+    }
 
     var body: some View {
         let pet = store.pets.first { $0.id == task.petID } ?? store.pet
@@ -147,20 +155,25 @@ private struct TaskDetailBody: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Daily at \(task.timeString)")
                         .font(.bouba(.body, .semibold))
-                    Text(Calendar.current.isDateInToday(day.date) ? "Today" : day.date.relativeDay)
-                        .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(Color.textSecondary)
-                    // MOCK DATA: timing is only kept on this phone (AppStore.mockTaskTiming). In orange,
-                    // with its own icon and words, only when it has to happen on time.
-                    if HiddenFeature.taskTiming, let timing = store.mockTaskTiming[task.id] {
-                        HStack(spacing: 4) {
-                            Image(timing.isTimeSensitive ? "clock-alert" : "clock")
-                            Text(timing.isTimeSensitive ? "Time sensitive" : "Flexible timing")
+                    HStack(spacing: 6) {
+                        // MOCK DATA: timing is only kept on this phone (AppStore.mockTaskTiming). In orange,
+                        // with its own icon and words, only when it has to happen on time. Leads the line.
+                        if HiddenFeature.taskTiming, let timing = store.mockTaskTiming[task.id] {
+                            HStack(spacing: 4) {
+                                Image(timing.isTimeSensitive ? "clock-alert" : "clock")
+                                Text(timing.isTimeSensitive ? "Time sensitive" : "Flexible timing")
+                            }
+                            .foregroundStyle(timing.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
+                            Text("·")
+                                .foregroundStyle(Color.textSecondary)
+                                .accessibilityHidden(true)
                         }
-                        .font(.boubaSecondary(.subhead))
-                        .foregroundStyle(timing.isTimeSensitive ? Color.boubaOrangeText : Color.textSecondary)
-                        .accessibilityElement(children: .combine)
+                        Text(Calendar.current.isDateInToday(day.date) ? "Today" : day.date.relativeDay)
+                            .foregroundStyle(Color.textSecondary)
                     }
+                    .font(.boubaSecondary(.subhead))
+                    .lineLimit(1)
+                    .accessibilityElement(children: .combine)
                 }
             }
 
@@ -269,15 +282,20 @@ private struct TaskDetailBody: View {
                     }
                     .padding(14)
                     .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .matchedGeometryEffect(id: "claim", in: claimMorph)
+                    .transition(claimTransition)
                 } else {
                     // Claiming says "I'll do it", so nobody doubles up. Works for days ahead too.
                     Button {
+                        Haptics.play(.boubaPrimary)
                         Task { await store.claim(task.id, on: day) }
                     } label: {
                         Label("I'll do it", image: "hand")
                     }
                     // As tall as Mark complete below it, with its text and icon size.
                     .buttonStyle(CardButtonStyle(minHeight: 67, font: .bouba(.title3)))
+                    .matchedGeometryEffect(id: "claim", in: claimMorph)
+                    .transition(claimTransition)
                 }
                 if !isFuture {
                     PrimaryButton(title: "Mark complete", icon: "check-circle") {
@@ -285,6 +303,9 @@ private struct TaskDetailBody: View {
                     }
                 }
             }
+            // The claim lands before the server answers, so animate on the state itself: claiming,
+            // "I can't anymore" and someone else picking it up all morph the same way.
+            .animation(reduceMotion ? .boubaFade : .spring(duration: 0.35, bounce: 0), value: occurrence?.claimedBy)
         }
     }
 }
