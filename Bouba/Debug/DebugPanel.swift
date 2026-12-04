@@ -135,7 +135,7 @@ private struct DebugPanel: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
             UnevenRoundedRectangle(topLeadingRadius: 32, bottomLeadingRadius: 32, style: .continuous)
-                .fill(Color(.systemBackground))
+                .fill(Color.surface)
                 .shadow(color: .black.opacity(0.18), radius: 24, x: -4)
                 .ignoresSafeArea()
         }

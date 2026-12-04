@@ -215,8 +215,17 @@ extension ShapeStyle where Self == Color {
     /// Dark mode steps up to gray 5: sheets sit on an elevated #1C1C1E, where gray 6 vanished.
     static var fieldFill: Color { adaptive(light: (242, 242, 247), dark: (44, 44, 46)) }
     /// Page background behind the white cards: a barely-there gray so the cards lift off it.
-    /// Dark mode stays black; the card outlines carry the separation there.
-    static var pageBackground: Color { adaptive(light: (250, 250, 251), dark: (0, 0, 0)) }
+    /// Dark mode is a soft near-black (#121214) rather than pure black; the card outlines carry the separation there.
+    static var pageBackground: Color { adaptive(light: (250, 250, 251), dark: (18, 18, 20)) }
+    /// Cards, sheets and other surfaces. Replaces `systemBackground`, whose pure black felt too harsh in dark mode:
+    /// base surfaces match the page (#121214); elevated ones (sheets, popovers) keep the system's #1C1C1E.
+    static var surface: Color {
+        Color(UIColor { t in
+            guard t.userInterfaceStyle == .dark else { return .white }
+            let v: CGFloat = t.userInterfaceLevel == .elevated ? 28 : 18
+            return UIColor(red: v/255, green: v/255, blue: (v + 2)/255, alpha: 1)
+        })
+    }
 }
 
 // MARK: - Dates

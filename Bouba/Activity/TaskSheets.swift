@@ -475,7 +475,7 @@ struct TaskEditorSheet: View {
                                 .font(.system(size: 13))
                                 .foregroundStyle(Color.ink)
                                 .padding(1.5)
-                                .background(Color(.systemBackground), in: Circle())
+                                .background(Color.surface, in: Circle())
                                 .offset(x: 5, y: 5)
                                 .instantSelection()
                         }

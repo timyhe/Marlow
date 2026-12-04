@@ -134,7 +134,7 @@ struct RootView: View {
 private struct LaunchView: View {
     var body: some View {
         ZStack {
-            Color(.systemBackground).ignoresSafeArea()
+            Color.surface.ignoresSafeArea()
             OrbitHero.bubble("dog", color: .boubaOrange, size: 128)
         }
     }
@@ -158,7 +158,7 @@ private struct LoadFailedView: View {
                 .font(.bouba(.callout, .semibold))
                 .foregroundStyle(Color.textSecondary)
         }
-        .background(Color(.systemBackground))
+        .background(Color.surface)
     }
 }
 

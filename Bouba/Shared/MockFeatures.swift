@@ -717,7 +717,7 @@ struct NotificationsSheet: View {
                                     .font(.system(size: 22))
                                     .foregroundStyle(Color.boubaGreen)
                                     .padding(3)
-                                    .background(Color(.systemBackground), in: Circle())
+                                    .background(Color.surface, in: Circle())
                                     .offset(x: 8, y: 5)
                             }
                             .accessibilityHidden(true)

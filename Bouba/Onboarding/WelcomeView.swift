@@ -6,7 +6,7 @@ enum OnboardingRoute: Hashable {
 
 struct OnboardingBackground: View {
     var body: some View {
-        Color(.systemBackground).ignoresSafeArea()
+        Color.surface.ignoresSafeArea()
     }
 }
 
