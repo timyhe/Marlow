@@ -814,7 +814,7 @@ struct EmergencyContactsFields: View {
     @State private var phone = ""
 
     var body: some View {
-        FormGroup("Emergency contacts", footer: Text("Besides the owners. Caretakers can text or call them from Emergency info.")) {
+        FormGroup("Emergency contacts") {
             ForEach(contacts) { contact in
                 HStack(spacing: 12) {
                     InitialsAvatar(name: contact.name, size: 36)

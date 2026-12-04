@@ -76,13 +76,9 @@ struct PageTitle: View {
 
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            // Animate only the press itself, so a selection that changes on release snaps instead of fading.
-            .animation(.boubaPress) { content in
-                content
-                    .scaleEffect(configuration.isPressed ? 0.95 : 1)
-                    .opacity(configuration.isPressed ? 0.8 : 1)
-            }
+        // Held for a minimum time like the card press, so a quick tap inside a scroll view still
+        // visibly shrinks. Only the press animates, so a selection that changes on release snaps.
+        PressScale(label: configuration.label, isPressed: configuration.isPressed, scale: 0.95, dim: 0.8)
     }
 }
 
@@ -105,11 +101,14 @@ struct InstantSelectStyle: ButtonStyle {
     }
 }
 
-/// Shrinks to 0.97 while pressed. Inside a scroll view iOS reports a quick tap's press only as the finger lifts,
+/// Shrinks (to 0.97 by default) while pressed. Inside a scroll view iOS reports a quick tap's press only as the finger lifts,
 /// so the pressed look is held for a minimum time and quick taps still visibly shrink.
 private struct PressScale<Label: View>: View {
     let label: Label
     let isPressed: Bool
+    var scale: CGFloat = 0.97
+    /// Opacity while pressed; 1 keeps the label at full strength.
+    var dim: Double = 1
 
     @State private var shown = false
     @State private var pressedAt = Date.distantPast
@@ -118,7 +117,9 @@ private struct PressScale<Label: View>: View {
     var body: some View {
         label
             .animation(.boubaPress) { content in
-                content.scaleEffect(shown ? 0.97 : 1)
+                content
+                    .scaleEffect(shown ? scale : 1)
+                    .opacity(shown ? dim : 1)
             }
             .onChange(of: isPressed) { _, pressed in
                 if pressed {
@@ -1014,5 +1015,16 @@ struct SegmentedPicker<Value: Hashable>: View {
         .background(Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color(white: 0.96)))
         // Only the thumb slides; what the picker controls changes instantly.
         .animation(reduceMotion ? nil : .boubaMove, value: selection)
+    }
+}
+
+extension View {
+    /// A card of tappable icon rows. Tighter top and bottom than other cards, since the rows carry
+    /// their own padding; `top` is wider for a card that starts with content other than a row.
+    func rowCard(top: CGFloat = 8, bottom: CGFloat = 8) -> some View {
+        padding(.horizontal, 18)
+            .padding(.top, top)
+            .padding(.bottom, bottom)
+            .card(padding: 0)
     }
 }
