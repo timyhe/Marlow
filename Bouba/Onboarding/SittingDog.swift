@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - The Bouba dog, sitting by its bowl
 
-/// The mascot sitting facing front beside its kibble bowl, wagging its tail and now and then blinking.
+/// The mascot sitting facing front beside its kibble bowl, wagging its tail, blinking, and now and then glancing down at the bowl.
 /// White, with its details cut out, so whatever is behind it shows through them. The head is the
 /// shipped `dog` icon's head; the bowl is the shipped solid `bowl` icon. Explored in `design/mascot/tail-chase.html`
 /// (outside this repo), on a 120-unit canvas with the floor at y 96.5.
@@ -60,6 +60,24 @@ struct SittingDog: View {
     private static let headTilt = -9.0
     private static let neck = CGPoint(x: 60, y: 52)
     private static let gaze = CGSize(width: -0.6 * headScale, height: 0.45 * headScale)
+    /// He mostly looks out at you, and now and then glances down at the bowl. Two glances in each
+    /// loop, unevenly spaced, so it doesn't read as a metronome.
+    private static let glanceLoop = 17.0
+    private static let glanceStarts = [4.0, 12.5]
+    private static let glanceHold = 1.6       // seconds held looking at the bowl
+    private static let glanceTurn = 0.35      // seconds to look down, and to look back up
+
+    /// How far he's looking at the bowl at `t`: 0 straight ahead, 1 at the bowl.
+    private static func glance(at t: Double) -> Double {
+        let u = t.truncatingRemainder(dividingBy: glanceLoop)
+        for start in glanceStarts {
+            let x = u - start
+            guard x > 0, x < glanceHold + 2 * glanceTurn else { continue }
+            let k = min(1, x / glanceTurn, (glanceHold + 2 * glanceTurn - x) / glanceTurn)
+            return k * k * (3 - 2 * k)
+        }
+        return 0
+    }
 
     private static func draw(in g: inout GraphicsContext, size: CGSize, time t: Double) {
         let vb = viewBox
@@ -90,11 +108,12 @@ struct SittingDog: View {
             cutter.stroke(backPaws, with: white, style: round(cut * 2))
             l.fill(backPaws, with: white)
 
-            // The head tips toward the bowl and the eyes look down at it.
+            // Glancing at the bowl, the head tips toward it and the eyes look down at it.
+            let look = glance(at: t)
             let tipped = { (context: GraphicsContext) -> GraphicsContext in
                 var h = context
                 h.translateBy(x: neck.x, y: neck.y)
-                h.rotate(by: .degrees(headTilt))
+                h.rotate(by: .degrees(headTilt * look))
                 h.translateBy(x: -neck.x, y: -neck.y)
                 return h
             }
@@ -108,7 +127,7 @@ struct SittingDog: View {
             let phase = t.truncatingRemainder(dividingBy: blinkEvery) - (blinkEvery - blinkLength)
             let lid = phase > 0 ? max(0.1, abs(phase - blinkLength / 2) / (blinkLength / 2)) : 1
             for c in eyeCenters {
-                let r = eyeRadius, e = CGPoint(x: c.x + gaze.width, y: c.y + gaze.height)
+                let r = eyeRadius, e = CGPoint(x: c.x + gaze.width * look, y: c.y + gaze.height * look)
                 headCut.fill(Path(ellipseIn: CGRect(x: e.x - r, y: e.y - r * lid, width: 2 * r, height: 2 * r * lid)), with: white)
             }
         }
