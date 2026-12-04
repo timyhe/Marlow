@@ -7,6 +7,12 @@ struct CompletionToast: Identifiable, Equatable {
     let day: LocalDate
 }
 
+/// What restarts the welcome toast's timer: a new pet, or the app coming back to the foreground.
+private struct WelcomeTimer: Equatable {
+    let petID: PetID?
+    let isActive: Bool
+}
+
 /// Home screen: today's care for the selected pet.
 /// The routine sits in a two-column grid, or one long list card (set on the Me tab).
 struct ActivityView: View {
@@ -19,6 +25,9 @@ struct ActivityView: View {
     @State private var detailTask: CareTask?
     @State private var showNewTask = false
     @State private var toast: CompletionToast?
+    /// How far the completion toast has been dragged down; up drags are damped.
+    @State private var toastDrag: CGFloat = 0
+    @Environment(\.scenePhase) private var scenePhase
     /// True while the new-pet toast is on screen.
     @State private var showWelcome = false
     @State private var noteFor: CompletionToast?
@@ -215,13 +224,13 @@ struct ActivityView: View {
                            value: Calendar.current.isDateInToday(store.selectedDate))
                 .animation(reduceMotion ? .boubaFade : .boubaMove,
                            value: showsNextTaskPill)
-                .animation(reduceMotion ? .boubaFade : .boubaToast,
+                .animation(reduceMotion ? .boubaFade : (welcomePet == nil ? .boubaToastExit : .boubaToast),
                            value: welcomePet?.id)
             }
           }
             // The toast carries an action, so it stays until dismissed or the day changes.
             // Animated so it leaves by the bottom edge, like the dismiss button, instead of vanishing.
-            .onChange(of: store.selectedDate) { withAnimation(.snappy) { toast = nil } }
+            .onChange(of: store.selectedDate) { withAnimation(toastExit) { toast = nil } }
             .onChange(of: store.useNewActivityHeader) { store.activityCalendarOpen = false }
             // Completing a task is the app's main action. Only on completion, not when the toast goes away.
             .boubaFeedback(trigger: toast) { _, new in new == nil ? nil : .boubaPrimary }
@@ -229,12 +238,17 @@ struct ActivityView: View {
             .boubaFeedback(trigger: welcomePet?.id) { _, new in new == nil ? nil : .boubaPrimary }
             // The store holds the new pet until the toast has had its moment, so a remount
             // during the onboarding transition just restarts the timer instead of losing it.
-            .task(id: store.newlyAddedPetID) {
+            // The timer stops while the app is in the background and starts over on return,
+            // so leaving right after adding a pet doesn't miss the celebration.
+            .task(id: WelcomeTimer(petID: store.newlyAddedPetID, isActive: scenePhase == .active)) {
                 guard store.newlyAddedPetID != nil else { showWelcome = false; return }
-                // Let the sheet or the onboarding modal finish sliding away first.
-                try? await Task.sleep(for: .seconds(0.6))
-                guard !Task.isCancelled else { return }
-                showWelcome = true
+                guard scenePhase == .active else { return }
+                if !showWelcome {
+                    // Let the sheet or the onboarding modal finish sliding away first.
+                    try? await Task.sleep(for: .seconds(0.6))
+                    guard !Task.isCancelled else { return }
+                    showWelcome = true
+                }
                 try? await Task.sleep(for: .seconds(4))
                 guard !Task.isCancelled else { return }
                 store.newlyAddedPetID = nil
@@ -560,24 +574,31 @@ struct ActivityView: View {
     }
 
     private func undo(_ task: CareTask, on day: LocalDate) {
-        withAnimation(.snappy) {
+        withAnimation(toastExit) {
             if toast?.taskID == task.id { toast = nil }
         }
         Task { await store.undoCompletion(task.id, on: day) }
     }
 
     private func complete(_ task: CareTask, on day: LocalDate) {
-        withAnimation(.snappy) {
+        // A toast dragged partway and then replaced starts fresh, not from where the last one was left.
+        var reset = Transaction()
+        reset.disablesAnimations = true
+        withTransaction(reset) { toastDrag = 0 }
+        withAnimation(reduceMotion ? .boubaFade : .boubaToast) {
             toast = CompletionToast(taskID: task.id, day: day)
         }
         Task {
             await store.complete(task.id, on: day)
             // Refused (the reason is shown): the toast would offer a note on nothing.
             if store.occurrence(task.id, on: day)?.completedBy != store.me?.id, toast?.taskID == task.id {
-                withAnimation(.snappy) { toast = nil }
+                withAnimation(toastExit) { toast = nil }
             }
         }
     }
+
+    /// Toasts leave faster than they arrive.
+    private var toastExit: Animation { reduceMotion ? .boubaFade : .boubaToastExit }
 
     /// Sits in the grid as one more card: same corner, and sized by an invisible copy of a
     /// task card's layout so it always matches its neighbours, with or without an action button.
@@ -822,7 +843,7 @@ struct ActivityView: View {
                 Spacer(minLength: 4)
                 Button {
                     noteFor = toast
-                    withAnimation(.snappy) { self.toast = nil }
+                    withAnimation(toastExit) { self.toast = nil }
                 } label: {
                     Label(HiddenFeature.completionDetails ? "Add photo or note" : "Add a note",
                           image: HiddenFeature.completionDetails ? "camera-line" : "note-line")
@@ -834,7 +855,7 @@ struct ActivityView: View {
                 .buttonStyle(.glassProminent)
                 .tint(Color.ink)
                 Button {
-                    withAnimation(.snappy) { self.toast = nil }
+                    withAnimation(toastExit) { self.toast = nil }
                 } label: {
                     Image("cross")
                         .font(.system(size: 14, weight: .semibold))
@@ -848,6 +869,8 @@ struct ActivityView: View {
             .padding(.trailing, 2)
             .padding(.vertical, 8)
             .glassEffect(.regular, in: .capsule)
+            .offset(y: toastDrag)
+            .gesture(toastDismissDrag)
             .padding(.horizontal, 16)
             .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         }
@@ -855,6 +878,25 @@ struct ActivityView: View {
 }
 
 extension ActivityView {
+    /// Swipe the completion toast down to dismiss it. It follows the finger, and a quick flick is
+    /// enough: it goes on distance or speed. Dragging up meets growing resistance instead of a wall.
+    private var toastDismissDrag: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                let dy = value.translation.height
+                toastDrag = dy >= 0 ? dy : -pow(-dy, 0.6)
+            }
+            .onEnded { value in
+                let dy = value.translation.height
+                let speed = value.velocity.height // points per second, down is positive
+                if dy > 44 || (dy > 8 && speed > 300) {
+                    withAnimation(toastExit) { toast = nil }
+                } else {
+                    withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: 0)) { toastDrag = 0 }
+                }
+            }
+    }
+
     // MARK: Welcome toast
 
     /// The pet just created, once its toast is due.
@@ -1184,9 +1226,10 @@ struct TaskRow: View {
 /// A list row's press: a light gray wash across the row instead of a shrink.
 struct RowPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(Color.fieldFill.opacity(configuration.isPressed ? 1 : 0))
-            .animation(.boubaPress, value: configuration.isPressed)
+        HeldPress(isPressed: configuration.isPressed) { shown in
+            configuration.label
+                .animation(.boubaPress) { $0.background(Color.fieldFill.opacity(shown ? 1 : 0)) }
+        }
     }
 }
 
@@ -1223,7 +1266,14 @@ struct CardButtonStyle: ButtonStyle {
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        HeldPress(isPressed: configuration.isPressed) { shown in
+            body(configuration.label)
+                .animation(.boubaPress) { $0.scaleEffect(shown ? 0.96 : 1) }
+        }
+    }
+
+    private func body(_ label: Configuration.Label) -> some View {
+        label
             .font(font)
             .labelStyle(CardButtonLabelStyle(isDone: isDone))
             .foregroundStyle(foreground)
@@ -1234,8 +1284,6 @@ struct CardButtonStyle: ButtonStyle {
             .padding(.horizontal, 8)
             .background(fill, in: Capsule())
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.boubaPress, value: configuration.isPressed)
     }
 }
 

@@ -291,6 +291,8 @@ extension Animation {
     static let boubaMove = Animation.spring(duration: 0.25, bounce: 0)
     /// Toasts arriving. Toasts may run longer than other UI.
     static let boubaToast = Animation.spring(duration: 0.45, bounce: 0)
+    /// Toasts leaving: quicker than they arrived, since the user is done with them.
+    static let boubaToastExit = Animation.spring(duration: 0.25, bounce: 0)
     /// Full-screen changes, like onboarding sliding away.
     static let boubaScreen = Animation.spring(duration: 0.5, bounce: 0)
     /// Reduce Motion stand-in for movement: a short fade.

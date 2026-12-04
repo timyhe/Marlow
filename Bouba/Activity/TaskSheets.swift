@@ -135,7 +135,10 @@ private struct TaskDetailBody: View {
     var onUndo: () -> Void = {}
     @State private var lightbox: LightboxItem?
     /// "I'll do it" and the "on it" banner share one frame, so claiming grows the button into the banner.
+    /// Mark complete and the green "Done" banner do the same.
     @Namespace private var claimMorph
+    /// Bumped when the task is completed while the sheet is open, so the banner's check bounces once.
+    @State private var completedPop = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The button and banner cross-fade inside the shared frame; Reduce Motion keeps only the fade.
@@ -235,77 +238,91 @@ private struct TaskDetailBody: View {
     @ViewBuilder
     private func status(pet: Pet, occurrence: TaskOccurrence?, isFuture: Bool) -> some View {
         let me = store.me?.id
-        if let occurrence, let by = occurrence.completedBy {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Image("check-circle").foregroundStyle(Color.boubaGreen)
-                    Text("Done by \(by == me ? "you" : store.person(by)?.displayName ?? "someone")\(occurrence.completedAt.map { " at \($0.timeString)" } ?? "")")
-                        .font(.bouba(.subhead, .semibold))
-                        .foregroundStyle(Color.onGreenTint)
-                    Spacer(minLength: 0)
-                }
-                if !occurrence.note.isEmpty {
-                    Text(occurrence.note)
-                        .font(.boubaSecondary(.callout))
-                        .foregroundStyle(Color.onGreenTint)
-                }
-                MockCompletionDetailView(id: occurrence.id)
-                HStack(spacing: 8) {
-                    if by == me {
-                        Button(HiddenFeature.completionDetails ? "Add photo or note"
-                               : occurrence.note.isEmpty ? "Add a note" : "Edit note") { onWriteNote() }
-                    }
-                    if store.canUndo(occurrence, petID: pet.id) {
-                        Button("Mark as not done") { onUndo() }
-                    }
-                }
-                .font(.bouba(.footnote, .semibold))
-                .buttonStyle(.glass)
-            }
-            .padding(14)
-            .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        } else {
-            VStack(spacing: 10) {
-                if let by = occurrence?.claimedBy {
+        Group {
+            if let occurrence, let by = occurrence.completedBy {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
-                        if let person = store.person(by) { InitialsAvatar(person: person, size: 28) }
-                        Text(by == me ? "You're on it" : "\(store.person(by)?.displayName ?? "Someone")'s on it")
+                        Image("check-circle")
+                            .foregroundStyle(Color.boubaGreen)
+                            .symbolEffect(.bounce, options: .nonRepeating, value: completedPop)
+                        Text("Done by \(by == me ? "you" : store.person(by)?.displayName ?? "someone")\(occurrence.completedAt.map { " at \($0.timeString)" } ?? "")")
                             .font(.bouba(.subhead, .semibold))
+                            .foregroundStyle(Color.onGreenTint)
                         Spacer(minLength: 0)
-                        if by == me || store.isOwner(of: pet.id) {
-                            Button(by == me ? "I can't anymore" : "Free it up") {
-                                Task { await store.release(task.id, on: day) }
-                            }
-                            .font(.bouba(.footnote, .semibold))
-                            .buttonStyle(.glass)
+                    }
+                    if !occurrence.note.isEmpty {
+                        Text(occurrence.note)
+                            .font(.boubaSecondary(.callout))
+                            .foregroundStyle(Color.onGreenTint)
+                    }
+                    MockCompletionDetailView(id: occurrence.id)
+                    HStack(spacing: 8) {
+                        if by == me {
+                            Button(HiddenFeature.completionDetails ? "Add photo or note"
+                                   : occurrence.note.isEmpty ? "Add a note" : "Edit note") { onWriteNote() }
+                        }
+                        if store.canUndo(occurrence, petID: pet.id) {
+                            Button("Mark as not done") { onUndo() }
                         }
                     }
-                    .padding(14)
-                    .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .matchedGeometryEffect(id: "claim", in: claimMorph)
-                    .transition(claimTransition)
-                } else {
-                    // Claiming says "I'll do it", so nobody doubles up. Works for days ahead too.
-                    Button {
-                        Haptics.play(.boubaPrimary)
-                        Task { await store.claim(task.id, on: day) }
-                    } label: {
-                        Label("I'll do it", image: "hand")
-                    }
-                    // As tall as Mark complete below it, with its text and icon size.
-                    .buttonStyle(CardButtonStyle(minHeight: 67, font: .bouba(.title3)))
-                    .matchedGeometryEffect(id: "claim", in: claimMorph)
-                    .transition(claimTransition)
+                    .font(.bouba(.footnote, .semibold))
+                    .buttonStyle(.glass)
                 }
-                if !isFuture {
-                    PrimaryButton(title: "Mark complete", icon: "check-circle") {
-                        Task { await store.complete(task.id, on: day) }
+                .padding(14)
+                .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .matchedGeometryEffect(id: "complete", in: claimMorph)
+                .transition(claimTransition)
+            } else {
+                VStack(spacing: 10) {
+                    if let by = occurrence?.claimedBy {
+                        HStack(spacing: 10) {
+                            if let person = store.person(by) { InitialsAvatar(person: person, size: 28) }
+                            Text(by == me ? "You're on it" : "\(store.person(by)?.displayName ?? "Someone")'s on it")
+                                .font(.bouba(.subhead, .semibold))
+                            Spacer(minLength: 0)
+                            if by == me || store.isOwner(of: pet.id) {
+                                Button(by == me ? "I can't anymore" : "Free it up") {
+                                    Task { await store.release(task.id, on: day) }
+                                }
+                                .font(.bouba(.footnote, .semibold))
+                                .buttonStyle(.glass)
+                            }
+                        }
+                        .padding(14)
+                        .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .matchedGeometryEffect(id: "claim", in: claimMorph)
+                        .transition(claimTransition)
+                    } else {
+                        // Claiming says "I'll do it", so nobody doubles up. Works for days ahead too.
+                        Button {
+                            Haptics.play(.boubaPrimary)
+                            Task { await store.claim(task.id, on: day) }
+                        } label: {
+                            Label("I'll do it", image: "hand")
+                        }
+                        // As tall as Mark complete below it, with its text and icon size.
+                        .buttonStyle(CardButtonStyle(minHeight: 67, font: .bouba(.title3)))
+                        .matchedGeometryEffect(id: "claim", in: claimMorph)
+                        .transition(claimTransition)
+                    }
+                    if !isFuture {
+                        PrimaryButton(title: "Mark complete", icon: "check-circle") {
+                            Task { await store.complete(task.id, on: day) }
+                        }
+                        .matchedGeometryEffect(id: "complete", in: claimMorph)
+                        .transition(claimTransition)
                     }
                 }
+                // The claim lands before the server answers, so animate on the state itself: claiming,
+                // "I can't anymore" and someone else picking it up all morph the same way.
+                .animation(reduceMotion ? .boubaFade : .spring(duration: 0.35, bounce: 0), value: occurrence?.claimedBy)
             }
-            // The claim lands before the server answers, so animate on the state itself: claiming,
-            // "I can't anymore" and someone else picking it up all morph the same way.
-            .animation(reduceMotion ? .boubaFade : .spring(duration: 0.35, bounce: 0), value: occurrence?.claimedBy)
+        }
+        // Completing grows Mark complete into the green banner; Mark as not done shrinks it back.
+        // Like claiming, the change lands before the server answers, so animate on the state itself.
+        .animation(reduceMotion ? .boubaFade : .spring(duration: 0.4, bounce: 0), value: occurrence?.completedBy)
+        .onChange(of: occurrence?.completedBy) { old, new in
+            if old == nil, new != nil, !reduceMotion { completedPop += 1 }
         }
     }
 }
