@@ -20,9 +20,13 @@ struct WelcomeView: View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 Spacer()
-                SittingDog()
-                    .frame(width: SittingDog.welcomeWidth)
-                    .offset(y: SittingDog.welcomeDrop)
+                // The rings circle above the dog's head; the dog sits low, in front of them.
+                OrbitHero {
+                    SittingDog()
+                        .frame(width: SittingDog.welcomeWidth)
+                        .offset(y: SittingDog.welcomeDrop)
+                }
+                .offset(y: 40)
                 Spacer()
 
                 // Title and tagline sit right on top of the button.
@@ -82,6 +86,85 @@ struct WelcomeView: View {
     }
 
 }
+
+/// Two rings of pet icons drifting in opposite directions round whatever sits in the middle.
+struct OrbitHero<Center: View>: View {
+    @ViewBuilder var center: Center
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Orbiter {
+        let symbol: String
+        let color: Color
+        let size: CGFloat
+        let radius: CGFloat
+        let phase: Double   // starting angle, radians
+        let speed: Double   // radians per second; negative runs the other way
+    }
+
+    private static var purple: Color { Color(red: 0.56, green: 0.40, blue: 0.95) }
+
+    // Inner ring drifts one way, outer ring the other.
+    private let orbiters: [Orbiter] = {
+        let inner: [(String, Color)] = [
+            ("cat", .teal),
+            ("ball", purple),
+            ("fish", .blue),
+            ("heart", .pink),
+        ]
+        let outer: [(String, Color)] = [
+            ("bird", .yellow),
+            ("paw", .boubaOrange),
+            ("rabbit", .mint),
+            ("carrot", .orange),
+            ("tortoise", .green),
+            ("drop", .cyan),
+            ("leaf", .indigo),
+        ]
+        return inner.enumerated().map { i, item in
+            Orbiter(symbol: item.0, color: item.1, size: 50, radius: 104,
+                    phase: Double(i) / Double(inner.count) * 2 * .pi, speed: 0.22)
+        } + outer.enumerated().map { i, item in
+            Orbiter(symbol: item.0, color: item.1, size: 42, radius: 162,
+                    phase: (Double(i) + 0.5) / Double(outer.count) * 2 * .pi, speed: -0.14)
+        }
+    }()
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            ZStack {
+                ForEach([104.0, 162.0], id: \.self) { r in
+                    Circle()
+                        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                        .frame(width: r * 2, height: r * 2)
+                }
+
+                ForEach(orbiters.indices, id: \.self) { i in
+                    let o = orbiters[i]
+                    let angle = o.phase + t * o.speed
+                    Self.bubble(o.symbol, color: o.color, size: o.size)
+                        .offset(x: cos(angle) * o.radius, y: sin(angle) * o.radius)
+                }
+
+                // In front, so the icons pass behind it.
+                center
+            }
+        }
+        .frame(height: 370)
+        .accessibilityHidden(true)
+    }
+
+    private static func bubble(_ symbol: String, color: Color, size: CGFloat) -> some View {
+        Image(symbol)
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(color, in: Circle())
+            .overlay(Circle().strokeBorder(.white, lineWidth: size > 60 ? 4 : 3))
+    }
+}
+
+// MARK: -
 
 extension AppStore {
     /// Where someone signed in but without a pet goes next. The choice comes before any invites,
