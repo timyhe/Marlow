@@ -24,7 +24,7 @@ struct SittingDog: View {
     /// The dog, centred on its midline (x 60), with room for the tail's swing.
     static let viewBox = CGRect(x: 13, y: 16, width: 94, height: 83)
 
-    private static let line: CGFloat = 2.0           // outline width
+    private static let line: CGFloat = 1.25          // outline width, about 3 pt at the welcome size
     private static let ink = Color(red: 31 / 255, green: 27 / 255, blue: 36 / 255)
     private static let headScale: CGFloat = 2.35
     /// The 24-unit icon canvas, set at `headScale` with its middle at (60, 37).
