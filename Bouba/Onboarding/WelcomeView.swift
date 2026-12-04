@@ -74,11 +74,11 @@ struct WelcomeLayout: View {
             VStack(spacing: 0) {
                 // Title and tagline sit right on top of the button.
                 VStack(spacing: 8) {
-                    // Wordmark: Black (900), 98% line height, -2% tracking.
+                    // Wordmark: Black (900), 100% line height, -2% tracking.
                     Text("Bouba")
                         .font(.bouba(.display, .black))
                         .tracking(BoubaTextStyle.display.size * -0.02)
-                        .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.98))
+                        .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize))
                         // The orange of the dog's ears: 3.3:1 on white, enough for text this large.
                         .foregroundStyle(Color.boubaOrangeShade)
                     Text("Everything your pet needs,\nin good hands.")
