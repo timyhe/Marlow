@@ -606,9 +606,11 @@ struct ActivityView: View {
         .buttonStyle(PressableStyle())
     }
 
-    /// The room below the header, so the empty state sits in the middle of the visible page.
+    /// Everything below the header down to the tab bar, so the empty state sits in the middle of
+    /// what's visible. It reaches into the page's 40pt bottom padding (taken back below) rather
+    /// than stopping above it, which left the block sitting 20pt high.
     private var emptyStateHeight: CGFloat {
-        max(0, viewportHeight - headerHeight - 16 - 40)
+        max(0, viewportHeight - headerHeight - 16)
     }
 
     private var emptyState: some View {
@@ -626,6 +628,8 @@ struct ActivityView: View {
                 .font(.boubaSecondary(.body))
                 .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
+                // Its line wrapping is laid out once, not animated in when a swipe lands on this day.
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
                 .padding(.horizontal, 24)
             if store.isOwner {
@@ -634,9 +638,12 @@ struct ActivityView: View {
                     .padding(.top, 24)
             }
         }
+        // Nothing in here animates: a swipe or slide moves the whole day, and the text
+        // shouldn't animate in on its own once it lands.
+        .transaction { $0.animation = nil }
         .frame(maxWidth: .infinity, minHeight: emptyStateHeight)
-        // Lifted a touch above true center, where the eye expects the middle to be.
-        .padding(.bottom, emptyStateHeight > 0 ? 24 : 0)
+        // Takes back the page's bottom padding so the page doesn't scroll for an empty day.
+        .padding(.bottom, emptyStateHeight > 0 ? -40 : 0)
     }
 
     // MARK: Next task
@@ -1498,7 +1505,7 @@ private struct CutoutShape: Shape {
 }
 
 /// The empty state's picture: a walk, food and pills tile tumbled into a little pile, each cut out
-/// of the page by a 4pt ring so the overlaps read.
+/// of the page by a 4pt ring in the page's own color so the overlaps read.
 private struct TaskPile: View {
     private let size: CGFloat = 64
     private let ring: CGFloat = 4
@@ -1519,7 +1526,7 @@ private struct TaskPile: View {
                     .frame(width: size, height: size)
                     .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
                     .padding(ring)
-                    .background(Color.surface,
+                    .background(Color.pageBackground,
                                 in: RoundedRectangle(cornerRadius: size * 0.3 + ring, style: .continuous))
                     .rotationEffect(.degrees(tile.angle))
                     .offset(x: tile.x, y: tile.y)

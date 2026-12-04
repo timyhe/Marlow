@@ -25,7 +25,11 @@ struct WelcomeView: View {
 
                 // Title and tagline sit right on top of the button.
                 VStack(spacing: 8) {
-                    Text("Bouba").boubaFont(.display)
+                    // Wordmark: Black (900), 95% line height, -2% tracking.
+                    Text("Bouba")
+                        .font(.bouba(.display, .black))
+                        .tracking(BoubaTextStyle.display.size * -0.02)
+                        .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.95))
                     Text("Everything your pet needs,\nin good hands.")
                         .font(.boubaSecondary(.title3))
                         .foregroundStyle(Color.textSecondary)

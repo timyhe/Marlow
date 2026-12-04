@@ -30,8 +30,8 @@ struct PetProfileView: View {
                     if !pet.mustNotEat.isEmpty {
                         InfoCard(title: "") {
                             Text("\(pet.name) can't eat...")
-                                .font(.boubaSecondary(.subhead))
-                                .foregroundStyle(Color.textTertiary)
+                                .font(.bouba(.callout, .semibold))  // Same as the Vet / Vet phone labels.
+                                .foregroundStyle(Color.textSecondary)
                             FlowLayout {
                                 ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText) }
                             }

@@ -93,6 +93,7 @@ private struct DebugPanel: View {
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel("Close debug panel")
             }
+            .padding(.horizontal, 20)
 
             ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -125,11 +126,12 @@ private struct DebugPanel: View {
             #endif
             }
             .padding(.bottom, 24)
+            // Inside the scroll view, so it clips at the panel's edge rather than 20pt in: the
+            // toggles draw a little past their own frame and were being cut off.
+            .padding(.horizontal, 20)
             }
             .scrollIndicators(.hidden)
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 20)
         .padding(.top, 8)
         .frame(width: DebugPanelHost.width)
         .frame(maxHeight: .infinity, alignment: .top)
