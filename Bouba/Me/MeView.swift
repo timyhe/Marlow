@@ -293,20 +293,18 @@ private struct EditProfileView: View {
                             .onSubmit(save)
                             .font(.bouba(.title3))
                             .fieldStyle()
-                        Text(error ?? "Everyone you care for pets with sees this.")
-                            .font(.boubaSecondary(.footnote))
-                            .foregroundStyle(error == nil ? Color.textSecondary : Color.dangerText)
-                            .padding(.horizontal, 4)
+                        if let error {
+                            Text(error)
+                                .font(.boubaSecondary(.footnote))
+                                .foregroundStyle(Color.dangerText)
+                                .padding(.horizontal, 4)
+                        }
                     }
 
                     if HiddenFeature.phoneChange {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Phone number").font(.bouba(.body, .semibold))
                         SignInPhoneField(text: $phone, focused: $phoneFocused)
-                        Text(phoneChanged ? "We'll text a code to your new number to confirm it." : "Used to sign in.")
-                            .font(.boubaSecondary(.footnote))
-                            .foregroundStyle(Color.textSecondary)
-                            .padding(.horizontal, 4)
                     }
                     }
 
@@ -643,16 +641,5 @@ private extension AppAppearance {
         case .dark: "moon"
         case .system: "smartphone"
         }
-    }
-}
-
-private extension View {
-    /// A card of tappable icon rows. Tighter top and bottom than other cards, since the rows carry
-    /// their own padding; `top` is wider for a card that starts with content other than a row.
-    func rowCard(top: CGFloat = 8, bottom: CGFloat = 8) -> some View {
-        padding(.horizontal, 18)
-            .padding(.top, top)
-            .padding(.bottom, bottom)
-            .card(padding: 0)
     }
 }

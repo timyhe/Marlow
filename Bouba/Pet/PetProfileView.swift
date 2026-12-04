@@ -144,27 +144,28 @@ struct PetProfileView: View {
             .layoutPriority(1)
     }
 
-    /// The photo, with a small gray pencil badge in the corner for owners.
-    private func avatar(_ pet: Pet) -> some View {
-        PetAvatar(pet: pet, size: 72)
-            .overlay(alignment: .bottomTrailing) {
-                if store.isOwner {
-                    Button { showEdit = true } label: {
+    /// The photo, with a small gray pencil badge in the corner for owners. For an owner the whole
+    /// photo is the button, so a tap anywhere on it opens Edit, not just on the badge.
+    @ViewBuilder private func avatar(_ pet: Pet) -> some View {
+        if store.isOwner {
+            Button { showEdit = true } label: {
+                PetAvatar(pet: pet, size: 72)
+                    .overlay(alignment: .bottomTrailing) {
                         Image("pencil")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.primary)
                             .frame(width: 34, height: 34)
                             .background(Color.fieldFill, in: Circle())
                             .overlay(Circle().strokeBorder(Color.pageBackground, lineWidth: 3))
-                            // A 44pt tap target around the 34pt badge.
-                            .frame(width: 44, height: 44)
-                            .contentShape(Circle())
+                            // Same spot as before: centered 12pt in and 14pt up from the corner.
+                            .offset(x: 5, y: 3)
                     }
-                    .buttonStyle(PressableStyle())
-                    .offset(x: 10, y: 8)
-                    .accessibilityLabel("Edit \(pet.name)'s photo and details")
-                }
             }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Edit \(pet.name)'s photo and details")
+        } else {
+            PetAvatar(pet: pet, size: 72)
+        }
     }
 
     /// A small gray pill with gray text, e.g. "8 years old".
@@ -250,7 +251,6 @@ struct EditPetSheet: View {
     @State private var notes: [EditableNote]
     @State private var photoItem: PhotosPickerItem?
     @State private var photo: UIImage?
-    @State private var newAvoid = ""
     /// MOCK DATA: saved to AppStore.mockVetPermissions on this phone, not to Supabase.
     @State private var permission: VetPermission = .callFirst
     @State private var loadedPermission = false
@@ -268,7 +268,10 @@ struct EditPetSheet: View {
     init(pet: Pet) {
         _draft = State(initialValue: pet)
         _age = State(initialValue: pet.ageYears)
-        _notes = State(initialValue: pet.notes.map { EditableNote(title: $0.title, body: $0.body) })
+        // With no notes yet, About opens with one blank title and details block ready to fill in.
+        // Blank notes are dropped on save.
+        let notes = pet.notes.map { EditableNote(title: $0.title, body: $0.body) }
+        _notes = State(initialValue: notes.isEmpty ? [EditableNote(title: "", body: "")] : notes)
         originalAge = pet.ageYears
     }
 
@@ -290,7 +293,8 @@ struct EditPetSheet: View {
                         Text("Change photo").font(.bouba(.footnote, .semibold))
                     }
                 }
-                .buttonStyle(CardPressStyle())
+                // The same press as the photo on Edit profile.
+                .buttonStyle(PressableStyle())
                 .frame(maxWidth: .infinity)
 
                 FormGroup("") {
@@ -306,97 +310,15 @@ struct EditPetSheet: View {
                             .accessibilityValue("\(age) year\(age == 1 ? "" : "s")")
                             .formRow()
                         FormDivider()
-                        SegmentedPicker(selection: $draft.size, options: PetSize.choices.map { ($0.label, $0) })
-                            .formRow()
+                        sizeRow
                     }
+                    // 16pt below Breed: the group's 10pt spacing plus 6.
+                    .padding(.top, 6)
                 }
 
-                FormGroup("About") {
-                    ForEach($notes) { $note in
-                        VStack(spacing: 8) {
-                            HStack(spacing: 8) {
-                                TextField("Title", text: $note.title)
-                                    .font(.bouba(.callout, .semibold))
-                                    .fieldStyle()
-                                Button {
-                                    withAnimation { notes.removeAll { $0.id == note.id } }
-                                } label: {
-                                    Image("trash")
-                                        .font(.system(size: 18))
-                                        .foregroundStyle(Color.textSecondary)
-                                        .frame(width: 44, height: 44)
-                                }
-                                .accessibilityLabel("Remove note")
-                            }
-                            TextField("Details", text: $note.body, axis: .vertical)
-                                .lineLimit(3...8)
-                                .fieldStyle()
-                        }
-                        .padding(.bottom, 6)
-                        .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
-                    }
-                    Button {
-                        withAnimation { notes.append(EditableNote(title: "", body: "")) }
-                    } label: {
-                        Label("Add note", image: "plus")
-                            .font(.bouba(.callout, .semibold))
-                            .foregroundStyle(Color.boubaOrange)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(PressableStyle())
-                }
-
-                FormGroup("Must not eat") {
-                    if !draft.mustNotEat.isEmpty {
-                        FlowLayout {
-                            ForEach(draft.mustNotEat, id: \.self) { item in
-                                Chip(label: item, symbol: "cross", isSelected: true, tint: .dangerText, selectedText: .dangerText) {
-                                    withAnimation { draft.mustNotEat.removeAll { $0 == item } }
-                                }
-                                .transition(.scale(scale: 0.6).combined(with: .opacity))
-                            }
-                        }
-                    }
-                    HStack(spacing: 8) {
-                        TextField("Add a food", text: $newAvoid)
-                            .onSubmit(addAvoid)
-                            .fieldStyle()
-                        Button("Add", action: addAvoid)
-                            .font(.bouba(.callout, .semibold))
-                            .buttonStyle(.glass)
-                            .controlSize(.large)
-                            .disabled(newAvoid.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                }
-
-                // MOCK DATA: on this phone only (AppStore.mockPetHomes over AppStore.mockSharedHome).
-                if HiddenFeature.homeAccess {
-                FormGroup("Getting in",
-                          footer: Text("Starts from the shared details on the Me tab. Change a field to set it for \(draft.name) only, or clear it to go back to the shared one.")) {
-                    HomeAccessFields(home: $home)
-                }
-                }
-
-                FormGroup("",
-                          footer: Text("Caretakers find this under Emergency info on the Activity screen.")) {
-                    TextField("Clinic name", text: $draft.vetClinic).labeledField("Vet clinic")
-                    TextField("(555) 555-5555", text: $draft.vetPhone)
-                        .keyboardType(.phonePad)
-                        .labeledField("Vet phone")
-                    TextField("Street, city", text: $draft.vetAddress).labeledField("Vet address")
-                    TextField("Conditions, allergies, meds", text: $draft.medical, axis: .vertical)
-                        .lineLimit(3...8)
-                        .labeledField("Medical notes")
-                    if HiddenFeature.vetPermission {
-                        VetPermissionPicker(petName: draft.name, selection: $permission)
-                            .padding(.vertical, 6)
-                    }
-                }
-
-                if HiddenFeature.emergencyContacts {
-                    EmergencyContactsFields(contacts: $contacts)
-                }
+                infoCard
+                    // 16pt below the species card, tighter than the form's 24pt section gap.
+                    .padding(.top, -8)
             }
             .onAppear(perform: loadPermission)
             .navigationTitle("Edit \(draft.name)")
@@ -407,9 +329,23 @@ struct EditPetSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", icon: "check", action: save)
-                        .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(!canSave)
                         .tint(Color.boubaOrange)
                 }
+            }
+            .navigationDestination(for: InfoPage.self) { page in
+                InfoPageView(page: page, draft: $draft, notes: $notes, home: $home,
+                             permission: $permission, contacts: $contacts)
+                    .navigationTitle(page.title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    // The same check as the main page: saves everything and closes the sheet.
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save", icon: "check", action: save)
+                                .disabled(!canSave)
+                                .tint(Color.boubaOrange)
+                        }
+                    }
             }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
@@ -420,6 +356,208 @@ struct EditPetSheet: View {
                     }
                 }
             }
+        }
+    }
+
+    /// The pages behind the rows in `infoCard`, each pushed inside the sheet.
+    private enum InfoPage: Hashable {
+        case about, mustNotEat, gettingIn, emergency
+
+        var title: String {
+            switch self {
+            case .about: "About"
+            case .mustNotEat: "Must not eat"
+            case .gettingIn: "Getting in"
+            case .emergency: "Emergency info"
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .about: "note"
+            case .mustNotEat: "cross-circle"
+            case .gettingIn: "door-open"
+            case .emergency: "warning"
+            }
+        }
+    }
+
+    /// Notes with a title or details, so the blank starter block isn't counted.
+    private var filledNotes: Int {
+        notes.filter { !$0.title.trimmingCharacters(in: .whitespaces).isEmpty
+            || !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
+    }
+
+    private var canSave: Bool { !draft.name.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// About, Must not eat, Getting in and Emergency info as rows, like the Me tab's Theme card.
+    private var infoCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            pageRow(.about, value: filledNotes == 0 ? nil : "\(filledNotes)")
+            Hairline()
+            pageRow(.mustNotEat, value: draft.mustNotEat.isEmpty ? nil : "\(draft.mustNotEat.count)")
+            // MOCK DATA: on this phone only (AppStore.mockPetHomes over AppStore.mockSharedHome).
+            if HiddenFeature.homeAccess {
+                Hairline()
+                pageRow(.gettingIn)
+            }
+            Hairline()
+            pageRow(.emergency)
+        }
+        .rowCard(bottom: 10)
+    }
+
+    private func pageRow(_ page: InfoPage, value: String? = nil) -> some View {
+        NavigationLink(value: page) {
+            HStack(spacing: InfoCardMetrics.gap) {
+                Image(page.icon)
+                    .font(.system(size: 21, weight: .semibold))
+                    .frame(width: InfoCardMetrics.iconColumn)
+                    .foregroundStyle(Color.textTertiary)
+                Text(page.title).font(.bouba(.body, .semibold))
+                Spacer(minLength: 8)
+                if let value {
+                    Text(value)
+                        .font(.boubaSecondary(.body))
+                        .foregroundStyle(Color.textSecondary)
+                }
+                Image("chevron-right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 6)
+            .foregroundStyle(Color.primary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardPressStyle())
+    }
+
+    /// One page behind a row in `infoCard`. Its own view reading through bindings, so it redraws
+    /// as the sheet's state changes (a destination closure reading @State directly can lag).
+    private struct InfoPageView: View {
+        let page: InfoPage
+        @Binding var draft: Pet
+        @Binding var notes: [EditableNote]
+        @Binding var home: HomeAccess
+        @Binding var permission: VetPermission
+        @Binding var contacts: [MockContact]
+        @State private var newAvoid = ""
+
+        var body: some View {
+            SheetForm {
+                switch page {
+                case .about:
+                    FormGroup("") {
+                        ForEach($notes) { $note in
+                            VStack(spacing: 8) {
+                                HStack(spacing: 8) {
+                                    TextField("Title", text: $note.title)
+                                        .font(.bouba(.callout, .semibold))
+                                        .fieldStyle()
+                                    Button {
+                                        withAnimation { notes.removeAll { $0.id == note.id } }
+                                    } label: {
+                                        Image("trash")
+                                            .font(.system(size: 18))
+                                            .foregroundStyle(Color.textSecondary)
+                                            .frame(width: 44, height: 44)
+                                    }
+                                    .accessibilityLabel("Remove note")
+                                }
+                                TextField("Details", text: $note.body, axis: .vertical)
+                                    .lineLimit(3...8)
+                                    .fieldStyle()
+                            }
+                            .padding(.bottom, 6)
+                            .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
+                        }
+                        Button {
+                            withAnimation { notes.append(EditableNote(title: "", body: "")) }
+                        } label: {
+                            Label("Add note", image: "plus")
+                                .font(.bouba(.callout, .semibold))
+                                .foregroundStyle(Color.boubaOrange)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 6)
+                        }
+                        .buttonStyle(PressableStyle())
+                    }
+                case .mustNotEat:
+                    FormGroup("") {
+                        HStack(spacing: 8) {
+                            TextField("Add a food", text: $newAvoid)
+                                .onSubmit(addAvoid)
+                                .fieldStyle()
+                            Button("Add", action: addAvoid)
+                                .font(.bouba(.callout, .semibold))
+                                .buttonStyle(.glass)
+                                .controlSize(.large)
+                                .disabled(newAvoid.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                        if !draft.mustNotEat.isEmpty {
+                            FlowLayout {
+                                ForEach(draft.mustNotEat, id: \.self) { item in
+                                    avoidPill(item)
+                                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                                }
+                            }
+                            .padding(.top, 6)
+                        }
+                    }
+                case .gettingIn:
+                    FormGroup("") {
+                        HomeAccessFields(home: $home)
+                    }
+                case .emergency:
+                    FormGroup("") {
+                        TextField("Clinic name", text: $draft.vetClinic).labeledField("Vet clinic")
+                        TextField("(555) 555-5555", text: $draft.vetPhone)
+                            .keyboardType(.phonePad)
+                            .labeledField("Vet phone")
+                        TextField("Street, city", text: $draft.vetAddress).labeledField("Vet address")
+                        TextField("Conditions, allergies, meds", text: $draft.medical, axis: .vertical)
+                            .lineLimit(3...8)
+                            .labeledField("Medical notes")
+                        if HiddenFeature.vetPermission {
+                            VetPermissionPicker(petName: draft.name, selection: $permission)
+                                .padding(.vertical, 6)
+                        }
+                    }
+                    if HiddenFeature.emergencyContacts {
+                        EmergencyContactsFields(contacts: $contacts)
+                    }
+                }
+            }
+        }
+
+        /// A food as a red pill, with a circled x tucked into its right end that removes it.
+        private func avoidPill(_ item: String) -> some View {
+            Button {
+                withAnimation { draft.mustNotEat.removeAll { $0 == item } }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(item).font(.bouba(.subhead, .semibold))
+                    Image("cross-circle").font(.system(size: 22))
+                }
+                .foregroundStyle(Color.dangerText)
+                // The right inset matches the top and bottom (less the glyph's own bearing),
+                // so the round x sits concentric with the pill's end.
+                .padding(.leading, 14)
+                .padding(.trailing, 6)
+                .padding(.vertical, 7)
+                .background(Color.dangerText.opacity(0.14), in: Capsule())
+                .overlay { Capsule().strokeBorder(Color.dangerText, lineWidth: 1.5) }
+                .contentShape(Capsule())
+            }
+            .buttonStyle(CardPressStyle())
+            .accessibilityLabel("Remove \(item)")
+        }
+
+        private func addAvoid() {
+            let trimmed = newAvoid.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty, !draft.mustNotEat.contains(trimmed) else { newAvoid = ""; return }
+            withAnimation { draft.mustNotEat.append(trimmed) }
+            newAvoid = ""
         }
     }
 
@@ -447,6 +585,29 @@ struct EditPetSheet: View {
         .formRow()
     }
 
+    /// Size as a menu row, drawn like `speciesRow` (without an icon, since sizes have none).
+    private var sizeRow: some View {
+        HStack {
+            Text("Size")
+            Spacer(minLength: 8)
+            Menu {
+                Picker("Size", selection: $draft.size) {
+                    ForEach(PetSize.choices, id: \.self) { Text($0.label).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Text(draft.size.label)
+                    Image("chevron-up-down").font(.system(size: 13, weight: .semibold))
+                }
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Size")
+            .accessibilityValue(draft.size.label)
+        }
+        .formRow()
+    }
+
     private func save() {
         var pet = draft
         pet.name = pet.name.trimmingCharacters(in: .whitespaces)
@@ -467,12 +628,5 @@ struct EditPetSheet: View {
         }
         dismiss()
         Task { await store.updatePet(pet, photo: photo) }
-    }
-
-    private func addAvoid() {
-        let trimmed = newAvoid.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, !draft.mustNotEat.contains(trimmed) else { newAvoid = ""; return }
-        withAnimation { draft.mustNotEat.append(trimmed) }
-        newAvoid = ""
     }
 }

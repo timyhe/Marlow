@@ -393,10 +393,6 @@ struct TaskEditorSheet: View {
                     .boubaFeedback(.boubaSelect, trigger: kind)
                 }
 
-                FormGroup("") {
-                    TextField("Walk, Breakfast…", text: $title).labeledField("Name")
-                }
-
                 FormCard("Time") {
                     DatePicker("Daily at", selection: $time, displayedComponents: .hourAndMinute)
                         .formRow()
@@ -409,6 +405,10 @@ struct TaskEditorSheet: View {
                         .tint(Color.toggleTint)
                         .formRow()
                     }
+                }
+
+                FormGroup("") {
+                    TextField("Walk, Breakfast…", text: $title).labeledField("Name")
                 }
 
                 if HiddenFeature.taskTiming, taskID != nil {
