@@ -18,47 +18,9 @@ struct WelcomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 0) {
-                Spacer()
-                SittingDog()
-                    .frame(width: SittingDog.welcomeWidth)
-                    .offset(y: SittingDog.welcomeDrop)
-                Spacer()
-
-                // Title and tagline sit right on top of the button.
-                VStack(spacing: 8) {
-                    // Wordmark: Black (900), 95% line height, -2% tracking.
-                    Text("Bouba")
-                        .font(.bouba(.display, .black))
-                        .tracking(BoubaTextStyle.display.size * -0.02)
-                        .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.95))
-                    Text("Everything your pet needs,\nin good hands.")
-                        .font(.boubaSecondary(.title3))
-                        .foregroundStyle(.white.opacity(0.9))
-                        .multilineTextAlignment(.center)
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 28)
-
-                VStack(spacing: 12) {
-                    // White on the orange screen, its title in the dark brand orange (5.6:1 on white).
-                    PrimaryButton(title: "Continue", tint: .white,
-                                  foreground: Color(red: 179 / 255, green: 66 / 255, blue: 0)) {
-                        path.append(store.isSignedIn ? store.nextSignUpStep : .phone)
-                    }
-
-                    Text("By continuing you agree to Bouba's Terms & Privacy Policy.")
-                        .font(.boubaSecondary(.footnote))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 4)
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 12)
+            WelcomeLayout {
+                path.append(store.isSignedIn ? store.nextSignUpStep : .phone)
             }
-            // The whole welcome screen is brand orange, in dark mode too; the wordmark and text are white on it.
-            .foregroundStyle(.white)
-            .background(Color.boubaOrange.ignoresSafeArea())
             // Warm the haptic engine so the first tap doesn't pay for starting it.
             .onAppear { Haptics.prepare() }
             .navigationDestination(for: OnboardingRoute.self) { route in
@@ -85,6 +47,180 @@ struct WelcomeView: View {
     }
 
 }
+
+/// The welcome screen's layout: the dog in its rings, then the wordmark, tagline and Continue button over a fade.
+/// The launch screen shows it too, with the words and button hidden but still taking their room, so the dog and
+/// rings sit exactly where the welcome screen will have them.
+struct WelcomeLayout: View {
+    var showsText = true
+    var onContinue: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            // The rings circle wide of the dog and run on down behind the text, fading out under it.
+            // An overlay, so the rings, wider than the screen, don't widen the layout.
+            Color.clear
+                .frame(height: 370)
+                .overlay {
+                    OrbitHero {
+                        SittingDog()
+                            .frame(width: SittingDog.welcomeWidth)
+                    }
+                    .offset(y: SittingDog.welcomeDrop)
+                }
+            Spacer()
+
+            VStack(spacing: 0) {
+                // Title and tagline sit right on top of the button.
+                VStack(spacing: 8) {
+                    // Wordmark: Black (900), 100% line height, -2% tracking.
+                    Text("Bouba")
+                        .font(.bouba(.display, .black))
+                        .tracking(BoubaTextStyle.display.size * -0.02)
+                        .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize))
+                        // The orange of the dog's ears: 3.3:1 on white, enough for text this large.
+                        .foregroundStyle(Color.boubaOrangeShade)
+                    Text("Everything your pet needs,\nin good hands.")
+                        .font(.boubaSecondary(.title3))
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 28)
+
+                VStack(spacing: 12) {
+                    PrimaryButton(title: "Continue", action: onContinue)
+
+                    Text("By continuing you agree to Bouba's Terms & Privacy Policy.")
+                        .font(.boubaSecondary(.footnote))
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 4)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 12)
+            }
+            .opacity(showsText ? 1 : 0)
+            .accessibilityHidden(!showsText)
+            .background { WelcomeFade() }
+        }
+        // Plain background; the dog, its rings and the button carry the colour.
+        .background(OnboardingBackground())
+    }
+}
+
+/// Two rings of pet icons drifting in opposite directions round whatever sits in the middle.
+struct OrbitHero<Center: View>: View {
+    @ViewBuilder var center: Center
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Orbiter {
+        let symbol: String
+        let color: Color
+        let size: CGFloat
+        let radius: CGFloat
+        let phase: Double   // starting angle, radians
+        let speed: Double   // radians per second; negative runs the other way
+    }
+
+    private static var purple: Color { Color(red: 0.56, green: 0.40, blue: 0.95) }
+
+    /// Wide enough that the inner ring's icons clear the sitting dog's paws and ears.
+    private static var innerRadius: CGFloat { 155 }
+    private static var outerRadius: CGFloat { 250 }
+
+    // Inner ring drifts one way, outer ring the other, both icons moving about 23 points a second.
+    private let orbiters: [Orbiter] = {
+        // About 140 points apart round each ring, colours spread so neighbours differ.
+        let inner: [(String, Color)] = [
+            ("cat", .teal),
+            ("bone", .red),
+            ("ball", purple),
+            ("walk", .green),
+            ("fish", .blue),
+            ("bowl", .foodBrown),
+            ("heart", .pink),
+        ]
+        let outer: [(String, Color)] = [
+            ("bird", .yellow),
+            ("paw", .boubaOrange),
+            ("rabbit", .mint),
+            ("pill", .red),
+            ("tortoise", .green),
+            ("comb", purple),
+            ("carrot", .orange),
+            ("drop", .cyan),
+            ("star", .yellow),
+            ("leaf", .indigo),
+            ("house", .blue),
+        ]
+        return inner.enumerated().map { i, item in
+            Orbiter(symbol: item.0, color: item.1, size: 50, radius: Self.innerRadius,
+                    phase: Double(i) / Double(inner.count) * 2 * .pi, speed: 23 / Self.innerRadius)
+        } + outer.enumerated().map { i, item in
+            Orbiter(symbol: item.0, color: item.1, size: 42, radius: Self.outerRadius,
+                    phase: (Double(i) + 0.5) / Double(outer.count) * 2 * .pi, speed: -23 / Self.outerRadius)
+        }
+    }()
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            ZStack {
+                ForEach([Self.innerRadius, Self.outerRadius], id: \.self) { r in
+                    Circle()
+                        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                        .frame(width: r * 2, height: r * 2)
+                }
+
+                ForEach(orbiters.indices, id: \.self) { i in
+                    let o = orbiters[i]
+                    let angle = o.phase + t * o.speed
+                    Self.bubble(o.symbol, color: o.color, size: o.size)
+                        .offset(x: cos(angle) * o.radius, y: sin(angle) * o.radius)
+                }
+
+                // In front, so the icons pass behind it.
+                center
+            }
+        }
+        .frame(height: 370)
+        .accessibilityHidden(true)
+    }
+
+    private static func bubble(_ symbol: String, color: Color, size: CGFloat) -> some View {
+        Image(symbol)
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(color, in: Circle())
+            .overlay(Circle().strokeBorder(.white, lineWidth: size > 60 ? 4 : 3))
+    }
+}
+
+/// Behind the welcome text and button: the page colour, blurring and fading in from above,
+/// so the rings run down into it instead of crossing the words.
+private struct WelcomeFade: View {
+    private let reach: CGFloat = 80   // how far above the text the fade starts
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)],
+                                     startPoint: .top, endPoint: .bottom))
+            LinearGradient(stops: [.init(color: Color.surface.opacity(0), location: 0),
+                                   .init(color: Color.surface.opacity(0.9), location: 0.35),
+                                   .init(color: Color.surface, location: 0.55)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .padding(.top, -reach)
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: -
 
 extension AppStore {
     /// Where someone signed in but without a pet goes next. The choice comes before any invites,

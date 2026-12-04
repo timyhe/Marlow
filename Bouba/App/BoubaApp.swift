@@ -130,15 +130,15 @@ struct RootView: View {
     }
 }
 
-/// Shown for the moment it takes to find a stored session and load it: the welcome screen's orange and dog.
+/// Shown for the moment it takes to find a stored session and load it: the welcome screen's dog and rings, in
+/// the same place, so going on to the welcome screen just brings in its words and button.
 private struct LaunchView: View {
     var body: some View {
-        ZStack {
-            Color.boubaOrange.ignoresSafeArea()
-            SittingDog()
-                .frame(width: SittingDog.welcomeWidth)
-                .offset(y: SittingDog.welcomeDrop)
+        // In a navigation stack like the welcome screen's, so both lay out in the same space.
+        NavigationStack {
+            WelcomeLayout(showsText: false)
         }
+        .allowsHitTesting(false)
     }
 }
 

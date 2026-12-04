@@ -176,6 +176,9 @@ extension ShapeStyle where Self == Color {
     /// (outlines, checkmarks, selected icons) and brand moments.
     /// About 2.5:1 on white, so never for text or behind white text.
     static var boubaOrange: Color { Color(red: 1.0, green: 0.498, blue: 0.227) }
+    /// A deeper shade of brand orange, #E8642A: the mascot's ears, haunches and tail, and the welcome wordmark.
+    /// 3.3:1 on white, so for large display text and shapes only.
+    static var boubaOrangeShade: Color { Color(red: 232 / 255, green: 100 / 255, blue: 42 / 255) }
     static var boubaGreen: Color { Color(red: 0.13, green: 0.62, blue: 0.33) }
 
     // Two accents. Ink is for actions (buttons, focus, emphasis). Brand orange is for progress,
