@@ -283,19 +283,19 @@ struct MainTabView: View {
     /// The pet's species icon, e.g. "dog".
     private var petSymbol: String { store.pet.species.symbol }
 
-    /// Icon-only tab: the solid twin ("dog-fill") in black when selected, the line drawing ("dog-line") dimmed when not.
+    /// Icon-only tab: the solid twin ("dog-fill"), black when selected and dimmed when not.
     /// The glass tab bar forces the fill variant and its own tint onto symbol images, so each
     /// icon is drawn into a plain bitmap first; the tab bar then shows it exactly as drawn.
     private func tabIcon(_ title: String, _ symbol: String, _ tag: Int) -> some View {
         let selected = store.selectedTab == tag
-        let image = Self.bitmap(symbol: selected ? symbol + "-fill" : symbol + "-line",
+        let image = Self.bitmap(symbol: symbol + "-fill", size: TabBarMetrics.iconSize(for: symbol),
                                 color: selected ? .label : UIColor.label.withAlphaComponent(0.35))
         return Label { Text(title) } icon: { Image(uiImage: image) }
             .labelStyle(.iconOnly)
     }
 
-    private static func bitmap(symbol: String, color: UIColor) -> UIImage {
-        let config = UIImage.SymbolConfiguration(pointSize: 21, weight: .medium)
+    private static func bitmap(symbol: String, size: CGFloat, color: UIColor) -> UIImage {
+        let config = UIImage.SymbolConfiguration(pointSize: size, weight: .medium)
         guard let symbolImage = UIImage(named: symbol, in: nil, with: config)?
             .withTintColor(color, renderingMode: .alwaysOriginal) else { return UIImage() }
         let rendered = UIGraphicsImageRenderer(size: symbolImage.size).image { _ in
@@ -405,6 +405,11 @@ enum TabBarMetrics {
     static let height: CGFloat = 62
     /// Distance from the screen's sides and bottom, as the system bar sits.
     static let inset: CGFloat = 21
+    /// Tab icon size. The pet faces (dog, cat, paw) are wide and short, so at the shared size they read
+    /// smaller than the clipboard and person beside them; they get a step up.
+    static func iconSize(for symbol: String) -> CGFloat {
+        ["dog", "cat", "paw"].contains(symbol) ? 25 : 21
+    }
 }
 
 struct TabBarItem: Identifiable {
@@ -412,6 +417,9 @@ struct TabBarItem: Identifiable {
     let symbol: String
     let tag: Int
     var id: Int { tag }
+    /// Tab icons are always the solid twin; selection shows in the pill and the tint, not the drawing.
+    var image: String { symbol + "-fill" }
+    var iconSize: CGFloat { TabBarMetrics.iconSize(for: symbol) }
 }
 
 struct GlassTabBar<Accessory: View>: View {
@@ -446,8 +454,8 @@ struct GlassTabBar<Accessory: View>: View {
         return Button {
             withAnimation(reduceMotion ? nil : .boubaMove) { selection = item.tag }
         } label: {
-            Image(item.symbol + (selected ? "-fill" : "-line"))
-                .font(.system(size: 21, weight: .medium))
+            Image(item.image)
+                .font(.system(size: item.iconSize, weight: .medium))
                 .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.35))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
