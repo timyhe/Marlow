@@ -1,0 +1,7 @@
+{
+  "name": "bouba-icons",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs ../icons ../../Bouba/Assets.xcassets/Icons", "build:solid": "node build.mjs ../icons-solid ../../Bouba/Assets.xcassets/Icons --solid" },
+  "dependencies": { "canvaskit-wasm": "^0.42.0", "svgpath": "^2.6.0" }
+}
