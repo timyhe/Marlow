@@ -29,6 +29,7 @@ struct SittingDog: View {
     private static let fur = Color.boubaOrange
     private static let furShade = Color(red: 232 / 255, green: 100 / 255, blue: 42 / 255)
     private static let cream = Color(red: 1, green: 228 / 255, blue: 210 / 255)
+    private static let creamShade = Color(red: 240 / 255, green: 196 / 255, blue: 172 / 255)
     private static let eyeBrown = Color(red: 58 / 255, green: 33 / 255, blue: 24 / 255)
     private static let shadow = Color(red: 122 / 255, green: 53 / 255, blue: 20 / 255).opacity(0.16)
     private static let headScale: CGFloat = 2.35
@@ -56,6 +57,9 @@ struct SittingDog: View {
     /// The haunches: narrow, close to the chest, and sloping outward toward the floor.
     private static let haunches = Path(svg: "M48 68.5C43 70 39.2 76 37.6 82.5C36.2 88.5 36.6 94.5 41 96.5H49ZM72 68.5C77 70 80.8 76 82.4 82.5C83.8 88.5 83.4 94.5 79 96.5H71Z")
     /// The back paws, pointing outward, tucked behind the front paws.
+    /// Light lines parting the toes: two on each front paw, two on the visible part of each back paw.
+    private static let frontToes = Path(svg: "M48.7 96.4V94M52 96.4V94M68 96.4V94M71.3 96.4V94")
+    private static let backToes = Path(svg: "M38.6 96.3V93.6M41.9 96.3V93.4M81.4 96.3V93.6M78.1 96.3V93.4")
     private static let backPaws = Path(svg: "M34.8 96.5C34.8 92.2 37.6 89.6 41.2 89.6C44.8 89.6 47.6 92.2 47.6 96.5ZM85.2 96.5C85.2 92.2 82.4 89.6 78.8 89.6C75.2 89.6 72.4 92.2 72.4 96.5Z")
     private static let tail = Path(svg: "M78.5 84C87.5 83.5 93.5 77 94 67.5")
     private static let tailBase = CGPoint(x: 78.5, y: 84)
@@ -110,6 +114,7 @@ struct SittingDog: View {
 
         g.fill(haunches, with: .color(furShade))
         g.fill(backPaws, with: .color(cream))
+        g.stroke(backToes, with: .color(creamShade), style: round(0.75))
 
         // Glancing up, the head tips and the eyes look up and to the side.
         let look = glance(at: t)
@@ -123,6 +128,7 @@ struct SittingDog: View {
         chest.fill(bib, with: .color(.white))
         // The head's shadow on the chest, just below the chin, so the white muzzle and chest don't run together.
         chest.fill(head.applying(headTurn).offsetBy(dx: 0, dy: 2.6), with: .color(shadow))
+        g.stroke(frontToes, with: .color(furShade), style: round(0.75))
 
         var h = g
         h.concatenate(headTurn)
