@@ -469,7 +469,7 @@ struct StayDatesCard: View {
             CardRows {
                 Toggle("Only for certain dates", isOn: Binding(
                     get: { stay != nil },
-                    set: { on in withAnimation(.snappy) { stay = on ? (stay ?? .default) : nil } }))
+                    set: { on in withAnimation(.boubaMoveOrFade) { stay = on ? (stay ?? .default) : nil } }))
                     .font(.bouba(.callout, .semibold))
                     .tint(Color.toggleTint)
                     .formRow()
@@ -821,7 +821,7 @@ struct EmergencyContactsFields: View {
                     }
                     Spacer()
                     Button {
-                        withAnimation { contacts.removeAll { $0.id == contact.id } }
+                        withAnimation(.boubaMoveOrFade) { contacts.removeAll { $0.id == contact.id } }
                     } label: {
                         Image("cross-circle").font(.system(size: 18)).foregroundStyle(Color.textTertiary)
                             .frame(width: 44, height: 44)
@@ -842,7 +842,7 @@ struct EmergencyContactsFields: View {
     }
 
     private func add() {
-        withAnimation {
+        withAnimation(.boubaMoveOrFade) {
             contacts.append(MockContact(name: name.trimmingCharacters(in: .whitespaces),
                                         relation: relation.trimmingCharacters(in: .whitespaces),
                                         phone: phone.trimmingCharacters(in: .whitespaces)))

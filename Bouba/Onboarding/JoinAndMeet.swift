@@ -25,7 +25,7 @@ struct InvitesView: View {
                 inviteCard(invite)
             }
         }
-        .animation(.snappy, value: store.invites)
+        .animation(.boubaMoveOrFade, value: store.invites)
         // Meeting a pet just joined is past going back.
         .onChange(of: met) { _, met in swipeBack?.innerBlocked = met != nil }
         .navigationDestination(isPresented: Binding(get: { met != nil }, set: { if !$0 { met = nil } })) {

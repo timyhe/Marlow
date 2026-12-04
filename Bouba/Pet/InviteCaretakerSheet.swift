@@ -108,7 +108,7 @@ struct InviteFormSections: View {
             ForEach(Role.choices, id: \.self) { role in
                 if role != Role.choices.first { FormDivider() }
                 RoleRow(role: role, isSelected: form.role == role) {
-                    withAnimation(.snappy) { form.role = role }
+                    withAnimation(.boubaMoveOrFade) { form.role = role }
                 }
             }
         }

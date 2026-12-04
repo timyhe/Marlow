@@ -169,6 +169,7 @@ private struct LoadFailedView: View {
 }
 
 struct MainTabView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppStore.self) private var store
     /// Kept in the store so the pet drawer can open the pet's profile. Only the tab bar writes through this
     /// binding, so the haptic plays on a tab tap and not when code switches tabs (the drawer has its own).
@@ -212,7 +213,7 @@ struct MainTabView: View {
                     Color.black.opacity(0.001)
                         .ignoresSafeArea()
                         .onTapGesture {
-                            withAnimation(.spring(duration: 0.3, bounce: 0.15)) { actionMenuOpen = false }
+                            withAnimation(reduceMotion ? nil : .boubaMenuClose) { actionMenuOpen = false }
                         }
                         .accessibilityHidden(true)
                 }
@@ -332,13 +333,13 @@ struct TabActionButton: View {
             .tint(Color.boubaOrange)
         } else if store.isOwner {
             Button {
-                withAnimation(menuAnimation) { isMenuOpen.toggle() }
+                withAnimation(menuAnimation(opening: !isMenuOpen)) { isMenuOpen.toggle() }
             } label: {
                 // One plus that rotates 45° into an ×, rather than swapping
                 // images, so the icon visibly morphs as the menu opens and closes.
                 face("plus", label: isMenuOpen ? "Close" : "Add")
                     .rotationEffect(.degrees(isMenuOpen ? 45 : 0))
-                    .animation(menuAnimation, value: isMenuOpen)
+                    .animation(menuAnimation(opening: isMenuOpen), value: isMenuOpen)
             }
             .buttonStyle(.glassProminent)
             .buttonBorderShape(.circle)
@@ -348,7 +349,7 @@ struct TabActionButton: View {
                     menu
                         .fixedSize()
                         .offset(y: -(Self.size + 10))
-                        .transition(.scale(scale: 0.5, anchor: .bottomTrailing).combined(with: .opacity))
+                        .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
                 }
             }
         } else if HiddenFeature.postUpdates {
@@ -361,8 +362,9 @@ struct TabActionButton: View {
         }
     }
 
-    private var menuAnimation: Animation? {
-        reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.15)
+    /// Opens with a touch of spring and closes quicker and flat.
+    private func menuAnimation(opening: Bool) -> Animation? {
+        reduceMotion ? nil : (opening ? .boubaMenuOpen : .boubaMenuClose)
     }
 
     private var menu: some View {
@@ -373,13 +375,13 @@ struct TabActionButton: View {
         }
         .padding(.vertical, 6)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .accessibilityAction(.escape) { withAnimation(menuAnimation) { isMenuOpen = false } }
+        .accessibilityAction(.escape) { withAnimation(menuAnimation(opening: false)) { isMenuOpen = false } }
     }
 
     /// Closes the menu and runs the action in the same tap, so its sheet opens straight away.
     private func menuRow(_ title: LocalizedStringKey, icon: String, action: @escaping () -> Void) -> some View {
         Button {
-            withAnimation(menuAnimation) { isMenuOpen = false }
+            withAnimation(menuAnimation(opening: false)) { isMenuOpen = false }
             action()
         } label: {
             HStack(spacing: 12) {
