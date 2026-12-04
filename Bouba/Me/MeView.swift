@@ -56,7 +56,7 @@ struct MeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 16) {
                     profile
 
                     VStack(alignment: .leading, spacing: 14) {
