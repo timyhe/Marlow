@@ -338,7 +338,7 @@ struct IconTile: View {
                                 .frame(width: badgeSize + ringWidth * 2, height: badgeSize + ringWidth * 2)
                                 .offset(x: badgeOverhang + ringWidth, y: badgeOverhang + ringWidth)
                                 .blendMode(.destinationOut)
-                                .transition(.scale(scale: 0.4).combined(with: .opacity))
+                                .transition(.scale(scale: 0.7).combined(with: .opacity))
                         }
                     }
                     .compositingGroup()
@@ -348,10 +348,10 @@ struct IconTile: View {
                     InitialsAvatar(person: claimer, size: badgeSize)
                         .offset(x: badgeOverhang, y: badgeOverhang)
                         .accessibilityHidden(true)
-                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        .transition(.scale(scale: 0.7).combined(with: .opacity))
                 }
             }
-            .animation(.spring(duration: 0.3, bounce: 0.25), value: claimer?.id)
+            .animation(UIAccessibility.isReduceMotionEnabled ? .boubaFade : .spring(duration: 0.3, bounce: 0.15), value: claimer?.id)
     }
 }
 
@@ -639,7 +639,7 @@ struct KeyValueRow: View {
     @ViewBuilder private var actions: some View {
             if secret {
                 // Shows the action: the open eye reveals, the crossed-out eye hides again.
-                Button { withAnimation { revealed.toggle() } } label: {
+                Button { withAnimation(.boubaMoveOrFade) { revealed.toggle() } } label: {
                     Image(revealed ? "eye-off" : "eye")
                         .font(.system(size: 14, weight: .semibold))
                         .contentTransition(.symbolEffect(.replace, options: .speed(2)))
@@ -653,7 +653,7 @@ struct KeyValueRow: View {
             if copyable {
                 Button {
                     UIPasteboard.general.string = value
-                    withAnimation { copied = true }
+                    withAnimation(.boubaMoveOrFade) { copied = true }
                 } label: {
                     Image(copied ? "check-circle" : "copy")
                         .font(.system(size: 14, weight: .semibold))
@@ -954,7 +954,7 @@ extension View {
             .task(id: copied.wrappedValue) {
                 guard copied.wrappedValue else { return }
                 guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
-                withAnimation { copied.wrappedValue = false }
+                withAnimation(.boubaMoveOrFade) { copied.wrappedValue = false }
             }
     }
 }

@@ -187,7 +187,7 @@ private struct PetColorPage: View {
     private var content: some View {
         VStack(spacing: 28) {
             PetAvatar(photoPath: nil, species: species, color: Pet.palette[selected], size: 120)
-                .animation(.snappy, value: selected)
+                .animation(.boubaMoveOrFade, value: selected)
                 // Shrinks and pops with each new color, like the swatch that was tapped.
                 .changePop(on: selected)
                 .accessibilityHidden(true)

@@ -115,7 +115,7 @@ struct CreatePetFlow: View {
                 .tint(Color.boubaOrange)
                 .padding(.horizontal, 24)
                 .padding(.top, 4)
-                .animation(.snappy, value: step)
+                .animation(.boubaMoveOrFade, value: step)
 
             ScrollViewReader { proxy in
             ZStack {
@@ -143,7 +143,7 @@ struct CreatePetFlow: View {
                 // Wait for the keyboard's own scroll adjustment, which would otherwise override this one.
                 Task {
                     try? await Task.sleep(for: .milliseconds(350))
-                    withAnimation(.snappy) { proxy.scrollTo(field, anchor: UnitPoint(x: 0.5, y: 0.2)) }
+                    withAnimation(.boubaMoveOrFade) { proxy.scrollTo(field, anchor: UnitPoint(x: 0.5, y: 0.2)) }
                 }
             }
             }

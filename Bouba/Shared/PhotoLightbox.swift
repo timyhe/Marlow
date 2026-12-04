@@ -288,7 +288,7 @@ struct EditablePhotoGrid: View {
     }
 
     private func remove(_ photo: Photo) {
-        withAnimation(.snappy) {
+        withAnimation(.boubaMoveOrFade) {
             photos.removeAll { $0.id == photo.id }
             if let item = photoForItem.first(where: { $0.value == photo.id })?.key {
                 photoForItem[item] = nil

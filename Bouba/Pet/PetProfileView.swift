@@ -466,7 +466,7 @@ struct EditPetSheet: View {
                                         .font(.bouba(.callout, .semibold))
                                         .fieldStyle()
                                     Button {
-                                        withAnimation { notes.removeAll { $0.id == note.id } }
+                                        withAnimation(.boubaMoveOrFade) { notes.removeAll { $0.id == note.id } }
                                     } label: {
                                         Image("trash")
                                             .font(.system(size: 18))
@@ -483,7 +483,7 @@ struct EditPetSheet: View {
                             .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
                         }
                         Button {
-                            withAnimation { notes.append(EditableNote(title: "", body: "")) }
+                            withAnimation(.boubaMoveOrFade) { notes.append(EditableNote(title: "", body: "")) }
                         } label: {
                             Label("Add note", image: "plus")
                                 .font(.bouba(.callout, .semibold))
@@ -544,7 +544,7 @@ struct EditPetSheet: View {
         /// A food as a red pill, with a circled x tucked into its right end that removes it.
         private func avoidPill(_ item: String) -> some View {
             Button {
-                withAnimation { draft.mustNotEat.removeAll { $0 == item } }
+                withAnimation(.boubaMoveOrFade) { draft.mustNotEat.removeAll { $0 == item } }
             } label: {
                 HStack(spacing: 6) {
                     Text(item).font(.bouba(.subhead, .semibold))
@@ -567,7 +567,7 @@ struct EditPetSheet: View {
         private func addAvoid() {
             let trimmed = newAvoid.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty, !draft.mustNotEat.contains(trimmed) else { newAvoid = ""; return }
-            withAnimation { draft.mustNotEat.append(trimmed) }
+            withAnimation(.boubaMoveOrFade) { draft.mustNotEat.append(trimmed) }
             newAvoid = ""
         }
     }

@@ -1356,10 +1356,10 @@ struct WeekStrip: View {
         // "Back to today" brings today back into view too.
         .onChange(of: store.selectedDate) { _, day in
             if Calendar.current.isDateInToday(day) {
-                withAnimation(.snappy) { scrolledDay = day }
+                withAnimation(.boubaMoveOrFade) { scrolledDay = day }
             } else if !visibleDays.contains(day.startOfDay) {
                 // A swipe moved past the edge of the strip; bring the day into view.
-                withAnimation(.snappy) { scrolledDay = Calendar.current.date(byAdding: .day, value: -3, to: day.startOfDay) }
+                withAnimation(.boubaMoveOrFade) { scrolledDay = Calendar.current.date(byAdding: .day, value: -3, to: day.startOfDay) }
             }
         }
     }

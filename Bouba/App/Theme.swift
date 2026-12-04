@@ -297,4 +297,10 @@ extension Animation {
     static let boubaScreen = Animation.spring(duration: 0.5, bounce: 0)
     /// Reduce Motion stand-in for movement: a short fade.
     static let boubaFade = Animation.easeOut(duration: 0.2)
+    /// `boubaMove`, or `boubaFade` when Reduce Motion is on, for call sites without the environment value at hand.
+    static var boubaMoveOrFade: Animation { UIAccessibility.isReduceMotionEnabled ? .boubaFade : .boubaMove }
+    /// A small menu opening from its button, with a touch of spring.
+    static let boubaMenuOpen = Animation.spring(duration: 0.3, bounce: 0.15)
+    /// The same menu closing: quicker and flat, since the user is done with it.
+    static let boubaMenuClose = Animation.spring(duration: 0.2, bounce: 0)
 }

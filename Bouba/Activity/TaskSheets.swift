@@ -518,7 +518,7 @@ struct TaskEditorSheet: View {
                                 .instantSelection()
                         }
                     }
-                    .scaleEffect(kind == choice ? 1.08 : 1)
+                    .selectionPop(kind == choice)
                 Text(choice.label)
                     .font(.bouba(.caption))
                     .foregroundStyle(kind == choice ? Color.primary : Color.secondary)
