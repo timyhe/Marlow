@@ -638,9 +638,14 @@ struct ActivityView: View {
                     .padding(.top, 24)
             }
         }
-        // Nothing in here animates: a swipe or slide moves the whole day, and the text
-        // shouldn't animate in on its own once it lands.
+        // Sits a little below the middle of the page, which reads as centered under the header.
+        .offset(y: 24)
+        // Nothing inside animates on its own: the text shouldn't animate in once a swipe lands.
         .transaction { $0.animation = nil }
+        // But the block as a whole still moves with the day. Without the group, the transaction
+        // above also stripped the animation from the position the swipe's glide and the date
+        // slide hand down, so an empty day jumped into place instead of gliding.
+        .geometryGroup()
         .frame(maxWidth: .infinity, minHeight: emptyStateHeight)
         // Takes back the page's bottom padding so the page doesn't scroll for an empty day.
         .padding(.bottom, emptyStateHeight > 0 ? -40 : 0)
