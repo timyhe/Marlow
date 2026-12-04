@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - The Bouba dog, sitting
 
 /// The mascot sitting facing front, wagging its tail, blinking, and now and then glancing up and to the side.
-/// Drawn as an illustration: orange fur with a white blaze, muzzle, chest and back paws, outlined in ink. The head is the
+/// Drawn as an illustration: orange fur with a white blaze, muzzle, chest and back paws, outlined in dark rust. The head is the
 /// shipped `dog` icon's head. Explored in `design/mascot/tail-chase.html`
 /// (outside this repo), on a 120-unit canvas with the floor at y 96.5.
 struct SittingDog: View {
@@ -25,7 +25,8 @@ struct SittingDog: View {
     static let viewBox = CGRect(x: 13, y: 16, width: 94, height: 83)
 
     private static let line: CGFloat = 1.25          // outline width, about 3 pt at the welcome size
-    private static let ink = Color(red: 31 / 255, green: 27 / 255, blue: 36 / 255)
+    /// A dark rust from the orange family for outlines, eyes and nose: softer on the page than near-black.
+    private static let ink = Color(red: 122 / 255, green: 53 / 255, blue: 20 / 255)
     private static let headScale: CGFloat = 2.35
     /// The 24-unit icon canvas, set at `headScale` with its middle at (60, 37).
     private static let headTransform = CGAffineTransform(translationX: 60, y: 37)
