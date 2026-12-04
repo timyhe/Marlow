@@ -275,7 +275,7 @@ struct IconTile: View {
     /// Whoever has claimed the task: their avatar sits on the tile's bottom-right corner.
     var claimer: Person? = nil
 
-    private var badgeSize: CGFloat { (size * 0.5).rounded() }
+    private let badgeSize: CGFloat = 18
     private let ringWidth: CGFloat = 2
     /// How far the badge hangs past the tile's corner.
     private var badgeOverhang: CGFloat { (size * 0.14).rounded() }

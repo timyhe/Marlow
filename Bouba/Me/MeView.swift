@@ -482,10 +482,17 @@ private struct SettingSheet<Content: View>: View {
     }
 }
 
+/// Closes a setting sheet once a different option is picked, after a beat so the new
+/// selection ring and its haptic register before the sheet slides away.
+@MainActor private func dismissAfterPick(_ dismiss: DismissAction) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { dismiss() }
+}
+
 /// Three white tiles (Light, Dark, System), each with its icon and label inside. The chosen one's
 /// light gray border turns into an orange ring, and its label turns orange.
 private struct AppearancePicker: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     private var appearance: AppAppearance { store.appearance }
 
     var body: some View {
@@ -493,7 +500,9 @@ private struct AppearancePicker: View {
             ForEach(AppAppearance.allCases) { option in
                 let selected = option == appearance
                 Button {
+                    guard option != appearance else { return }
                     store.appearance = option
+                    dismissAfterPick(dismiss)
                 } label: {
                     AppearanceTile(option: option, isSelected: selected)
                 }
@@ -522,6 +531,7 @@ private struct AppearanceTile: View {
 /// Grid or List for the Activity page, as two tiles that look and behave like the theme tiles.
 private struct ActivityLayoutPicker: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     private var layout: ActivityLayout { store.activityLayout }
 
     var body: some View {
@@ -529,7 +539,9 @@ private struct ActivityLayoutPicker: View {
             ForEach(ActivityLayout.allCases) { option in
                 let selected = option == layout
                 Button {
+                    guard option != layout else { return }
                     store.activityLayout = option
+                    dismissAfterPick(dismiss)
                 } label: {
                     SettingTile(title: option.title, isSelected: selected) {
                         LayoutGlyph(layout: option)

@@ -1195,6 +1195,8 @@ struct CardButtonStyle: ButtonStyle {
     var isDone = false
     var isProminent = false
     var minHeight: CGFloat = 44
+    /// Card-sized by default; a sheet's full-width button passes `.bouba(.title3)` to match PrimaryButton.
+    var font: Font = .bouba(.callout, .semibold)
 
     private var foreground: Color {
         isDone ? .onGreenTint : (isProminent ? .white : .primary)
@@ -1206,7 +1208,7 @@ struct CardButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.bouba(.callout, .semibold))
+            .font(font)
             .labelStyle(CardButtonLabelStyle(isDone: isDone))
             .foregroundStyle(foreground)
             .tint(foreground)
