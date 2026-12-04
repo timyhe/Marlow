@@ -184,17 +184,17 @@ struct MainTabView: View {
     private var customBar: Bool { store.showTabActionButton }
 
     var body: some View {
-        GeometryReader { geo in
+        GeometryReader { _ in
             TabView(selection: selection) {
                 Tab(value: 0) {
-                    tabPage(ActivityView(), safeBottom: geo.safeAreaInsets.bottom)
+                    tabPage(ActivityView())
                         .environment(\.isSelectedTab, store.selectedTab == 0)
                 } label: { tabIcon("Activity", "clipboard", 0) }
                 Tab(value: 1) {
-                    tabPage(PetProfileView(), safeBottom: geo.safeAreaInsets.bottom)
+                    tabPage(PetProfileView())
                 } label: { tabIcon(store.pet.name, petSymbol, 1) }
                 Tab(value: 2) {
-                    tabPage(MeView(), safeBottom: geo.safeAreaInsets.bottom)
+                    tabPage(MeView())
                 } label: { tabIcon("Me", "person-circle", 2) }
             }
             .tabBarMinimizeBehavior(.never)
@@ -239,13 +239,22 @@ struct MainTabView: View {
     }
 
     /// A tab's page. Under the custom bar, the system bar is hidden and the page keeps clear of the custom one.
-    private func tabPage(_ page: some View, safeBottom: CGFloat) -> some View {
+    private func tabPage(_ page: some View) -> some View {
         page
             .tint(Color.primary)
             .toolbarVisibility(customBar ? .hidden : .automatic, for: .tabBar)
             // Read by `.tabBarInset()` inside each page's NavigationStack; an inset applied out here
             // doesn't reach through it.
-            .environment(\.tabBarInset, customBar ? max(0, TabBarMetrics.height + TabBarMetrics.inset - safeBottom) : 0)
+            .environment(\.tabBarInset, customBar ? max(0, TabBarMetrics.height + TabBarMetrics.inset - Self.windowSafeBottom) : 0)
+    }
+
+    /// The screen's bottom safe area (the home indicator). Read from the window: this view ignores the
+    /// bottom safe area so the bar can sit 21pt from the edge, so its GeometryReader sees 0 there,
+    /// which put the pages' pills and toasts 34pt too high above the bar.
+    private static var windowSafeBottom: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+            .first?.safeAreaInsets.bottom ?? 0
     }
 
     /// The same light dim the Activity page gets behind its open calendar, laid over the bar's two shapes.

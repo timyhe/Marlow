@@ -705,7 +705,28 @@ struct NotificationsSheet: View {
         NavigationStack {
             Group {
                 if notifications.isEmpty {
-                    ContentUnavailableView("You're all caught up", image: "bell-off")
+                    // Built by hand: ContentUnavailableView restyles its icon and drops the badge.
+                    VStack(spacing: 16) {
+                        // A bell with a green check in its bottom right corner, cut out of the
+                        // bell by a ring in the sheet's color.
+                        Image("bell")
+                            .font(.system(size: 52))
+                            .foregroundStyle(Color.textTertiary)
+                            .overlay(alignment: .bottomTrailing) {
+                                Image("check-circle")
+                                    .font(.system(size: 22))
+                                    .foregroundStyle(Color.boubaGreen)
+                                    .padding(3)
+                                    .background(Color(.systemBackground), in: Circle())
+                                    .offset(x: 8, y: 5)
+                            }
+                            .accessibilityHidden(true)
+                        Text("You're all caught up")
+                            .font(.bouba(.title3, .semibold))
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 32)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(notifications) { n in
                         row(n, isNew: n.date > seenBefore)

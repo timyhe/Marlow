@@ -8,53 +8,58 @@ struct MeView: View {
     @State private var removal: PetRemoval?
     @State private var confirmSignOut = false
     @State private var showEditHome = false
+    @State private var showThemePicker = false
+    @State private var showLayoutPicker = false
 
-    /// Your photo, with a small gray pencil badge in the corner (matches the pet namecard).
+    /// Your photo, centered, with a pencil badge in the corner that opens Edit profile.
     @ViewBuilder private var profileAvatar: some View {
         if let me = store.me {
-            InitialsAvatar(person: me, size: 58)
+            InitialsAvatar(person: me, size: 84)
                 .overlay(alignment: .bottomTrailing) {
                     Button { showEditProfile = true } label: {
                         Image("pencil")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.primary)
-                            .frame(width: 28, height: 28)
+                            .frame(width: 34, height: 34)
                             .background(Color.fieldFill, in: Circle())
-                            .overlay(Circle().strokeBorder(Color(.systemBackground), lineWidth: 3))
-                            // A 44pt tap target around the 28pt badge.
+                            .overlay(Circle().strokeBorder(Color.pageBackground, lineWidth: 3))
+                            // A 44pt tap target around the 34pt badge.
                             .frame(width: 44, height: 44)
                             .contentShape(Circle())
                     }
                     .buttonStyle(PressableStyle())
-                    .offset(x: 14, y: 12)
+                    .offset(x: 12, y: 8)
                     .accessibilityLabel("Edit your name and photo")
                 }
         }
+    }
+
+    /// Your photo centered at the top, with your name and number under it.
+    private var profile: some View {
+        VStack(spacing: 10) {
+            profileAvatar
+            VStack(spacing: 2) {
+                Text(store.me?.displayName ?? "")
+                    .font(.bouba(.title3))
+                    .foregroundStyle(.primary)
+                // MOCK DATA: a number changed in Edit profile shows here, on this phone only.
+                if let phone = (HiddenFeature.phoneChange ? store.mockPhone : nil) ?? store.me?.phone {
+                    Text(phone.formatted)
+                        .font(.boubaSecondary(.body))
+                        .foregroundStyle(Color.textSecondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    PageTitle("Me")
+                    profile
 
-                    // Profile: the same card as the Pet page's namecard, with the same pencil badge.
-                    HStack(spacing: 14) {
-                        profileAvatar
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(store.me?.displayName ?? "").font(.bouba(.title2)).foregroundStyle(.primary)
-                            // MOCK DATA: a number changed in Edit profile shows here, on this phone only.
-                            if let phone = (HiddenFeature.phoneChange ? store.mockPhone : nil) ?? store.me?.phone {
-                                Text(phone.formatted)
-                                    .font(.boubaSecondary(.body))
-                                    .foregroundStyle(Color.textSecondary)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .card(padding: 20)
-
-                    InfoCard(title: "Pets") {
+                    VStack(alignment: .leading, spacing: 14) {
                         ForEach(store.pets) { pet in
                             HStack(spacing: InfoCardMetrics.gap) {
                                 PetAvatar(pet: pet, size: InfoCardMetrics.iconColumn)
@@ -81,13 +86,14 @@ struct MeView: View {
                             }
                         }
                         Hairline()
+                            .padding(.bottom, -10)
                         Button { showInvites = true } label: {
                             HStack(spacing: InfoCardMetrics.gap) {
                                 Image("envelope-open")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 21, weight: .semibold))
                                     .frame(width: InfoCardMetrics.iconColumn)
                                     .foregroundStyle(Color.textTertiary)
-                                Text("Invites").font(.bouba(.callout, .semibold))
+                                Text("Invites").font(.bouba(.body, .semibold))
                                 Spacer()
                                 if !store.invites.isEmpty {
                                     Text("\(store.invites.count)")
@@ -98,33 +104,36 @@ struct MeView: View {
                                         .background(Color.boubaOrange, in: Capsule())
                                 }
                             }
+                            .padding(.vertical, 6)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(CardPressStyle())
                     }
+                    .rowCard(top: 18, bottom: 12)
 
                     if HiddenFeature.homeAccess, store.pets.contains(where: { store.isOwner(of: $0.id) }) {
                         gettingInCard
                     }
 
-                    // Theme on top, then how the Activity page lays out tasks, split by a hairline.
-                    InfoCard(title: "Appearance") {
-                        AppearancePicker()
-                        // Edge to edge: out past the card's 18pt padding, with extra room above and below.
+                    // Theme and how the Activity page lays out tasks. Each opens a sheet of tiles.
+                    VStack(alignment: .leading, spacing: 8) {
+                        settingRow("Theme", icon: store.appearance.icon, value: store.appearance.title) {
+                            showThemePicker = true
+                        }
                         Hairline()
-                            .padding(.horizontal, -18)
-                            .padding(.vertical, 8)
-                        ActivityLayoutPicker()
+                        settingRow("Activity layout", icon: "card-stack",
+                                   value: store.activityLayout.title) {
+                            showLayoutPicker = true
+                        }
                     }
+                    .rowCard(bottom: 10)
 
                     // Delete account lives at the bottom of Edit profile, behind a typed confirmation.
-                    VStack(alignment: .leading, spacing: 14) {
-                        row("Sign out", icon: "sign-out", color: .dangerText) { confirmSignOut = true }
-                    }
-                    .card(padding: 18)
+                    row("Sign out", icon: "sign-out", color: .dangerText) { confirmSignOut = true }
+                        .rowCard(top: 10, bottom: 10)
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 12)
+                .padding(.top, 16)
                 .padding(.bottom, 40)
             }
             .background(Color.pageBackground)
@@ -138,6 +147,12 @@ struct MeView: View {
             .sheet(isPresented: $showEditProfile) {
                 NavigationStack { EditProfileView() }
                     .solidSheet()
+            }
+            .sheet(isPresented: $showThemePicker) {
+                SettingSheet(title: "Theme") { AppearancePicker() }
+            }
+            .sheet(isPresented: $showLayoutPicker) {
+                SettingSheet(title: "Activity layout") { ActivityLayoutPicker() }
             }
             .sheet(isPresented: $showEditHome) {
                 EditSharedHomeSheet().solidSheet()
@@ -160,25 +175,48 @@ struct MeView: View {
     /// change any field from its own profile.
     private var gettingInCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            InfoCard(title: "Getting in") {
+            VStack(alignment: .leading, spacing: 14) {
                 if store.mockSharedHome.isEmpty {
                     row("Add address, entry and Wi-Fi", icon: "plus") { showEditHome = true }
                 } else {
                     HomeAccessRows(home: store.mockSharedHome)
-                }
-            } accessory: {
-                if !store.mockSharedHome.isEmpty {
-                    Button("Edit") { showEditHome = true }
-                        .font(.bouba(.subhead, .semibold))
-                        .foregroundStyle(Color.boubaOrangeText)
-                        .accessibilityLabel("Edit shared Getting in details")
+                    Hairline()
+                        .padding(.bottom, -6)
+                    row("Edit address, entry and Wi-Fi", icon: "pencil") { showEditHome = true }
                 }
             }
+            .rowCard(top: store.mockSharedHome.isEmpty ? 10 : 18, bottom: 10)
             Text("Shared by all your pets. To change something for one pet, edit it from that pet's profile.")
                 .font(.boubaSecondary(.footnote))
                 .foregroundStyle(Color.textSecondary)
                 .padding(.horizontal, 4)
         }
+    }
+
+    /// A row that shows a setting's current choice on the right and opens its sheet.
+    private func settingRow(_ title: String, icon: String, value: String,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: InfoCardMetrics.gap) {
+                Image(icon)
+                    .font(.system(size: 21, weight: .semibold))
+                    .frame(width: InfoCardMetrics.iconColumn)
+                    .foregroundStyle(Color.textTertiary)
+                Text(title).font(.bouba(.body, .semibold))
+                Spacer(minLength: 8)
+                Text(value)
+                    .font(.boubaSecondary(.body))
+                    .foregroundStyle(Color.textSecondary)
+                Image("chevron-right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 6)
+            .foregroundStyle(Color.primary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardPressStyle())
+        .accessibilityValue(value)
     }
 
     /// A tappable row with an icon in the card's icon column.
@@ -187,13 +225,14 @@ struct MeView: View {
         Button(action: action) {
             HStack(spacing: InfoCardMetrics.gap) {
                 Image(icon)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 21, weight: .semibold))
                     .frame(width: InfoCardMetrics.iconColumn)
                     // Icons sit back in light gray; a colored row (Sign out) keeps its color.
                     .foregroundStyle(color == .primary ? Color.textTertiary : color)
-                Text(title).font(.bouba(.callout, .semibold))
+                Text(title).font(.bouba(.body, .semibold))
                 Spacer()
             }
+            .padding(.vertical, 6)
             .foregroundStyle(color)
             .contentShape(Rectangle())
         }
@@ -417,6 +456,32 @@ private struct EditProfileView: View {
 
 // MARK: - Appearance
 
+/// A short sheet from the bottom with a title, a close button and a row of choice tiles.
+private struct SettingSheet<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            content
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", icon: "cross") { dismiss() }
+                            .tint(Color.primary)
+                    }
+                }
+        }
+        .presentationDetents([.height(191)])
+        .solidSheet()
+    }
+}
+
 /// Three white tiles (Light, Dark, System), each with its icon and label inside. The chosen one's
 /// light gray border turns into an orange ring, and its label turns orange.
 private struct AppearancePicker: View {
@@ -449,7 +514,7 @@ private struct AppearanceTile: View {
     var body: some View {
         SettingTile(title: option.title, isSelected: isSelected) {
             Image(option.icon)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: 28, weight: .semibold))
         }
     }
 }
@@ -488,19 +553,24 @@ private struct SettingTile<Icon: View>: View {
     @ViewBuilder var icon: Icon
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        VStack(spacing: 6) {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        VStack(spacing: 11) {
             icon
                 .foregroundStyle(isSelected ? Color.boubaOrange : Color.textTertiary)
             Text(title)
-                .font(.bouba(.subhead, .semibold))
+                // 3pt over body (17); no role on the type scale sits at 20.
+                .font(.allo(20, .semibold))
                 .foregroundStyle(isSelected ? Color.boubaOrangeText : Color.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .background(Color(.systemBackground), in: shape)
+        .padding(.vertical, 24)
+        // White, with a light orange wash over it when selected, under the orange ring.
+        .background {
+            shape.fill(Color(.systemBackground))
+                .overlay { if isSelected { shape.fill(Color.boubaOrange.opacity(0.1)) } }
+        }
         .overlay {
             shape.strokeBorder(isSelected ? Color.boubaOrange : Color(.systemGray5),
                                lineWidth: isSelected ? 2 : 1)
@@ -514,7 +584,7 @@ private struct SettingTile<Icon: View>: View {
 /// four squares for the grid, three rows for the list.
 private struct LayoutGlyph: View {
     let layout: ActivityLayout
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 24
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 30
 
     var body: some View {
         let gap = size * 0.14
@@ -548,7 +618,7 @@ private struct LayoutGlyph: View {
         }
         .frame(width: size, height: size)
         // Matches the outline icons' visual height in the theme tiles.
-        .frame(height: 28)
+        .frame(height: 35)
         .accessibilityHidden(true)
     }
 }
@@ -560,5 +630,16 @@ private extension AppAppearance {
         case .dark: "moon"
         case .system: "smartphone"
         }
+    }
+}
+
+private extension View {
+    /// A card of tappable icon rows. Tighter top and bottom than other cards, since the rows carry
+    /// their own padding; `top` is wider for a card that starts with content other than a row.
+    func rowCard(top: CGFloat = 8, bottom: CGFloat = 8) -> some View {
+        padding(.horizontal, 18)
+            .padding(.top, top)
+            .padding(.bottom, bottom)
+            .card(padding: 0)
     }
 }

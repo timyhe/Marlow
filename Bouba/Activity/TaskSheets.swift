@@ -276,7 +276,8 @@ private struct TaskDetailBody: View {
                     } label: {
                         Label("I'll do it", image: "person-plus")
                     }
-                    .buttonStyle(CardButtonStyle())
+                    // As tall as Mark complete below it.
+                    .buttonStyle(CardButtonStyle(minHeight: 67))
                 }
                 if !isFuture {
                     PrimaryButton(title: "Mark complete", icon: "check-circle") {
