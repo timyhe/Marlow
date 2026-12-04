@@ -22,11 +22,10 @@ struct SittingDog: View {
     // MARK: Geometry (120-unit canvas)
 
     /// The dog, centred on its midline (x 60), with room for the tail's swing.
-    static let viewBox = CGRect(x: 18, y: 16, width: 84, height: 83)
+    static let viewBox = CGRect(x: 13, y: 16, width: 94, height: 83)
 
     private static let line: CGFloat = 2.0           // outline width
     private static let ink = Color(red: 31 / 255, green: 27 / 255, blue: 36 / 255)
-    private static let tongueColor = Color(red: 1, green: 0.435, blue: 0.38)
     private static let headScale: CGFloat = 2.35
     /// The 24-unit icon canvas, set at `headScale` with its middle at (60, 37).
     private static let headTransform = CGAffineTransform(translationX: 60, y: 37)
@@ -37,7 +36,6 @@ struct SittingDog: View {
     private static let earLines = Path(svg: "M7.14 8.93C7.14 9.29 7.31 10.38 7.16 11.1C7.01 11.82 6.5 12.6 6.26 13.24M16.86 8.93C16.86 9.29 16.69 10.38 16.84 11.1C16.99 11.82 17.5 12.6 17.74 13.24").applying(headTransform)
     /// The white blaze down the forehead, widening into the muzzle; drawn clipped to the head.
     private static let blaze = Path(svg: "M12 6.2C11.35 6.2 11.05 8 10.95 9.6C10.85 11 10.1 11.9 8.9 12.9C7.7 13.9 7.6 16.3 9 17.4C10 18.2 11 18.5 12 18.5C13 18.5 14 18.2 15 17.4C16.4 16.3 16.3 13.9 15.1 12.9C13.9 11.9 13.15 11 13.05 9.6C12.95 8 12.65 6.2 12 6.2Z").applying(headTransform)
-    private static let tongue = Path(svg: "M11.05 15.75C11.05 17.1 11.45 17.75 12 17.75C12.55 17.75 12.95 17.1 12.95 15.75Z").applying(headTransform)
     private static let nose = Path(svg: "M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z").applying(headTransform)
     private static let mouth = Path(svg: "M12 14.96V15.6M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39 12.77 16.46 14.41 16.16 15.1 14.87").applying(headTransform)
     private static let eyeCenters = [CGPoint(x: 9.3, y: 11.85), CGPoint(x: 14.7, y: 11.85)].map { $0.applying(headTransform) }
@@ -139,8 +137,6 @@ struct SittingDog: View {
         face.fill(blaze, with: white)
         h.stroke(head, with: outline, style: round(line))
         h.stroke(earLines, with: outline, style: round(line))
-        h.fill(tongue, with: .color(tongueColor))
-        h.stroke(tongue, with: outline, style: round(line * 0.8))
         h.stroke(mouth, with: outline, style: round(line))
         h.fill(nose, with: outline)
 
@@ -226,7 +222,7 @@ extension Path {
 
 extension SittingDog {
     /// Its width on the welcome and launch screens, the same on both so it keeps its size from one to the other.
-    static let welcomeWidth: CGFloat = 218
+    static let welcomeWidth: CGFloat = 244
     /// How far below its spot in the layout it sits on those screens, with its rings on the welcome screen.
     static let welcomeDrop: CGFloat = 80
 }
