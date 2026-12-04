@@ -241,6 +241,27 @@ extension ShapeStyle where Self == Color {
     }
 }
 
+// MARK: - Category palette
+
+/// The colors for task kinds, pet and person avatars, the welcome orbit and confetti.
+/// Each sits at about the same OKLCH lightness (0.63; yellow 0.72 so it doesn't turn olive) and
+/// chroma (about 0.135), so no hue shouts over the others. Brand orange and food brown stay outside it.
+/// Use these, not system colors, anywhere a color stands for a kind of thing.
+enum BoubaPalette {
+    static let pink = rgb(211, 110, 152)    // #D36E98
+    static let purple = rgb(143, 121, 212)  // #8F79D4
+    static let blue = rgb(79, 141, 215)     // #4F8DD7
+    static let teal = rgb(0, 158, 163)      // #009EA3
+    static let green = rgb(56, 161, 104)    // #38A168
+    static let red = rgb(205, 96, 91)       // #CD605B
+    static let yellow = rgb(211, 152, 55)   // #D39837
+    static let indigo = rgb(104, 120, 208)  // #6878D0
+
+    private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color {
+        Color(red: r / 255, green: g / 255, blue: b / 255)
+    }
+}
+
 // MARK: - Dates
 
 extension Date {

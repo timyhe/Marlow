@@ -64,14 +64,14 @@ extension Pet {
     /// since a picked color is kept as its index; `paletteOrder` sets the order they're offered in.
     static let palette: [Color] = [
         .boubaOrange,
-        Color(red: 1.0, green: 0.42, blue: 0.68),   // pink
-        Color(red: 0.56, green: 0.40, blue: 0.95),  // purple
-        Color(red: 0.20, green: 0.58, blue: 1.0),   // blue
-        Color(red: 0.10, green: 0.68, blue: 0.70),  // teal
-        Color(red: 0.20, green: 0.72, blue: 0.45),  // green
-        Color(red: 0.93, green: 0.30, blue: 0.30),  // red
-        Color(red: 0.95, green: 0.66, blue: 0.10),  // yellow
-        Color(red: 0.33, green: 0.38, blue: 0.88),  // indigo
+        BoubaPalette.pink,
+        BoubaPalette.purple,
+        BoubaPalette.blue,
+        BoubaPalette.teal,
+        BoubaPalette.green,
+        BoubaPalette.red,
+        BoubaPalette.yellow,
+        BoubaPalette.indigo,
         Color(red: 0.62, green: 0.45, blue: 0.33),  // brown
     ]
 
@@ -163,14 +163,16 @@ extension TaskKind {
     var color: Color {
         switch self {
         case .food: .foodBrown
-        case .water: Color(red: 0.20, green: 0.58, blue: 1.0)
-        case .medication: Color(red: 0.95, green: 0.30, blue: 0.40)
-        case .bathroom: Color(red: 0.90, green: 0.66, blue: 0.10)
-        case .walk: Color(red: 0.20, green: 0.72, blue: 0.45)
-        case .play: Color(red: 0.56, green: 0.40, blue: 0.95)
-        case .litter: Color(red: 0.10, green: 0.68, blue: 0.70)
-        case .treat: Color(red: 1.0, green: 0.42, blue: 0.68)
-        case .grooming: Color(red: 0.36, green: 0.42, blue: 0.90)
+        case .water: BoubaPalette.blue
+        // Medication and bathroom keep their own hues (a rosier red, a greener yellow than the
+        // palette's), set to the same lightness and saturation: #CF656E and #CE9B34.
+        case .medication: Color(red: 207 / 255, green: 101 / 255, blue: 110 / 255)
+        case .bathroom: Color(red: 206 / 255, green: 155 / 255, blue: 52 / 255)
+        case .walk: BoubaPalette.green
+        case .play: BoubaPalette.purple
+        case .litter: BoubaPalette.teal
+        case .treat: BoubaPalette.pink
+        case .grooming: BoubaPalette.indigo
         case .custom, .unknown: Color(.systemGray)
         }
     }
@@ -243,7 +245,8 @@ extension Person {
 
     /// An avatar color picked from their id, so it's the same everywhere.
     var color: Color {
-        let colors: [Color] = [.purple, .pink, .teal, .indigo, .mint, .blue, .boubaOrange]
+        let colors: [Color] = [BoubaPalette.purple, BoubaPalette.pink, BoubaPalette.teal, BoubaPalette.indigo,
+                               BoubaPalette.green, BoubaPalette.blue, .boubaOrange]
         return colors[Int(id.rawValue.uuid.0) % colors.count]
     }
 }

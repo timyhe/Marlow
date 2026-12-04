@@ -98,7 +98,7 @@ struct WelcomeLayout: View {
                         .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize))
                         // The orange of the dog's ears: 3.3:1 on white, enough for text this large.
                         .foregroundStyle(Color.boubaOrangeShade)
-                    Text("Everything your pet needs,\nin good hands.")
+                    Text("Your pet's routine,\nshared with everyone who helps.")
                         .font(.boubaSecondary(.title3))
                         .foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.center)
@@ -139,8 +139,6 @@ struct OrbitHero<Center: View>: View {
         let speed: Double   // radians per second; negative runs the other way
     }
 
-    private static var purple: Color { Color(red: 0.56, green: 0.40, blue: 0.95) }
-
     /// Wide enough that the inner ring's icons clear the sitting dog's paws and ears.
     private static var innerRadius: CGFloat { 168 }
     private static var outerRadius: CGFloat { 268 }
@@ -149,26 +147,26 @@ struct OrbitHero<Center: View>: View {
     private let orbiters: [Orbiter] = {
         // About 140 points apart round each ring, colours spread so neighbours differ.
         let inner: [(String, Color)] = [
-            ("cat", .teal),
-            ("bone", .red),
-            ("ball", purple),
-            ("walk", .green),
-            ("fish", .blue),
+            ("cat", BoubaPalette.teal),
+            ("bone", BoubaPalette.red),
+            ("ball", BoubaPalette.purple),
+            ("walk", BoubaPalette.green),
+            ("fish", BoubaPalette.blue),
             ("bowl", .foodBrown),
-            ("heart", .pink),
+            ("heart", BoubaPalette.pink),
         ]
         let outer: [(String, Color)] = [
-            ("bird", .yellow),
+            ("bird", BoubaPalette.yellow),
             ("paw", .boubaOrange),
-            ("rabbit", .mint),
-            ("pill", .red),
-            ("tortoise", .green),
-            ("comb", purple),
-            ("carrot", .orange),
-            ("drop", .cyan),
-            ("star", .yellow),
-            ("leaf", .indigo),
-            ("house", .blue),
+            ("rabbit", BoubaPalette.teal),
+            ("pill", BoubaPalette.red),
+            ("tortoise", BoubaPalette.green),
+            ("comb", BoubaPalette.purple),
+            ("carrot", .boubaOrange),
+            ("drop", BoubaPalette.blue),
+            ("star", BoubaPalette.yellow),
+            ("leaf", BoubaPalette.green),
+            ("house", BoubaPalette.indigo),
         ]
         return inner.enumerated().map { i, item in
             Orbiter(symbol: item.0, color: item.1, size: 50, radius: Self.innerRadius,

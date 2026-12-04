@@ -82,7 +82,7 @@ final class AppStore {
                                     body: o.note, actor: who)
         }
         let posted: [MockNotification] = mockUpdates.filter { $0.petID == petID }.map { u in
-            MockNotification(id: u.id.uuidString, date: u.date, symbol: "paper-plane", color: .pink,
+            MockNotification(id: u.id.uuidString, date: u.date, symbol: "paper-plane", color: BoubaPalette.pink,
                              title: "\(u.by) posted an update", body: u.text, actor: me, mood: u.mood, photos: u.photos)
         }
         return (done + posted).sorted { $0.date > $1.date }

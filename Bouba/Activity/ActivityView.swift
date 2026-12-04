@@ -957,7 +957,8 @@ private struct ConfettiBurst: View {
         let angle: Double, distance: CGFloat, size: CGFloat, spin: Double, color: Color, isCircle: Bool
     }
 
-    private static let colors: [Color] = [.boubaOrange, .boubaGreen, .yellow, .pink, .blue, .purple]
+    private static let colors: [Color] = [.boubaOrange, BoubaPalette.green, BoubaPalette.yellow,
+                                          BoubaPalette.pink, BoubaPalette.blue, BoubaPalette.purple]
     private let pieces: [Piece] = (0..<28).map { i in
         Piece(angle: Double.random(in: -170 ... -10),
               distance: .random(in: 70...170),
