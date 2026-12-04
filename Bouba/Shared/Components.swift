@@ -104,8 +104,7 @@ struct InstantSelectStyle: ButtonStyle {
     }
 }
 
-/// Shrinks (to 0.97 by default) while pressed. Inside a scroll view iOS reports a quick tap's press only as the finger lifts,
-/// so the pressed look is held for a minimum time and quick taps still visibly shrink.
+/// Shrinks (to 0.97 by default) while pressed, held for a minimum time (see `HeldPress`).
 private struct PressScale<Label: View>: View {
     let label: Label
     let isPressed: Bool
@@ -113,27 +112,44 @@ private struct PressScale<Label: View>: View {
     /// Opacity while pressed; 1 keeps the label at full strength.
     var dim: Double = 1
 
+    var body: some View {
+        HeldPress(isPressed: isPressed) { shown in
+            label
+                .animation(.boubaPress) { content in
+                    content
+                        .scaleEffect(shown ? scale : 1)
+                        .opacity(shown ? dim : 1)
+                }
+        }
+    }
+}
+
+/// A press that stays visible for a minimum time. Inside a scroll view iOS reports a quick tap's press
+/// only as the finger lifts, so without the hold a quick tap shows no press at all.
+/// `content` gets whether to draw the pressed look; animate it with a scoped `.animation(.boubaPress) { }`
+/// so only the press animates and a selection that changes on release still snaps.
+struct HeldPress<Content: View>: View {
+    let isPressed: Bool
+    @ViewBuilder let content: (Bool) -> Content
+
     @State private var shown = false
     @State private var pressedAt = Date.distantPast
-    private let minimumHold: TimeInterval = 0.12
+    private static var minimumHold: TimeInterval { 0.12 }
 
     var body: some View {
-        label
-            .animation(.boubaPress) { content in
-                content
-                    .scaleEffect(shown ? scale : 1)
-                    .opacity(shown ? dim : 1)
-            }
+        content(shown)
             .onChange(of: isPressed) { _, pressed in
                 if pressed {
                     pressedAt = .now
                     shown = true
                 } else {
-                    let remaining = minimumHold - Date.now.timeIntervalSince(pressedAt)
+                    let start = pressedAt
+                    let remaining = Self.minimumHold - Date.now.timeIntervalSince(start)
                     guard remaining > 0 else { shown = false; return }
                     Task { @MainActor in
                         try? await Task.sleep(for: .seconds(remaining))
-                        if !isPressed { shown = false }
+                        // A new press since then keeps its own look.
+                        if pressedAt == start { shown = false }
                     }
                 }
             }

@@ -381,13 +381,17 @@ private struct PetDrawer: View {
 /// A pet row: a gray fill and a slight shrink while pressed, the same fill the selected row has.
 private struct DrawerRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(Color.primary.opacity(configuration.isPressed ? 0.06 : 0))
-            }
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.boubaPress, value: configuration.isPressed)
+        HeldPress(isPressed: configuration.isPressed) { shown in
+            configuration.label
+                .animation(.boubaPress) { content in
+                    content
+                        .background {
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .fill(Color.primary.opacity(shown ? 0.06 : 0))
+                        }
+                        .scaleEffect(shown ? 0.97 : 1)
+                }
+        }
     }
 }
 
