@@ -60,7 +60,7 @@ struct SittingDog: View {
     /// Light lines parting the toes: two on each front paw, two on the visible part of each back paw.
     private static let frontToes = Path(svg: "M48.7 95.4V93.6M52 95.4V93.6M68 95.4V93.6M71.3 95.4V93.6")
     private static let backToes = Path(svg: "M38.6 95.5V93.4M41.9 95.5V93.2M81.4 95.5V93.4M78.1 95.5V93.2")
-    private static let backPaws = Path(svg: "M34.8 96.5C34.8 92.2 37.6 89.6 41.2 89.6C44.8 89.6 47.6 92.2 47.6 96.5ZM85.2 96.5C85.2 92.2 82.4 89.6 78.8 89.6C75.2 89.6 72.4 92.2 72.4 96.5Z")
+    private static let backPaws = Path(svg: "M36.6 96.8C35 96.8 34.1 95.6 34.3 94C34.7 91.2 37.5 89.4 41 89.4C44.6 89.4 47.6 91.5 47.6 94.6C47.6 96 46.8 96.8 45.4 96.8ZM83.4 96.8C85 96.8 85.9 95.6 85.7 94C85.3 91.2 82.5 89.4 79 89.4C75.4 89.4 72.4 91.5 72.4 94.6C72.4 96 73.2 96.8 74.6 96.8Z")
     private static let tail = Path(svg: "M78.5 84C87.5 83.5 93.5 77 94 67.5")
     private static let tailBase = CGPoint(x: 78.5, y: 84)
 
