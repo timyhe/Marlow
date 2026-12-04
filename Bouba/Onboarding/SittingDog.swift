@@ -46,16 +46,17 @@ struct SittingDog: View {
     private static let nose = Path(svg: "M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z").applying(headTransform)
     private static let mouth = Path(svg: "M12 14.96V15.6M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39 12.77 16.46 14.41 16.16 15.1 14.87").applying(headTransform)
     private static let eyeCenters = [CGPoint(x: 9.3, y: 11.85), CGPoint(x: 14.7, y: 11.85)].map { $0.applying(headTransform) }
-    private static let eyeRadius = 1.12 * headScale
+    private static let eyeRadius = 0.9 * headScale
 
-    /// The chest, about as wide as the face, flaring a little toward the floor. Its top tucks up under the chin.
-    private static let body = Path(svg: "M51.5 45C49 55 45.5 66 45 76C44.6 84 45 90.5 45.8 94C46.2 95.8 47.4 96.5 49.5 96.5H70.5C72.6 96.5 73.8 95.8 74.2 94C75 90.5 75.4 84 75 76C74.5 66 71 55 68.5 45Z")
+    /// The chest, about as wide as the face, flaring a little toward the floor and ending in two round front paws.
+    /// Its top tucks up under the chin.
+    private static let body = Path(svg: "M51.5 45C49 55 45.5 66 45 76C44.6 84 44.8 89 45.3 91.8C45.8 95 47.6 96.8 50.3 96.8C53 96.8 54.8 95.6 55.4 94.2H64.6C65.2 95.6 67 96.8 69.7 96.8C72.4 96.8 74.2 95 74.7 91.8C75.2 89 75.4 84 75 76C74.5 66 71 55 68.5 45Z")
     /// The white chest, down between the front legs to the floor; drawn clipped to the body.
     private static let bib = Path(svg: "M52 46C54 58 54.8 66 55 74V97H65V74C65.2 66 66 58 68 46Z")
     /// The haunches: narrow, close to the chest, and sloping outward toward the floor.
     private static let haunches = Path(svg: "M48 68.5C43 70 39.2 76 37.6 82.5C36.2 88.5 36.6 94.5 41 96.5H49ZM72 68.5C77 70 80.8 76 82.4 82.5C83.8 88.5 83.4 94.5 79 96.5H71Z")
     /// The back paws, pointing outward, tucked behind the front paws.
-    private static let backPaws = Path(svg: "M34.5 96.5C34.5 93 37.2 90.8 40.5 90.8C44 90.8 48.5 93 48.5 96.5ZM85.5 96.5C85.5 93 82.8 90.8 79.5 90.8C76 90.8 71.5 93 71.5 96.5Z")
+    private static let backPaws = Path(svg: "M34.8 96.5C34.8 92.2 37.6 89.6 41.2 89.6C44.8 89.6 47.6 92.2 47.6 96.5ZM85.2 96.5C85.2 92.2 82.4 89.6 78.8 89.6C75.2 89.6 72.4 92.2 72.4 96.5Z")
     private static let tail = Path(svg: "M78.5 84C87.5 83.5 93.5 77 94 67.5")
     private static let tailBase = CGPoint(x: 78.5, y: 84)
 
