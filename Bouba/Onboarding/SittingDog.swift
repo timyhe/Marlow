@@ -3,17 +3,18 @@ import SwiftUI
 // MARK: - The Bouba dog, sitting by its bowl
 
 /// The mascot sitting facing front beside its kibble bowl, wagging its tail, blinking, and now and then glancing down at the bowl.
-/// White, with its details cut out, so whatever is behind it shows through them. The head is the
+/// One colour (brand orange unless given), with its details cut out, so whatever is behind it shows through them. The head is the
 /// shipped `dog` icon's head; the bowl is the shipped solid `bowl` icon. Explored in `design/mascot/tail-chase.html`
 /// (outside this repo), on a 120-unit canvas with the floor at y 96.5.
 struct SittingDog: View {
+    var color: Color = .boubaOrange
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             // With Reduce Motion the clock stays at 0: tail at rest, eyes open.
             let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-            Canvas { g, size in Self.draw(in: &g, size: size, time: t) }
+            Canvas { g, size in Self.draw(in: &g, size: size, time: t, color: color) }
         }
         .aspectRatio(Self.viewBox.width / Self.viewBox.height, contentMode: .fit)
         .accessibilityHidden(true)
@@ -79,34 +80,34 @@ struct SittingDog: View {
         return 0
     }
 
-    private static func draw(in g: inout GraphicsContext, size: CGSize, time t: Double) {
+    private static func draw(in g: inout GraphicsContext, size: CGSize, time t: Double, color: Color) {
         let vb = viewBox
         let s = min(size.width / vb.width, size.height / vb.height)
         g.translateBy(x: (size.width - vb.width * s) / 2, y: (size.height - vb.height * s) / 2)
         g.scaleBy(x: s, y: s)
         g.translateBy(x: -vb.minX, y: -vb.minY)
 
-        // Everything white goes in one layer, so the cuts open through to whatever is behind.
+        // Everything goes in one layer, so the cuts open through to whatever is behind.
         g.drawLayer { l in
-            let white = GraphicsContext.Shading.color(.white)
+            let paint = GraphicsContext.Shading.color(color)
             var cutter = l
             cutter.blendMode = .destinationOut
             let round = { (w: CGFloat) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
 
-            l.fill(bowl, with: white)
+            l.fill(bowl, with: paint)
 
             var tailContext = l
             let wag = sin(t * 2 * .pi * wagHz) * wagDegrees
             tailContext.translateBy(x: tailBase.x, y: tailBase.y)
             tailContext.rotate(by: .degrees(-wag))
             tailContext.translateBy(x: -tailBase.x, y: -tailBase.y)
-            tailContext.stroke(tail, with: white, style: round(6.5))
+            tailContext.stroke(tail, with: paint, style: round(6.5))
 
-            l.fill(body, with: white)
-            cutter.stroke(bodyCuts, with: white, style: round(cut))
+            l.fill(body, with: paint)
+            cutter.stroke(bodyCuts, with: paint, style: round(cut))
             // Parts drawn over others carry a halo: a cut just outside their edge parts them from what's beneath.
-            cutter.stroke(backPaws, with: white, style: round(cut * 2))
-            l.fill(backPaws, with: white)
+            cutter.stroke(backPaws, with: paint, style: round(cut * 2))
+            l.fill(backPaws, with: paint)
 
             // Glancing at the bowl, the head tips toward it and the eyes look down at it.
             let look = glance(at: t)
@@ -118,17 +119,17 @@ struct SittingDog: View {
                 return h
             }
             var headWhite = tipped(l), headCut = tipped(cutter)
-            headCut.stroke(head, with: white, style: round(cut * 2))
-            headWhite.fill(head, with: white)
-            headCut.stroke(earCuts, with: white, style: round(headScale * 1.0))
-            headCut.fill(nose, with: white)
-            headCut.stroke(mouth, with: white, style: round(headScale * 1.2))
+            headCut.stroke(head, with: paint, style: round(cut * 2))
+            headWhite.fill(head, with: paint)
+            headCut.stroke(earCuts, with: paint, style: round(headScale * 1.0))
+            headCut.fill(nose, with: paint)
+            headCut.stroke(mouth, with: paint, style: round(headScale * 1.2))
 
             let phase = t.truncatingRemainder(dividingBy: blinkEvery) - (blinkEvery - blinkLength)
             let lid = phase > 0 ? max(0.1, abs(phase - blinkLength / 2) / (blinkLength / 2)) : 1
             for c in eyeCenters {
                 let r = eyeRadius, e = CGPoint(x: c.x + gaze.width * look, y: c.y + gaze.height * look)
-                headCut.fill(Path(ellipseIn: CGRect(x: e.x - r, y: e.y - r * lid, width: 2 * r, height: 2 * r * lid)), with: white)
+                headCut.fill(Path(ellipseIn: CGRect(x: e.x - r, y: e.y - r * lid, width: 2 * r, height: 2 * r * lid)), with: paint)
             }
         }
     }
@@ -202,7 +203,7 @@ extension Path {
 #Preview {
     SittingDog()
         .padding(40)
-        .background(Color.boubaOrange)
+        .background(Color.surface)
 }
 
 extension SittingDog {

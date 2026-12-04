@@ -134,7 +134,7 @@ struct RootView: View {
 private struct LaunchView: View {
     var body: some View {
         ZStack {
-            Color.boubaOrange.ignoresSafeArea()
+            OnboardingBackground()
             SittingDog()
                 .frame(width: SittingDog.welcomeWidth)
                 .offset(y: SittingDog.welcomeDrop)

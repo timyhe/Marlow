@@ -34,31 +34,28 @@ struct WelcomeView: View {
                         .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.95))
                     Text("Everything your pet needs,\nin good hands.")
                         .font(.boubaSecondary(.title3))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 28)
 
                 VStack(spacing: 12) {
-                    // White on the orange screen, its title in the dark brand orange (5.6:1 on white).
-                    PrimaryButton(title: "Continue", tint: .white,
-                                  foreground: Color(red: 179 / 255, green: 66 / 255, blue: 0)) {
+                    PrimaryButton(title: "Continue") {
                         path.append(store.isSignedIn ? store.nextSignUpStep : .phone)
                     }
 
                     Text("By continuing you agree to Bouba's Terms & Privacy Policy.")
                         .font(.boubaSecondary(.footnote))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.top, 4)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 12)
             }
-            // The whole welcome screen is brand orange, in dark mode too; the wordmark and text are white on it.
-            .foregroundStyle(.white)
-            .background(Color.boubaOrange.ignoresSafeArea())
+            // Plain background; the dog, its bowl and the button carry the brand orange.
+            .background(OnboardingBackground())
             // Warm the haptic engine so the first tap doesn't pay for starting it.
             .onAppear { Haptics.prepare() }
             .navigationDestination(for: OnboardingRoute.self) { route in
