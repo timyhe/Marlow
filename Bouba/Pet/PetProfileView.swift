@@ -16,7 +16,7 @@ struct PetProfileView: View {
 
         NavigationStack {
             ScrollView {
-                VStack(spacing: 24) {
+                VStack(spacing: 16) {
                     header(pet)
 
                     if !pet.notes.isEmpty {
