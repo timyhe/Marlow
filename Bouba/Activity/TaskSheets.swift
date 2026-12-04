@@ -274,10 +274,10 @@ private struct TaskDetailBody: View {
                     Button {
                         Task { await store.claim(task.id, on: day) }
                     } label: {
-                        Label("I'll do it", image: "person-plus")
+                        Label("I'll do it", image: "hand")
                     }
-                    // As tall as Mark complete below it.
-                    .buttonStyle(CardButtonStyle(minHeight: 67))
+                    // As tall as Mark complete below it, with its text and icon size.
+                    .buttonStyle(CardButtonStyle(minHeight: 67, font: .bouba(.title3)))
                 }
                 if !isFuture {
                     PrimaryButton(title: "Mark complete", icon: "check-circle") {
