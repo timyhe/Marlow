@@ -20,15 +20,15 @@ struct WelcomeView: View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 Spacer()
-                // The rings circle above the dog's head; the dog sits low, in front of them.
+                // The rings circle wide of the dog and run on down behind the text, fading out under it.
                 OrbitHero {
                     SittingDog()
                         .frame(width: SittingDog.welcomeWidth)
-                        .offset(y: SittingDog.welcomeDrop)
                 }
-                .offset(y: 40)
+                .offset(y: SittingDog.welcomeDrop)
                 Spacer()
 
+                VStack(spacing: 0) {
                 // Title and tagline sit right on top of the button.
                 VStack(spacing: 8) {
                     // Wordmark: Black (900), 95% line height, -2% tracking.
@@ -57,6 +57,8 @@ struct WelcomeView: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 12)
+                }
+                .background { WelcomeFade() }
             }
             // Plain background; the dog, its bowl and the button carry the brand orange.
             .background(OnboardingBackground())
@@ -103,7 +105,11 @@ struct OrbitHero<Center: View>: View {
 
     private static var purple: Color { Color(red: 0.56, green: 0.40, blue: 0.95) }
 
-    // Inner ring drifts one way, outer ring the other.
+    /// Wide enough that the inner ring's icons clear the sitting dog's paws and ears.
+    private static var innerRadius: CGFloat { 155 }
+    private static var outerRadius: CGFloat { 215 }
+
+    // Inner ring drifts one way, outer ring the other, both icons moving about 23 points a second.
     private let orbiters: [Orbiter] = {
         let inner: [(String, Color)] = [
             ("cat", .teal),
@@ -121,11 +127,11 @@ struct OrbitHero<Center: View>: View {
             ("leaf", .indigo),
         ]
         return inner.enumerated().map { i, item in
-            Orbiter(symbol: item.0, color: item.1, size: 50, radius: 104,
-                    phase: Double(i) / Double(inner.count) * 2 * .pi, speed: 0.22)
+            Orbiter(symbol: item.0, color: item.1, size: 50, radius: Self.innerRadius,
+                    phase: Double(i) / Double(inner.count) * 2 * .pi, speed: 23 / Self.innerRadius)
         } + outer.enumerated().map { i, item in
-            Orbiter(symbol: item.0, color: item.1, size: 42, radius: 162,
-                    phase: (Double(i) + 0.5) / Double(outer.count) * 2 * .pi, speed: -0.14)
+            Orbiter(symbol: item.0, color: item.1, size: 42, radius: Self.outerRadius,
+                    phase: (Double(i) + 0.5) / Double(outer.count) * 2 * .pi, speed: -23 / Self.outerRadius)
         }
     }()
 
@@ -133,7 +139,7 @@ struct OrbitHero<Center: View>: View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             ZStack {
-                ForEach([104.0, 162.0], id: \.self) { r in
+                ForEach([Self.innerRadius, Self.outerRadius], id: \.self) { r in
                     Circle()
                         .stroke(Color.primary.opacity(0.06), lineWidth: 1)
                         .frame(width: r * 2, height: r * 2)
@@ -161,6 +167,27 @@ struct OrbitHero<Center: View>: View {
             .frame(width: size, height: size)
             .background(color, in: Circle())
             .overlay(Circle().strokeBorder(.white, lineWidth: size > 60 ? 4 : 3))
+    }
+}
+
+/// Behind the welcome text and button: the page colour, blurring and fading in from above,
+/// so the rings run down into it instead of crossing the words.
+private struct WelcomeFade: View {
+    private let reach: CGFloat = 100   // how far above the text the fade starts
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)],
+                                     startPoint: .top, endPoint: .bottom))
+            LinearGradient(stops: [.init(color: Color.surface.opacity(0), location: 0),
+                                   .init(color: Color.surface.opacity(0.9), location: 0.35),
+                                   .init(color: Color.surface, location: 0.55)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .padding(.top, -reach)
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
     }
 }
 
