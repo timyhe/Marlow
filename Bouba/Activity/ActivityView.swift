@@ -1013,7 +1013,7 @@ struct TaskCard: View {
 
 // MARK: - Task row
 
-/// One task in the list layout: icon, title, a clock and time below, and a checkbox on the right.
+/// One task in the list layout: icon, title, the time below (a check once done), and a checkbox on the right.
 struct TaskRow: View {
     let task: CareTask
     let pet: Pet
@@ -1054,9 +1054,11 @@ struct TaskRow: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     HStack(spacing: 5) {
-                        Image(isDone ? "check-circle" : "clock")
-                            .font(.system(size: 13))
-                            .foregroundStyle(statusColor)
+                        if isDone {
+                            Image("check-circle")
+                                .font(.system(size: 13))
+                                .foregroundStyle(statusColor)
+                        }
                         Text(statusText)
                             .font(.boubaSecondary(.subhead))
                             .foregroundStyle(showsLate ? Color.dangerText : Color.textSecondary)

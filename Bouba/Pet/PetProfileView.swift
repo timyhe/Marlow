@@ -17,12 +17,10 @@ struct PetProfileView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    PageTitle("Pet Profile")
-
                     header(pet)
 
                     if !pet.notes.isEmpty {
-                        InfoCard(title: "About \(pet.name)") {
+                        InfoCard(title: "") {
                             ForEach(Array(pet.notes.enumerated()), id: \.offset) { _, note in
                                 KeyValueRow(symbol: "info", label: note.title, value: note.body)
                             }
@@ -30,9 +28,12 @@ struct PetProfileView: View {
                     }
 
                     if !pet.mustNotEat.isEmpty {
-                        InfoCard(title: "Must not eat") {
+                        InfoCard(title: "") {
+                            Text("\(pet.name) can't eat...")
+                                .font(.boubaSecondary(.subhead))
+                                .foregroundStyle(Color.textTertiary)
                             FlowLayout {
-                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
+                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText) }
                             }
                         }
                     }
@@ -40,13 +41,13 @@ struct PetProfileView: View {
                     // MOCK DATA: on this phone only (AppStore.mockHome), so only the owner who typed it sees it.
                     let home = store.mockHome(for: pet.id)
                     if HiddenFeature.homeAccess, store.isOwner && !home.isEmpty {
-                        InfoCard(title: "Getting in") {
+                        InfoCard(title: "") {
                             HomeAccessRows(home: home)
                         }
                     }
 
                     if hasVetInfo(pet) || (HiddenFeature.vetPermission && store.mockVetPermissions[pet.id] != nil) {
-                        InfoCard(title: "Vet & medical") {
+                        InfoCard(title: "") {
                             if !pet.vetClinic.isEmpty {
                                 KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
                             }
@@ -80,7 +81,7 @@ struct PetProfileView: View {
                     removeButton(pet)
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 12)
+                .padding(.top, 16)
                 .padding(.bottom, 40)
             }
             .background(Color.pageBackground)
@@ -115,38 +116,37 @@ struct PetProfileView: View {
         .buttonStyle(CardButtonStyle(minHeight: 56))
     }
 
-    /// A card with name, breed and two basics on the left and the photo on the right.
+    /// The name large on the left with its basics in pills under it, and the photo on the right.
     private func header(_ pet: Pet) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(pet.name).boubaFont(.title2)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(pet.breed.isEmpty ? pet.species.label : pet.breed)
-                        .font(.boubaSecondary(.body))
-                        .foregroundStyle(Color.textSecondary)
-                }
-                // Side by side when they fit beside the photo, stacked when they don't
-                // (larger text sizes).
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { pills(pet) }
-                    VStack(alignment: .leading, spacing: 8) { pills(pet) }
-                }
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(pet.name)
+                    .boubaFont(.largeTitle)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                // One line under the name, never wrapped: the breed or species shortens first
+                // when there isn't room beside the photo.
+                HStack(spacing: 6) { pills(pet) }
             }
             Spacer(minLength: 0)
             avatar(pet)
         }
-        .card(padding: 20)
+        .padding(.horizontal, 4)
     }
 
     @ViewBuilder private func pills(_ pet: Pet) -> some View {
-        basic("cake", "\(pet.ageYears) year\(pet.ageYears == 1 ? "" : "s") old", label: "Age")
-        basic("ruler", "Size \(pet.size.short)", label: "Size \(pet.size.label)")
+        basic(pet.breed.isEmpty ? pet.species.label : pet.breed, label: pet.breed.isEmpty ? pet.species.label : pet.breed,
+              truncates: true)
+        basic("\(pet.ageYears) year\(pet.ageYears == 1 ? "" : "s") old", label: "Age")
+            .layoutPriority(1)
+        basic("Size \(pet.size.short)", label: "Size \(pet.size.label)")
+            .layoutPriority(1)
     }
 
     /// The photo, with a small gray pencil badge in the corner for owners.
     private func avatar(_ pet: Pet) -> some View {
-        PetAvatar(pet: pet, size: 76)
+        PetAvatar(pet: pet, size: 72)
             .overlay(alignment: .bottomTrailing) {
                 if store.isOwner {
                     Button { showEdit = true } label: {
@@ -155,7 +155,7 @@ struct PetProfileView: View {
                             .foregroundStyle(Color.primary)
                             .frame(width: 34, height: 34)
                             .background(Color.fieldFill, in: Circle())
-                            .overlay(Circle().strokeBorder(Color(.systemBackground), lineWidth: 3))
+                            .overlay(Circle().strokeBorder(Color.pageBackground, lineWidth: 3))
                             // A 44pt tap target around the 34pt badge.
                             .frame(width: 44, height: 44)
                             .contentShape(Circle())
@@ -167,14 +167,16 @@ struct PetProfileView: View {
             }
     }
 
-    /// A small gray pill with gray icon and text, e.g. a cake and "8 years old".
-    private func basic(_ symbol: String, _ text: String, label: String) -> some View {
-        HStack(spacing: 4) {
-            Image(symbol).font(.system(size: 11, weight: .semibold))
-            Text(text).font(.bouba(.footnote, .medium))
-        }
-        .foregroundStyle(Color.textSecondary)
-        .fixedSize()
+    /// A small gray pill with gray text, e.g. "8 years old".
+    /// A gray pill. One that `truncates` shortens with an ellipsis when space runs out; the rest
+    /// always show in full.
+    private func basic(_ text: String, label: String, truncates: Bool = false) -> some View {
+        Text(text)
+            .font(.bouba(.footnote, .medium))
+            .foregroundStyle(Color.textSecondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .fixedSize(horizontal: !truncates, vertical: true)
         .padding(.horizontal, 9)
         .frame(minHeight: 26)
         .background(Color.fieldFill, in: Capsule())
@@ -185,7 +187,7 @@ struct PetProfileView: View {
     /// Everyone on the team. Owners can open anyone to change their role or remove them; anyone
     /// can open themselves to leave.
     private func teamCard(_ pet: Pet) -> some View {
-        InfoCard(title: "Care team") {
+        InfoCard(title: "") {
             ForEach(store.team(of: pet.id)) { member in
                 let isMe = member.id == store.me?.id
                 let canOpen = store.isOwner || isMe
