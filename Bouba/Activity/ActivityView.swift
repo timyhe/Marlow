@@ -494,7 +494,7 @@ struct ActivityView: View {
                 addTaskRow
             }
         }
-        .background(Color.surface, in: shape)
+        .background(Color.cardFill, in: shape)
         .clipShape(shape)
         .layeredShadow(shape)
     }
@@ -1200,7 +1200,7 @@ extension View {
         return self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface, in: shape)
+            .background(Color.cardFill, in: shape)
             .layeredShadow(shape)
     }
 }
@@ -1323,7 +1323,7 @@ struct WeekStrip: View {
         let shape = DayTileShape(bumpWidth: count > 0 ? DayCell.pileWidth(count: count) + 4 : 0,
                                  bumpHeight: DayCell.pileHeight + 4)
         return shape
-            .fill(Color.surface)
+            .fill(Color.cardFill)
             .layeredShadow(shape)
             .frame(width: DayCell.width, height: DayCell.tileHeight)
             .offset(x: CGFloat(index ?? 0) * (DayCell.width + 8), y: DayCell.pileHeight / 2)

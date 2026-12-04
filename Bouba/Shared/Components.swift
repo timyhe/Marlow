@@ -20,7 +20,7 @@ struct CardStyle: ViewModifier {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface, in: shape)
+            .background(Color.cardFill, in: shape)
             .cardSurface(shape, flat: flat)
     }
 }
@@ -168,7 +168,7 @@ struct SelectionCard<Content: View>: View {
             }
             .padding(padding)
             .padding(.leading, 4) // extra room so the leading icon isn't tight against the edge
-            .background(Color.surface, in: shape)
+            .background(Color.cardFill, in: shape)
             .overlay {
                 shape.strokeBorder(isSelected ? Color.boubaOrange : Color(.systemGray5),
                                    lineWidth: isSelected ? 2 : 0.5)
@@ -780,7 +780,7 @@ struct CardRows<Content: View>: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         VStack(spacing: 0) { content }
-            .background(Color.surface, in: shape)
+            .background(Color.cardFill, in: shape)
             .layeredShadow(shape)
     }
 }

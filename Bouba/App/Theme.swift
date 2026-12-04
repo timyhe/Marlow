@@ -169,9 +169,10 @@ extension Font {
 // MARK: - Colors
 
 extension ShapeStyle where Self == Color {
-    /// The original orange, kept as the Food category color. Not the accent.
-    static var petOrange: Color { Color(red: 1.0, green: 0.498, blue: 0.227) }
-    /// Brand orange, #FF7F3A: matches the Food orange (`petOrange`). Marks progress, selection
+    /// Kibble brown, #A8724A: the Food category color. Brown so food doesn't read as the orange brand accent,
+    /// and a hue no other task kind uses.
+    static var foodBrown: Color { Color(red: 0.66, green: 0.45, blue: 0.29) }
+    /// Brand orange, #FF7F3A. Marks progress, selection
     /// (outlines, checkmarks, selected icons) and brand moments.
     /// About 2.5:1 on white, so never for text or behind white text.
     static var boubaOrange: Color { Color(red: 1.0, green: 0.498, blue: 0.227) }
@@ -215,7 +216,7 @@ extension ShapeStyle where Self == Color {
     /// Dark mode steps up to gray 5: sheets sit on an elevated #1C1C1E, where gray 6 vanished.
     static var fieldFill: Color { adaptive(light: (242, 242, 247), dark: (44, 44, 46)) }
     /// Page background behind the white cards: a barely-there gray so the cards lift off it.
-    /// Dark mode is a soft near-black (#121214) rather than pure black; the card outlines carry the separation there.
+    /// Dark mode is a soft near-black (#121214) rather than pure black; cards sit a step lighter (`cardFill`).
     static var pageBackground: Color { adaptive(light: (250, 250, 251), dark: (18, 18, 20)) }
     /// Cards, sheets and other surfaces. Replaces `systemBackground`, whose pure black felt too harsh in dark mode:
     /// base surfaces match the page (#121214); elevated ones (sheets, popovers) keep the system's #1C1C1E.
@@ -224,6 +225,15 @@ extension ShapeStyle where Self == Color {
             guard t.userInterfaceStyle == .dark else { return .white }
             let v: CGFloat = t.userInterfaceLevel == .elevated ? 28 : 18
             return UIColor(red: v/255, green: v/255, blue: (v + 2)/255, alpha: 1)
+        })
+    }
+    /// Cards and tiles that sit on a page or sheet. White in light mode; in dark mode a step lighter than
+    /// what's behind it so cards read as raised: #1E1E21 on the page (#121214), #242428 on a sheet (#1C1C1E).
+    static var cardFill: Color {
+        Color(UIColor { t in
+            guard t.userInterfaceStyle == .dark else { return .white }
+            let v: CGFloat = t.userInterfaceLevel == .elevated ? 36 : 30
+            return UIColor(red: v/255, green: v/255, blue: (v + 3)/255, alpha: 1)
         })
     }
 }

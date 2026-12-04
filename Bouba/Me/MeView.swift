@@ -470,7 +470,8 @@ private struct SettingSheet<Content: View>: View {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
+                    // Close sits on the right: a pick here applies right away, so there's nothing to cancel.
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button("Close", icon: "cross") { dismiss() }
                             .tint(Color.primary)
                     }
@@ -579,7 +580,7 @@ private struct SettingTile<Icon: View>: View {
         .padding(.vertical, 24)
         // White, with a light orange wash over it when selected, under the orange ring.
         .background {
-            shape.fill(Color.surface)
+            shape.fill(Color.cardFill)
                 .overlay { if isSelected { shape.fill(Color.boubaOrange.opacity(0.1)) } }
         }
         .overlay {
