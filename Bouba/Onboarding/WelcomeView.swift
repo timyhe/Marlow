@@ -18,55 +18,9 @@ struct WelcomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 0) {
-                Spacer()
-                // The rings circle wide of the dog and run on down behind the text, fading out under it.
-                // An overlay, so the rings, wider than the screen, don't widen the layout.
-                Color.clear
-                    .frame(height: 370)
-                    .overlay {
-                        OrbitHero {
-                            SittingDog()
-                                .frame(width: SittingDog.welcomeWidth)
-                        }
-                        .offset(y: SittingDog.welcomeDrop)
-                    }
-                Spacer()
-
-                VStack(spacing: 0) {
-                // Title and tagline sit right on top of the button.
-                VStack(spacing: 8) {
-                    // Wordmark: Black (900), 98% line height, -2% tracking.
-                    Text("Bouba")
-                        .font(.bouba(.display, .black))
-                        .tracking(BoubaTextStyle.display.size * -0.02)
-                        .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.98))
-                    Text("Everything your pet needs,\nin good hands.")
-                        .font(.boubaSecondary(.title3))
-                        .foregroundStyle(Color.textSecondary)
-                        .multilineTextAlignment(.center)
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 28)
-
-                VStack(spacing: 12) {
-                    PrimaryButton(title: "Continue") {
-                        path.append(store.isSignedIn ? store.nextSignUpStep : .phone)
-                    }
-
-                    Text("By continuing you agree to Bouba's Terms & Privacy Policy.")
-                        .font(.boubaSecondary(.footnote))
-                        .foregroundStyle(Color.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 4)
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 12)
-                }
-                .background { WelcomeFade() }
+            WelcomeLayout {
+                path.append(store.isSignedIn ? store.nextSignUpStep : .phone)
             }
-            // Plain background; the dog, its bowl and the button carry the brand orange.
-            .background(OnboardingBackground())
             // Warm the haptic engine so the first tap doesn't pay for starting it.
             .onAppear { Haptics.prepare() }
             .navigationDestination(for: OnboardingRoute.self) { route in
@@ -92,6 +46,66 @@ struct WelcomeView: View {
         }
     }
 
+}
+
+/// The welcome screen's layout: the dog in its rings, then the wordmark, tagline and Continue button over a fade.
+/// The launch screen shows it too, with the words and button hidden but still taking their room, so the dog and
+/// rings sit exactly where the welcome screen will have them.
+struct WelcomeLayout: View {
+    var showsText = true
+    var onContinue: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            // The rings circle wide of the dog and run on down behind the text, fading out under it.
+            // An overlay, so the rings, wider than the screen, don't widen the layout.
+            Color.clear
+                .frame(height: 370)
+                .overlay {
+                    OrbitHero {
+                        SittingDog()
+                            .frame(width: SittingDog.welcomeWidth)
+                    }
+                    .offset(y: SittingDog.welcomeDrop)
+                }
+            Spacer()
+
+            VStack(spacing: 0) {
+                // Title and tagline sit right on top of the button.
+                VStack(spacing: 8) {
+                    // Wordmark: Black (900), 98% line height, -2% tracking.
+                    Text("Bouba")
+                        .font(.bouba(.display, .black))
+                        .tracking(BoubaTextStyle.display.size * -0.02)
+                        .lineHeight(.exact(points: AlloFont.uiFont(size: BoubaTextStyle.display.size, weight: 900).pointSize * 0.98))
+                    Text("Everything your pet needs,\nin good hands.")
+                        .font(.boubaSecondary(.title3))
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 28)
+
+                VStack(spacing: 12) {
+                    PrimaryButton(title: "Continue", action: onContinue)
+
+                    Text("By continuing you agree to Bouba's Terms & Privacy Policy.")
+                        .font(.boubaSecondary(.footnote))
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 4)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 12)
+            }
+            .opacity(showsText ? 1 : 0)
+            .accessibilityHidden(!showsText)
+            .background { WelcomeFade() }
+        }
+        // Plain background; the dog, its rings and the button carry the colour.
+        .background(OnboardingBackground())
+    }
 }
 
 /// Two rings of pet icons drifting in opposite directions round whatever sits in the middle.
