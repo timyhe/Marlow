@@ -41,10 +41,11 @@ struct SittingDog: View {
     private static let eyeCenters = [CGPoint(x: 9.3, y: 11.85), CGPoint(x: 14.7, y: 11.85)].map { $0.applying(headTransform) }
     private static let eyeRadius = 0.95 * headScale
 
-    /// A pear under the head, front legs split by one cut, haunches out to the sides.
-    private static let body = Path(svg: "M48.5 50C46 60 37 67 37 81C37 90 41 96.5 49 96.5H71C79 96.5 83 90 83 81C83 67 74 60 71.5 50Z")
-    /// The cut between the front legs, and one a side running up each front leg's outer edge and curling out round the thigh.
-    private static let bodyCuts = Path(svg: "M60 74V96.5M52.8 96.5C52.8 86 51 78.5 44.5 74M67.2 96.5C67.2 86 69 78.5 75.5 74")
+    /// A round bean under the head: sides that bulge out from the neck, rounded bottom corners, and a soft dip
+    /// between the front paws, haunches out to the sides.
+    private static let body = Path(svg: "M48.5 50C43 55 35.5 64 35.5 79C35.5 90.5 42 96.5 50.5 96.5C54.5 96.5 57 95 60 95C63 95 65.5 96.5 69.5 96.5C78 96.5 84.5 90.5 84.5 79C84.5 64 77 55 71.5 50Z")
+    /// A short cut between the front paws, and one a side running up each front leg's outer edge and curling round the thigh.
+    private static let bodyCuts = Path(svg: "M60 80C60.4 85 60.4 90 60 95M52.5 96.4C53 88 50.5 79.5 43 75.5M67.5 96.4C67 88 69.5 79.5 77 75.5")
     private static let backPaws = Path(svg: "M33 96.5C33 92.5 36.5 90.5 40 90.5C43.5 90.5 46 93 46 96.5ZM87 96.5C87 92.5 83.5 90.5 80 90.5C76.5 90.5 74 93 74 96.5Z")
     private static let tail = Path(svg: "M79 86C88 86 95 80 95.5 70.5")
     private static let tailBase = CGPoint(x: 79, y: 86)
