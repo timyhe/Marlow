@@ -78,6 +78,16 @@ const EYE = "M2.5 12C4.5 7.9 8 5.5 12 5.5C16 5.5 19.5 7.9 21.5 12C19.5 16.1 16 1
 const PHONE = "M7.5 3.5H8.6C9.2 3.5 9.7 3.9 9.9 4.5L10.9 7.7C11.1 8.3 10.9 8.9 10.4 9.3L9 10.4C10 12.6 11.4 14 13.6 15L14.7 13.6C15.1 13.1 15.7 12.9 16.3 13.1L19.5 14.1C20.1 14.3 20.5 14.8 20.5 15.4V16.5C20.5 18.7 18.7 20.5 16.5 20.5C9.3 20.5 3.5 14.7 3.5 7.5C3.5 5.3 5.3 3.5 7.5 3.5Z";
 const DOOR_FRAME = "M6.5 20.5V6C6.5 4.6 7.6 3.5 9 3.5H15C16.4 3.5 17.5 4.6 17.5 6V20.5";
 const FLOOR = "M4 20.5H20";
+// bowl: a wide pet bowl that flares toward its base, its top edge the front of the rim (sagging in the middle,
+// for a touch of depth), under a small lumpy cloud of food with three clump curves. The food's bottom follows the rim, GAP clear.
+const BOWL = "M3.9 11.6C8.5 15.4 15.5 15.4 20.1 11.6L21.4 17.3C21.6 18 21.2 18.6 20.5 18.8C18 20.1 15.1 20.9 12 20.9C8.9 20.9 6 20.1 3.5 18.8C2.8 18.6 2.4 18 2.6 17.3Z"; // bottom bowed: corners 18.8, middle 20.9
+// The food is drawn on a 16-wide frame, then set 0.79 wide and 0.85 tall about the middle of its bottom (12, 11.2),
+// so it sits small in the bowl as in the reference and clears the rim's corners; its bottom follows the rim's front curve.
+const bowlFood = (d) => svgpath(d).translate(-12, -11.2).scale(0.79, 0.85).translate(12, 11.2).round(2).toString();
+const BOWL_FOOD = bowlFood("M6.4 10C5 10.2 3.9 9.3 4 8C4.1 6.9 5.1 6.1 6.2 6.2C6.6 4.6 8.1 3.6 9.8 3.9C10.7 3.1 12.2 2.9 13.4 3.5C14.7 3.2 16.1 3.9 16.6 5.2C18.3 5.1 19.9 6.3 20 7.8C20.1 9.1 19 10.1 17.6 10C14.4 11.6 9.6 11.6 6.4 10Z");
+// Clumps, after the reference: a long curve up the left lump, a short one high in the middle, a middling one low on the right.
+// Drawn 1.4 wide; each end sits so a point 1.2 past it stays inside the food, or the solid's cut runs on through the outline.
+const BOWL_CLUMPS = bowlFood("M7.5 7.5C7.7 6.6 8.4 6 9.4 6M12 5.7C12.5 5.3 13.1 5.2 13.7 5.4M15 8.6C15.5 8 16.3 7.7 17.1 7.8");
 const PIN = "M12 21C12 21 19 15.2 19 10C19 6.1 15.9 3 12 3C8.1 3 5 6.1 5 10C5 15.2 12 21 12 21Z";
 const ALARM_BELLS = [[-150, -112], [-68, -30]].map(([a, b]) => { const r = 10.6, p = (t) => `${(12 + r * Math.cos(t * Math.PI / 180)).toFixed(3)} ${(13 + r * Math.sin(t * Math.PI / 180)).toFixed(3)}`; return `M${p(a)}A${r} ${r} 0 0 1 ${p(b)}`; }).join("");
 const KEY_BLADE = "M10.5 10.4H20.8L22.4 12L20.8 13.6H20.4V16.6H18V13.6H16.8V15.6H14.6V13.6H10.5Z";
@@ -165,7 +175,7 @@ export const icons = {
   quote: [s("M5 6V18"), s("M9.5 7H19M9.5 12H19M9.5 17H15.5")],
 
   // care & health
-  bowl: [s("M3.5 12.5H20.5C20.5 16.6 17.5 19.5 13.5 19.5H10.5C6.5 19.5 3.5 16.6 3.5 12.5Z"), s("M6.4 12.5C6.4 10.9 7.6 9.7 9.1 9.7C9.6 8.2 10.9 7.2 12.4 7.2C14.2 7.2 15.6 8.5 15.8 10.2C16.9 10.5 17.6 11.4 17.6 12.5")],
+  bowl: [s(BOWL_FOOD), sw(BOWL_CLUMPS, 1.4), s(BOWL)],
   drop: [s("M12 3.5C12 3.5 18.5 10 18.5 14.5C18.5 18.1 15.6 20.8 12 20.8C8.4 20.8 5.5 18.1 5.5 14.5C5.5 10 12 3.5 12 3.5Z"), s("M8.8 14.8C8.9 16.3 9.9 17.4 11.4 17.7")],
   pill: [s(rot(rrect(3, 8.5, 18, 7, 3.5), -45)), s(rot("M12 8.5V15.5", -45))],
   tree: [shape([circle(12, 7.5, 4.25), circle(8.2, 11, 3.6), circle(15.8, 11, 3.6), circle(12, 11.5, 3.5)]), s("M12 15V20.5"), s("M8 20.5H16")],
