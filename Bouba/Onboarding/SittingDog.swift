@@ -3,20 +3,37 @@ import SwiftUI
 // MARK: - The Bouba dog, sitting
 
 /// The mascot sitting facing front, wagging its tail, blinking, now and then glancing about, and once in a while sticking out his tongue.
+/// Tap him and he's happy: a soft haptic, his eyes turn to upside-down U's and his tongue pops out for a moment.
 /// Drawn flat, without outlines: parts are told apart by tone (darker orange ears, haunches and tail; a white blaze,
 /// muzzle and chest; cream back paws), with a red collar and yellow buckle under the chin. The head is the
 /// shipped `dog` icon's head. Explored in `design/mascot/tail-chase.html`
 /// (outside this repo), on a 120-unit canvas with the floor at y 96.5.
 struct SittingDog: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// When he was last tapped; nil once his happy moment is over.
+    @State private var tappedAt: Date?
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             // With Reduce Motion the clock stays at 0: tail at rest, eyes open.
             let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-            Canvas { g, size in Self.draw(in: &g, size: size, time: t) }
+            // Seconds since the tap. With Reduce Motion the clock is stopped, so hold the middle of the moment:
+            // the happy face switches straight on and off instead of easing.
+            let sinceTap = tappedAt.map { reduceMotion ? Self.happyLength / 2 : context.date.timeIntervalSince($0) }
+            Canvas { g, size in Self.draw(in: &g, size: size, time: t, sinceTap: sinceTap) }
         }
         .aspectRatio(Self.viewBox.width / Self.viewBox.height, contentMode: .fit)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            Haptics.play(.boubaSelect)
+            tappedAt = .now
+        }
+        .onAppear { Haptics.prepare() }
+        // Clears the moment once it's over; a new tap restarts it.
+        .task(id: tappedAt) {
+            guard tappedAt != nil, (try? await Task.sleep(for: .seconds(Self.happyLength))) != nil else { return }
+            tappedAt = nil
+        }
         .accessibilityHidden(true)
     }
 
@@ -130,17 +147,21 @@ struct SittingDog: View {
     private static let tongueOutTime = 0.34   // seconds to pop out
     private static let tongueInTime = 0.2     // seconds to slip back in
 
-    /// How far his tongue is out at `t`: 0 in, 1 all the way out. It pops out with a springy overshoot,
-    /// stretching about 10% past full before settling, and slips back in slowly at first, then quickly.
+    /// How far his tongue is out at `t`, in the loop's own lick: 0 in, 1 all the way out.
     private static func tongueOut(at t: Double) -> Double {
-        let x = t.truncatingRemainder(dividingBy: glanceLoop) - tongueStart
+        lick(t.truncatingRemainder(dividingBy: glanceLoop) - tongueStart, hold: tongueHold)
+    }
+
+    /// A lick, `x` seconds after it starts, held out for `hold` seconds. The tongue pops out with a springy
+    /// overshoot, stretching about 10% past full before settling, and slips back in slowly at first, then quickly.
+    private static func lick(_ x: Double, hold: Double) -> Double {
         guard x > 0 else { return 0 }
         if x < tongueOutTime {
             // Ease-out with overshoot ("back" easing).
             let p = x / tongueOutTime - 1, c = 1.70158
             return 1 + (c + 1) * p * p * p + c * p * p
         }
-        let back = x - tongueOutTime - tongueHold
+        let back = x - tongueOutTime - hold
         guard back > 0 else { return 1 }
         guard back < tongueInTime else { return 0 }
         // Ease-in: slow to start, quick at the end.
@@ -168,7 +189,21 @@ struct SittingDog: View {
         return path
     }
 
-    private static func draw(in g: inout GraphicsContext, size: CGSize, time t: Double) {
+    /// How long a tap keeps him happy, easing in and out included.
+    private static let happyLength = 1.6
+    private static let happyTurn = 0.16   // seconds to change eyes, each way
+
+    /// How happy he is `x` seconds after a tap: 0 his usual eyes, 1 upside-down U's.
+    private static func happiness(since x: Double) -> Double {
+        guard x > 0, x < happyLength else { return 0 }
+        let k = min(1, x / happyTurn, (happyLength - x) / happyTurn)
+        return k * k * (3 - 2 * k)
+    }
+
+    private static func draw(in g: inout GraphicsContext, size: CGSize, time t: Double, sinceTap: Double?) {
+        let happy = sinceTap.map(happiness(since:)) ?? 0
+        // Petted, his tongue pops out too, slipping back in just as his eyes open again.
+        let tapLick = sinceTap.map { lick($0, hold: happyLength - tongueOutTime - tongueInTime) } ?? 0
         let vb = viewBox
         let s = min(size.width / vb.width, size.height / vb.height)
         g.translateBy(x: (size.width - vb.width * s) / 2, y: (size.height - vb.height * s) / 2)
@@ -210,7 +245,7 @@ struct SittingDog: View {
         faceContext.fill(face, with: .color(fur))
         faceContext.fill(blaze, with: .color(.white))
         // The tongue grows down out of the smile, under the mouth line.
-        let lick = tongueOut(at: t)
+        let lick = max(tongueOut(at: t), tapLick)
         if lick > 0.01 {
             var tongueContext = h
             tongueContext.clip(to: belowSmile)
@@ -225,12 +260,25 @@ struct SittingDog: View {
 
         let phase = t.truncatingRemainder(dividingBy: blinkEvery) - (blinkEvery - blinkLength)
         let lid = phase > 0 ? max(0.1, abs(phase - blinkLength / 2) / (blinkLength / 2)) : 1
+        // Going happy, the pills squash shut like a blink, then the upside-down U's rise out of the closed line.
+        let open = max(0, 1 - 2 * happy), arch = max(0, 2 * happy - 1)
         for c in eyeCenters {
-            // Tall pills, squashing to a short dash as he blinks.
             let e = CGPoint(x: c.x + gaze.width * look, y: c.y + gaze.height * look)
-            let w = eyeRadius * 1.5, ht = max(eyeRadius * 0.25, eyeRadius * 2.2 * lid)
-            h.fill(Path(roundedRect: CGRect(x: e.x - w / 2, y: e.y - ht / 2, width: w, height: ht), cornerRadius: min(w, ht) / 2),
-                   with: .color(eyeBrown))
+            let r = eyeRadius
+            if open > 0 {
+                // Tall pills, squashing to a short dash as he blinks.
+                let w = r * 1.5, ht = max(r * 0.25, r * 2.2 * lid * open)
+                h.fill(Path(roundedRect: CGRect(x: e.x - w / 2, y: e.y - ht / 2, width: w, height: ht), cornerRadius: min(w, ht) / 2),
+                       with: .color(eyeBrown))
+            } else {
+                // Happy: a small upside-down U, its ends running straight down (a round top on upright sides).
+                let a = 0.8 * r, foot = e.y + 0.6 * r, lift = 1.6 * r * arch
+                var u = Path()
+                u.move(to: CGPoint(x: e.x - a, y: foot))
+                u.addCurve(to: CGPoint(x: e.x + a, y: foot),
+                           control1: CGPoint(x: e.x - a, y: foot - lift), control2: CGPoint(x: e.x + a, y: foot - lift))
+                h.stroke(u, with: .color(eyeBrown), style: round(0.48 * headScale))
+            }
         }
     }
 }
