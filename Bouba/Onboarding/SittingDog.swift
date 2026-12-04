@@ -39,20 +39,25 @@ struct SittingDog: View {
         .scaledBy(x: headScale, y: headScale).translatedBy(x: -12, y: -12.1)
 
     private static let head = Path(svg: "M12 18.31C11.52 18.31 11 18.24 10.55 18.13C10.1 18.02 9.67 17.86 9.29 17.65C8.91 17.44 8.55 17.17 8.25 16.88C7.95 16.59 7.67 16.25 7.48 15.93C7.29 15.61 7.3 15.42 7.1 14.97C6.9 14.52 6.49 13.44 6.26 13.24C6.03 13.04 5.97 13.68 5.7 13.76C5.43 13.84 4.97 13.88 4.63 13.71C4.29 13.55 3.9 13.18 3.68 12.77C3.46 12.36 3.31 11.82 3.3 11.26C3.29 10.7 3.4 9.97 3.61 9.41C3.81 8.85 4.16 8.29 4.53 7.91C4.9 7.53 5.35 7.23 5.83 7.12C6.31 7.01 6.98 7.3 7.43 7.24C7.88 7.18 8.11 6.95 8.52 6.76C8.93 6.57 9.31 6.26 9.89 6.11C10.47 5.96 11.3 5.87 12 5.87C12.7 5.87 13.53 5.96 14.11 6.11C14.69 6.26 15.07 6.57 15.48 6.76C15.89 6.95 16.12 7.18 16.57 7.24C17.02 7.3 17.69 7.01 18.17 7.12C18.65 7.23 19.1 7.53 19.47 7.91C19.84 8.29 20.19 8.85 20.39 9.41C20.59 9.97 20.71 10.7 20.7 11.26C20.69 11.82 20.54 12.36 20.32 12.77C20.1 13.18 19.71 13.55 19.37 13.71C19.03 13.88 18.57 13.84 18.3 13.76C18.03 13.68 17.97 13.04 17.74 13.24C17.51 13.44 17.1 14.52 16.9 14.97C16.7 15.42 16.71 15.61 16.52 15.93C16.33 16.25 16.05 16.59 15.75 16.88C15.45 17.17 15.09 17.44 14.71 17.65C14.33 17.86 13.9 18.02 13.45 18.13C13 18.24 12.48 18.31 12 18.31Z").applying(headTransform)
-    /// The tongue, out in full: hanging from the middle of the smile, drawn growing down from `tongueRoot`.
-    private static let tongue = Path(svg: "M11.05 15.3C11.05 17.1 11.45 17.95 12 17.95C12.55 17.95 12.95 17.1 12.95 15.3Z").applying(headTransform)
-    private static let tongueCrease = Path(svg: "M12 15.6V16.9").applying(headTransform)
-    private static let tongueRoot = CGPoint(x: 12, y: 15.3).applying(headTransform)
+    /// The nose, smile and tongue sit a little lower on the face than in the icon, leaving more muzzle above them.
+    private static let mouthTransform = CGAffineTransform(translationX: 0, y: 0.4).concatenating(headTransform)
+    /// The tongue, out in full: a rounded tab hanging from the middle of the smile, drawn growing down from `tongueRoot`.
+    private static let tongue = Path(svg: "M10.95 15.3V16.55C10.95 17.25 11.42 17.7 12 17.7C12.58 17.7 13.05 17.25 13.05 16.55V15.3Z").applying(mouthTransform)
+    private static let tongueCrease = Path(svg: "M12 15.6V16.6").applying(mouthTransform)
+    private static let tongueRoot = CGPoint(x: 12, y: 15.3).applying(mouthTransform)
+    /// Everything below the smile: the tongue is clipped to it, so none of it shows above the mouth line.
+    private static let belowSmile = Path(svg: "M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39C12.77 16.46 14.41 16.16 15.1 14.87V21H8.9Z").applying(mouthTransform)
     private static let tongueColor = Color(red: 1, green: 112 / 255, blue: 125 / 255)
     private static let tongueShade = Color(red: 222 / 255, green: 82 / 255, blue: 100 / 255)
     /// The face: the head without its ears, split from them down the icon's ear lines. Drawn clipped to the head,
     /// over the head in the darker ear tone.
     private static let face = Path(svg: "M7.14 3V8.93C7.14 9.29 7.31 10.38 7.16 11.1C7.01 11.82 6.5 12.6 6.26 13.24C6.02 13.88 5.8 14.66 5.71 14.94V21H18.29V14.94C18.2 14.66 17.98 13.88 17.74 13.24C17.5 12.6 16.99 11.82 16.84 11.1C16.69 10.38 16.86 9.29 16.86 8.93V3Z").applying(headTransform)
 
-    /// The white blaze down the forehead, widening into the muzzle; drawn clipped to the head.
-    private static let blaze = Path(svg: "M12 6.2C11.35 6.2 11.05 8 10.95 9.6C10.85 11 10.1 11.9 8.9 12.9C7.7 13.9 7.6 16.3 9 17.4C10 18.2 11 18.5 12 18.5C13 18.5 14 18.2 15 17.4C16.4 16.3 16.3 13.9 15.1 12.9C13.9 11.9 13.15 11 13.05 9.6C12.95 8 12.65 6.2 12 6.2Z").applying(headTransform)
-    private static let nose = Path(svg: "M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z").applying(headTransform)
-    private static let mouth = Path(svg: "M12 14.96V15.6M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39 12.77 16.46 14.41 16.16 15.1 14.87").applying(headTransform)
+    /// The white blaze: a narrow stripe from mid-forehead down between the eyes, so they sit wholly in orange, widening into the muzzle below them.
+    /// Drawn clipped to the head.
+    private static let blaze = Path(svg: "M12 8.2C11.45 8.2 11.1 9.2 11 10.3C10.9 11.6 10.85 12.4 10.6 12.85C9.6 13.3 8 14.1 7.85 15.6C7.75 16.7 8.2 17.2 8.9 17.6C9.9 18.3 11 18.6 12 18.6C13 18.6 14.1 18.3 15.1 17.6C15.8 17.2 16.25 16.7 16.15 15.6C16 14.1 14.4 13.3 13.4 12.85C13.15 12.4 13.1 11.6 13 10.3C12.9 9.2 12.55 8.2 12 8.2Z").applying(headTransform)
+    private static let nose = Path(svg: "M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z").applying(mouthTransform)
+    private static let mouth = Path(svg: "M12 14.96V15.6M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39 12.77 16.46 14.41 16.16 15.1 14.87").applying(mouthTransform)
     private static let eyeCenters = [CGPoint(x: 9.3, y: 11.85), CGPoint(x: 14.7, y: 11.85)].map { $0.applying(headTransform) }
     private static let eyeRadius = 0.8 * headScale
 
@@ -164,6 +169,7 @@ struct SittingDog: View {
         let lick = tongueOut(at: t)
         if lick > 0.01 {
             var tongueContext = h
+            tongueContext.clip(to: belowSmile)
             tongueContext.translateBy(x: tongueRoot.x, y: tongueRoot.y)
             tongueContext.scaleBy(x: 0.7 + 0.3 * lick, y: lick)
             tongueContext.translateBy(x: -tongueRoot.x, y: -tongueRoot.y)
