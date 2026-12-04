@@ -65,6 +65,13 @@ final class AppStore {
     var mockSitterSettings: [PetID: [String: MockSitterSettings]] = [:]
     /// MOCK DATA: when the notifications sheet was last closed, for the unread dots. On this phone only.
     var mockNotificationsSeenAt = Date()
+    /// MOCK DATA: completions on days before today, shown in a task's history and in notifications. On
+    /// this phone only: the backend only records completions by you, now, on days the task existed.
+    /// Never used for today or later, so they can't stand in for a real completion, and nothing can be
+    /// undone or noted on them.
+    var mockPastCompletions: [OccurrenceID: TaskOccurrence] = [:]
+    /// MOCK DATA: people who aren't on the backend, such as the sample sitter credited with past completions.
+    var mockPeople: [PersonID: Person] = [:]
 
     /// MOCK DATA: the current pet's notifications, newest first. Other people's completions come from
     /// Supabase; updates are the ones posted on this phone. People only hear about what others do,
@@ -73,7 +80,7 @@ final class AppStore {
         let petID = pet.id
         let myID = me?.id
         let taskIDs = Set(tasks.filter { $0.petID == petID }.map(\.id))
-        let done: [MockNotification] = occurrences.values.compactMap { o in
+        let done: [MockNotification] = (Array(occurrences.values) + mockPastCompletions.values).compactMap { o in
             guard taskIDs.contains(o.taskID), let at = o.completedAt, let by = o.completedBy, by != myID,
                   let task = task(o.taskID) else { return nil }
             let who = person(by)
@@ -83,7 +90,8 @@ final class AppStore {
         }
         let posted: [MockNotification] = mockUpdates.filter { $0.petID == petID }.map { u in
             MockNotification(id: u.id.uuidString, date: u.date, symbol: "paper-plane", color: BoubaPalette.pink,
-                             title: "\(u.by) posted an update", body: u.text, actor: me, mood: u.mood, photos: u.photos)
+                             title: "\(u.by) posted an update", body: u.text, actor: person(u.personID) ?? me,
+                             mood: u.mood, photos: u.photos)
         }
         return (done + posted).sorted { $0.date > $1.date }
     }
@@ -209,7 +217,7 @@ final class AppStore {
     /// Whether you own the selected pet.
     var isOwner: Bool { isOwner(of: pet.id) }
 
-    func person(_ id: PersonID?) -> Person? { id.flatMap { people[$0] } }
+    func person(_ id: PersonID?) -> Person? { id.flatMap { people[$0] ?? mockPeople[$0] } }
 
     /// Who's on the pet's team: owners, then sitters, then invites, oldest first in each.
     func team(of pet: PetID) -> [Member] {
@@ -238,11 +246,12 @@ final class AppStore {
         occurrences[OccurrenceID(taskID: task, day: day)]
     }
 
-    /// The task's completions, newest first.
+    /// The task's completions, newest first, with any mock past ones (a real one wins on the same day).
     func completions(of task: TaskID) -> [TaskOccurrence] {
-        occurrences.values
-            .filter { $0.taskID == task && $0.completedBy != nil }
-            .sorted { $0.day > $1.day }
+        let real = occurrences.values.filter { $0.taskID == task && $0.completedBy != nil }
+        let realDays = Set(real.map(\.day))
+        let mock = mockPastCompletions.values.filter { $0.taskID == task && !realDays.contains($0.day) }
+        return (real + mock).sorted { $0.day > $1.day }
     }
 
     /// Whether you can undo a completion: the person who did it, or an owner.

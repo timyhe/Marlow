@@ -98,6 +98,8 @@ struct MockPetUpdate: Identifiable {
     var petID: PetID
     var date: Date
     var by: String
+    /// Who posted it, for the avatar. Nil means you.
+    var personID: PersonID? = nil
     var text: String = ""
     var mood: String? = nil
     var photos: [Photo] = []

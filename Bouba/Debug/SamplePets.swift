@@ -6,6 +6,8 @@ import PetCareCore
 /// signed-in account: the pets, their details and routines are real and saved to Supabase like any
 /// pet you create. What the backend has nowhere to store yet (amounts, vet permission, contacts,
 /// Getting in) goes in the mock stores, so it shows when those hidden features are on, until relaunch.
+/// So do a few days of past completions by a sample sitter, Maya, and some updates she posted: the
+/// backend can't record either (completions are always yours, today), so they're mock too.
 extension AppStore {
     private struct SampleTask {
         var kind: TaskKind
@@ -17,6 +19,22 @@ extension AppStore {
         var isTimeSensitive = false
     }
 
+    private struct SampleUpdate {
+        var hoursAgo: Double
+        var text: String
+        var mood: String?
+    }
+
+    /// A note or quick answer on one past completion.
+    private struct SampleCompletion {
+        var daysAgo: Int
+        var title: String
+        var note = ""
+        var option: String?
+        /// Done by you instead of Maya.
+        var byMe = false
+    }
+
     private struct SamplePet {
         var pet: Pet
         var tasks: [SampleTask]
@@ -24,6 +42,11 @@ extension AppStore {
         var vetPermission: VetPermission
         var contacts: [MockContact]
         var home: HomeAccess?
+        var updates: [SampleUpdate] = []
+        /// Notes and answers on particular past completions; every other routine task is done by Maya.
+        var history: [SampleCompletion] = []
+        /// Past completions to leave out, as (days ago, task title), so the history isn't too perfect.
+        var missed: [(Int, String)] = []
     }
 
     /// Whether both sample pets are on your account. Matched by name and breed, so your own pet
@@ -55,12 +78,52 @@ extension AppStore {
             mockVetPermissions[id] = sample.vetPermission
             mockContacts[id] = sample.contacts
             if let home = sample.home { mockPetHomes[id] = home }
+            addSampleHistory(sample, to: id)
             for task in tasks where task.petID == id {
                 guard let match = sample.tasks.first(where: { $0.title == task.title }),
                       !match.amount.isEmpty || match.isTimeSensitive else { continue }
                 mockTaskTiming[task.id] = MockTaskTiming(amount: match.amount, isTimeSensitive: match.isTimeSensitive)
             }
         }
+    }
+
+    /// The sample sitter, credited with the past completions and updates. Not on the backend.
+    private static let sitter = Person(id: PersonID(), phone: PhoneNumber("(917) 555-0123"), name: "Maya",
+                                       photoPath: nil, createdAt: Date(), deletedAt: nil)
+
+    /// How many days back the sample history goes.
+    private static let historyDays = 5
+
+    /// MOCK DATA: the last few days of the pet's routine done, mostly by Maya, and the updates she posted.
+    private func addSampleHistory(_ sample: SamplePet, to id: PetID) {
+        guard let pet = pets.first(where: { $0.id == id }) else { return }
+        let sitter = Self.sitter
+        mockPeople[sitter.id] = sitter
+        let today = pet.today
+        let routine = tasks.filter { $0.petID == id }
+        for daysAgo in 1...Self.historyDays {
+            let day = today.adding(days: -daysAgo)
+            for (index, task) in routine.enumerated()
+            where !sample.missed.contains(where: { $0.0 == daysAgo && $0.1 == task.title }) {
+                let extra = sample.history.first { $0.daysAgo == daysAgo && $0.title == task.title }
+                let by = extra?.byMe == true ? (me?.id ?? sitter.id) : sitter.id
+                // A few minutes either side of due, varied by day and task.
+                let offset = (daysAgo * 7 + index * 5) % 19 - 6
+                let occurrence = TaskOccurrence(taskID: task.id, day: day, claimedBy: nil, claimedAt: nil,
+                                                completedBy: by, completedAt: task.due(on: day, in: pet.zone).adding(minutes: offset),
+                                                note: extra?.note ?? "")
+                mockPastCompletions[occurrence.id] = occurrence
+                if let option = extra?.option {
+                    mockCompletionDetails[occurrence.id] = MockCompletionDetail(option: option, photo: nil)
+                }
+            }
+        }
+        for update in sample.updates {
+            mockUpdates.append(MockPetUpdate(petID: id, date: Date().addingTimeInterval(-update.hoursAgo * 3600),
+                                             by: sitter.name, personID: sitter.id, text: update.text, mood: update.mood))
+        }
+        // So the newest of it shows as unread.
+        mockNotificationsSeenAt = min(mockNotificationsSeenAt, Date().addingTimeInterval(-16 * 3600))
     }
 
     private static func samplePet(name: String, species: Species, breed: String, age: Int, size: PetSize,
@@ -109,7 +172,25 @@ extension AppStore {
             color: 0,
             vetPermission: .anytime,
             contacts: [MockContact(name: "Luis", relation: "Doorman", phone: "(917) 555-0188")],
-            home: HomeAccess(notes: "Spare key with the doorman — ask for Luis."))
+            home: HomeAccess(notes: "Spare key with the doorman — ask for Luis."),
+            updates: [
+                SampleUpdate(hoursAgo: 3, text: "Gantry dog run was packed today. He made two new friends!", mood: "Playful"),
+                SampleUpdate(hoursAgo: 27, text: "Out cold on the couch after the walk.", mood: "Sleepy"),
+                SampleUpdate(hoursAgo: 74, text: "", mood: "Missing you"),
+            ],
+            history: [
+                SampleCompletion(daysAgo: 1, title: "Breakfast", note: "Inhaled it as usual.", option: "Ate it all"),
+                SampleCompletion(daysAgo: 1, title: "Walk", note: "Long loop along the river, he loved it.", option: "45 min"),
+                SampleCompletion(daysAgo: 1, title: "Bedtime potty", byMe: true),
+                SampleCompletion(daysAgo: 2, title: "Joint supplement", option: "Given"),
+                SampleCompletion(daysAgo: 2, title: "Breakfast", note: "Left a little, finished it by lunch.", option: "Ate some"),
+                SampleCompletion(daysAgo: 2, title: "Park & social time", note: "A bit stiff on the stairs after, nothing major."),
+                SampleCompletion(daysAgo: 3, title: "Morning potty", option: "Both"),
+                SampleCompletion(daysAgo: 3, title: "Treats", byMe: true),
+                SampleCompletion(daysAgo: 4, title: "Walk", note: "Rain, so a short one.", option: "15 min"),
+                SampleCompletion(daysAgo: 5, title: "Joint supplement", note: "Spat it out once, took it the second time.", option: "Hidden in food"),
+            ],
+            missed: [(3, "Afternoon potty"), (4, "Park & social time"), (5, "Treats")])
     }
 
     private static var mochi: SamplePet {
@@ -131,7 +212,18 @@ extension AppStore {
             color: 4,
             vetPermission: .callFirst,
             contacts: [],
-            home: nil)
+            home: nil,
+            updates: [
+                SampleUpdate(hoursAgo: 20, text: "Caught her sleeping in the laundry basket again.", mood: "Sleepy"),
+                SampleUpdate(hoursAgo: 50, text: "Feeder was jammed this morning, cleared it and she ate.", mood: "Ate well"),
+            ],
+            history: [
+                SampleCompletion(daysAgo: 1, title: "Play time", note: "Went wild for the feather wand.", option: "20 min"),
+                SampleCompletion(daysAgo: 2, title: "Clean water bowl", option: "Cleaned bowl"),
+                SampleCompletion(daysAgo: 3, title: "Scoop litter", byMe: true),
+                SampleCompletion(daysAgo: 4, title: "Play time", note: "Not in the mood, mostly watched the birds."),
+            ],
+            missed: [(2, "Play time")])
     }
 }
 #endif
