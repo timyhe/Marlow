@@ -397,6 +397,12 @@ struct ActivityView: View {
         .glassEffect(.regular.interactive(),
                      in: RoundedRectangle(cornerRadius: Self.headerHeight / 2, style: .continuous))
         .glassEffectID("date", in: headerGlass)
+        // The pill eases to the new date's width rather than snapping. Set on the transaction itself:
+        // a landing swipe changes the date with animations disabled, which `.animation(_:value:)` obeys.
+        .transaction(value: store.selectedDate) { t in
+            t.disablesAnimations = false
+            t.animation = reduceMotion ? .boubaFade : .boubaMove
+        }
         .accessibilityLabel(store.selectedDate.formatted(date: .complete, time: .omitted))
         .accessibilityHint("Opens a calendar")
     }
@@ -1019,6 +1025,8 @@ struct TaskCard: View {
             // Complete ↔ Completed swaps instantly; no cross-fade between the two labels.
             actionButton
                 .transaction { $0.animation = nil }
+                // Still glides with the card when a swipe or the date slide moves the day.
+                .geometryGroup()
         }
         .outlinedCard(padding: 12, radius: 24)
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -1108,8 +1116,11 @@ struct TaskRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentTransition(.identity)
+                // Empty ↔ checked swaps instantly. The group keeps the swipe's glide on its position, so
+                // it moves with its row instead of jumping ahead of it.
                 checkbox
                     .transaction { $0.animation = nil }
+                    .geometryGroup()
             }
             .padding(.leading, 16)
             .padding(.trailing, 6)
