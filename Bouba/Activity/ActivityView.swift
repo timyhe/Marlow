@@ -960,6 +960,8 @@ struct TaskCard: View {
 
     @Environment(AppStore.self) private var store
     @Environment(\.isSwipingDays) private var isSwiping
+    /// Held down on the Complete button, which lies over the card (see `body`) while its drawing sits inside.
+    @State private var completePressed = false
 
     private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
     private var isDone: Bool { occurrence?.completedBy != nil }
@@ -979,6 +981,20 @@ struct TaskCard: View {
         Button(action: tap(onOpen)) { content }
             .buttonStyle(CardPressStyle())
             .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete)
+            // The Complete button that takes the tap lies over its drawing, outside the context menu. Under the menu,
+            // a touch set off the menu's lift, which grew the card just as the button shrank and cancelled it out.
+            .overlayPreferenceValue(CompleteButtonBounds.self) { bounds in
+                GeometryReader { proxy in
+                    if let bounds {
+                        let rect = proxy[bounds]
+                        Button(action: tap(onComplete)) { Color.clear }
+                            .buttonStyle(PressReportingStyle(isPressed: $completePressed))
+                            .frame(width: rect.width, height: rect.height)
+                            .offset(x: rect.minX, y: rect.minY)
+                            .accessibilityLabel("Complete \(task.title)")
+                    }
+                }
+            }
     }
 
     private var content: some View {
@@ -1041,9 +1057,12 @@ struct TaskCard: View {
             // Only whoever did it, or an owner, can undo it.
             HoldToUndoButton(title: task.title, canUndo: store.canUndo(occurrence, petID: pet.id), onUndo: onUndo)
         } else if !isFuture {
-            Button("Complete", action: tap(onComplete))
-                .buttonStyle(CardButtonStyle())
-                .accessibilityLabel("Complete \(task.title)")
+            // Only the drawing: the button over it (see `body`) takes the tap and passes its press back.
+            Button("Complete") {}
+                .buttonStyle(CardButtonStyle(isPressed: completePressed))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .anchorPreference(key: CompleteButtonBounds.self, value: .bounds) { $0 }
         }
     }
 }
@@ -1426,6 +1445,8 @@ struct CardButtonStyle: ButtonStyle {
     var minHeight: CGFloat = 44
     /// Card-sized by default; a sheet's full-width button passes `.bouba(.title3)` to match PrimaryButton.
     var font: Font = .bouba(.callout, .semibold)
+    /// Set when another button takes the touches and this one only draws its press.
+    var isPressed: Bool?
 
     private var foreground: Color {
         isDone ? .onGreenTint : (isProminent ? .white : .primary)
@@ -1436,7 +1457,7 @@ struct CardButtonStyle: ButtonStyle {
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        HeldPress(isPressed: configuration.isPressed) { shown in
+        HeldPress(isPressed: isPressed ?? configuration.isPressed) { shown in
             body(configuration.label)
                 .animation(.boubaPress) { $0.scaleEffect(shown ? 0.96 : 1) }
         }
@@ -1769,5 +1790,22 @@ private struct TaskPile: View {
             }
         }
         .frame(width: size * 2.6, height: size + 32)
+    }
+}
+
+/// Where a grid card draws its Complete button, for the button laid over it.
+private struct CompleteButtonBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// Draws nothing of its own; reports each press and release, for a button drawn somewhere else.
+private struct PressReportingStyle: ButtonStyle {
+    @Binding var isPressed: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Capsule())
+            .onChange(of: configuration.isPressed) { _, pressed in isPressed = pressed }
     }
 }
