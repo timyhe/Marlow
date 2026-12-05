@@ -191,15 +191,6 @@ extension TimeOfDay {
 
 extension CareTask {
     var timeString: String { dueTime.timeString }
-
-    /// When it happens, as a heading: "Daily at 8:15 AM", "Every Wednesday at 8:15 AM", "Dec 10 at 8:15 AM".
-    var scheduleString: String {
-        switch repeats {
-        case .daily, .unknown: "Daily at \(timeString)"
-        case .weekly: "Every \(weekday.map(Repeats.weekdayName) ?? "week") at \(timeString)"
-        case .once: "\(onceOn.map { $0.date.relativeDay } ?? "Once") at \(timeString)"
-        }
-    }
 }
 
 extension Repeats {
@@ -207,7 +198,7 @@ extension Repeats {
 
     var label: String {
         switch self {
-        case .daily, .unknown: "Daily"
+        case .daily: "Daily"
         case .weekly: "Weekly"
         case .once: "One time"
         }
