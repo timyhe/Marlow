@@ -98,13 +98,20 @@ struct InviteFormSections: View {
     let petName: String
     var error: String?
 
+    @FocusState private var nameFocused: Bool
+    @State private var phoneFocused = false
+
     var body: some View {
         FormGroup("", footer: footer) {
             TextField("Their name", text: $form.name)
                 .textContentType(.name)
                 .textInputAutocapitalization(.words)
+                .focused($nameFocused)
+                .submitLabel(.next)
+                .onSubmit { phoneFocused = true }
                 .fieldStyle()
-            PhoneNumberField(text: $form.phoneText)
+            // The phone pad has no return key; a tap outside the fields puts it away.
+            PhoneNumberField(text: $form.phoneText, isFocused: $phoneFocused)
                 .fieldStyle()
         }
 
@@ -477,6 +484,8 @@ enum PhoneFormat {
 /// typing quickly; here each keystroke is formatted in the same step it's applied.
 struct PhoneNumberField: UIViewRepresentable {
     @Binding var text: String
+    /// Optional: follows the field's focus, and setting it true gives the field the keyboard.
+    var isFocused: Binding<Bool>? = nil
     var placeholder = "Phone, like \(PhoneFormat.example)"
 
     func makeUIView(context: Context) -> UITextField {
@@ -498,14 +507,27 @@ struct PhoneNumberField: UIViewRepresentable {
 
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.text = $text
+        context.coordinator.isFocused = isFocused
         if field.text != text { field.text = text }
+        if let isFocused, isFocused.wrappedValue, !field.isFirstResponder, field.window != nil {
+            field.becomeFirstResponder()
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var text: Binding<String>
+        var isFocused: Binding<Bool>?
         init(text: Binding<String>) { self.text = text }
+
+        func textFieldDidBeginEditing(_ field: UITextField) {
+            if isFocused?.wrappedValue == false { isFocused?.wrappedValue = true }
+        }
+
+        func textFieldDidEndEditing(_ field: UITextField) {
+            if isFocused?.wrappedValue == true { isFocused?.wrappedValue = false }
+        }
 
         func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange,
                        replacementString string: String) -> Bool {

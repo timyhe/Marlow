@@ -881,10 +881,20 @@ struct SheetForm<Content: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 32)
+                // A tap on the page between the cards puts the keyboard away. Behind the content,
+                // so fields and buttons still get their own taps.
+                .background {
+                    Color.clear.contentShape(Rectangle()).onTapGesture { dismissKeyboard() }
+                }
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.pageBackground.ignoresSafeArea())
     }
+}
+
+/// Puts away the keyboard, whichever field has it (SwiftUI or UIKit).
+@MainActor func dismissKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
 /// A picker as a card row: label on the left, menu on the right.
