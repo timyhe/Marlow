@@ -500,14 +500,20 @@ final class AppStore {
 
     // MARK: Routine
 
-    func addTask(to pet: PetID, _ task: Backend.NewTask) async {
-        await write {
+    /// Returns the new task's id once the database has it (nil if it was refused), so things
+    /// kept on this phone, like its photos, can be attached to it.
+    @discardableResult
+    func addTask(to pet: PetID, _ task: Backend.NewTask) async -> TaskID? {
+        let before = Set(tasks.map(\.id))
+        let added = await write {
             tasks.append(CareTask(id: TaskID(), petID: pet, kind: task.kind, title: task.title,
                                   instructions: task.instructions, dueTime: task.dueTime,
                                   createdAt: Date(), deletedAt: nil))
         } _: {
             try await self.backend.createTask(on: pet, task)
         }
+        guard added else { return nil }
+        return tasks.last { $0.petID == pet && !before.contains($0.id) && $0.kind == task.kind && $0.title == task.title }?.id
     }
 
     func updateTask(_ id: TaskID, _ task: Backend.NewTask) async {

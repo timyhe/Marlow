@@ -72,6 +72,18 @@ struct PageTitle: View {
     }
 }
 
+// MARK: - Add tiles
+
+/// The dashed outline on every "add" tile (Add a task, Add photos), so they all read as one mark.
+extension StrokeStyle {
+    static let addTile = StrokeStyle(lineWidth: 2, lineCap: .round, dash: [12, 8])
+}
+
+extension Color {
+    /// The add tiles' outline, icon and text.
+    static let addTileInk = Color(.systemGray3)
+}
+
 // MARK: - Buttons
 
 struct PressableStyle: ButtonStyle {

@@ -250,7 +250,7 @@ enum HiddenFeature {
         var detail: String {
             switch self {
             case .vetPermission: return "\"If [pet] seems unwell, a caretaker can…\""
-            case .taskPhotos: return "Reference photos on saved tasks, with a full-screen viewer."
+            case .taskPhotos: return "Reference photos on tasks, with a full-screen viewer."
             case .taskTiming: return "Amount and \"Time sensitive\" on saved tasks."
             case .emergencyContacts: return "Contacts besides the owners, from the pet's edit sheet."
             case .completionDetails: return "A quick answer and photo when completing a task."

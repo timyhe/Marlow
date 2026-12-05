@@ -256,7 +256,7 @@ struct EditablePhotoGrid: View {
     }
 
     /// One light gray for the add tiles' icon, text and dashed outline, so they read as a single mark.
-    private static let tileInk = Color(.systemGray3)
+    private static let tileInk = Color.addTileInk
 
     private var emptyTile: some View {
         VStack(spacing: 10) {
@@ -269,7 +269,7 @@ struct EditablePhotoGrid: View {
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Self.tileInk, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [10, 8]))
+                .strokeBorder(Self.tileInk, style: .addTile)
         }
     }
 
@@ -282,7 +282,7 @@ struct EditablePhotoGrid: View {
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Self.tileInk, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [8, 6]))
+                    .strokeBorder(Self.tileInk, style: .addTile)
             }
             .accessibilityLabel("Add photos")
     }

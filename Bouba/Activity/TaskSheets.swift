@@ -441,8 +441,8 @@ struct TaskEditorSheet: View {
                 }
 
                 // MOCK DATA: photos stay on this phone (AppStore.mockTaskPhotos), not in Supabase.
-                // Only on saved tasks, since a new task's id comes from the server.
-                if HiddenFeature.taskPhotos, taskID != nil {
+                // A new task's photos are attached once the server has given it an id.
+                if HiddenFeature.taskPhotos {
                     FormGroup("Photos") {
                         EditablePhotoGrid(photos: $photos)
                     }
@@ -543,7 +543,12 @@ struct TaskEditorSheet: View {
             }
             Task { await store.updateTask(taskID, task) }
         } else {
-            Task { await store.addTask(to: petID, task) }
+            let photos = HiddenFeature.taskPhotos ? photos : []
+            Task {
+                if let id = await store.addTask(to: petID, task), !photos.isEmpty {
+                    store.mockTaskPhotos[id] = photos
+                }
+            }
         }
         dismiss()
     }
