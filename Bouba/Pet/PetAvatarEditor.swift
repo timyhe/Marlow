@@ -245,7 +245,7 @@ private struct PetColorPage: View {
 
 /// Stacked on another sheet (Edit pet), SwiftUI kept the sheet controller's first detent when ours changed, so the
 /// sheet never grew for Change color. This hands the height to the controller itself, as onboarding gets for free.
-private struct SheetHeight: UIViewRepresentable {
+struct SheetHeight: UIViewRepresentable {
     let height: CGFloat
 
     func makeUIView(context: Context) -> UIView { UIView() }
