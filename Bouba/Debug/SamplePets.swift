@@ -59,7 +59,13 @@ extension AppStore {
         pets.contains { $0.name == sample.pet.name && $0.breed == sample.pet.breed }
     }
 
-    /// Adds Felix and Mochi to your account, skipping one that's already there.
+    /// The sample pet already on your account, if any.
+    private func existing(_ sample: SamplePet) -> PetID? {
+        pets.first { $0.name == sample.pet.name && $0.breed == sample.pet.breed }?.id
+    }
+
+    /// Adds Felix and Mochi to your account, skipping one that's already there, then fills in their mock
+    /// data. Mock data is lost on relaunch, so this also refills it for sample pets added before.
     func addSamplePets() async throws {
         if mockSharedHome.isEmpty {
             mockSharedHome = HomeAccess(address: "27-14 Jackson Ave, Apt 5C\nLong Island City, NY",
@@ -68,11 +74,16 @@ extension AppStore {
                                         wifiName: "FelixFanClub",
                                         wifiPassword: "goodboy2024")
         }
-        for sample in [Self.felix, Self.mochi] where !hasSample(sample) {
-            let id = try await createPet(sample.pet, routine: sample.tasks.map {
-                Backend.NewTask(kind: $0.kind, title: $0.title, instructions: $0.instructions,
-                                dueTime: TimeOfDay(hour: $0.hour, minute: $0.minute))
-            }, photo: nil)
+        for sample in [Self.felix, Self.mochi] {
+            let id: PetID
+            if let found = existing(sample) {
+                id = found
+            } else {
+                id = try await createPet(sample.pet, routine: sample.tasks.map {
+                    Backend.NewTask(kind: $0.kind, title: $0.title, instructions: $0.instructions,
+                                    dueTime: TimeOfDay(hour: $0.hour, minute: $0.minute))
+                }, photo: nil)
+            }
             // MOCK DATA: the parts the backend can't store yet.
             MockPetColors.picked[id] = sample.color
             mockVetPermissions[id] = sample.vetPermission
@@ -101,6 +112,13 @@ extension AppStore {
         mockPeople[sitter.id] = sitter
         let today = pet.today
         let routine = tasks.filter { $0.petID == id }
+        // Replace what an earlier tap added, so tapping again doesn't double it.
+        let taskIDs = Set(routine.map(\.id))
+        for key in mockPastCompletions.keys where taskIDs.contains(key.taskID) {
+            mockPastCompletions[key] = nil
+            mockCompletionDetails[key] = nil
+        }
+        mockUpdates.removeAll { $0.petID == id && $0.personID == sitter.id }
         for daysAgo in 1...Self.historyDays {
             let day = today.adding(days: -daysAgo)
             for (index, task) in routine.enumerated()

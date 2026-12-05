@@ -198,17 +198,17 @@ private struct DebugPanel: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    Text(addingSamples ? "Adding…" : "Add Felix and Mochi")
+                    Text(addingSamples ? "Adding…" : store.hasSamplePets ? "Refill their mock data" : "Add Felix and Mochi")
                     if addingSamples { ProgressView() }
                 }
             }
             .font(.bouba(.callout, .semibold))
             .foregroundStyle(Color.primary)
             .frame(minHeight: 44)
-            .disabled(addingSamples || store.hasSamplePets)
+            .disabled(addingSamples)
             Text(store.hasSamplePets
-                 ? "Both are on your account. Delete one from its edit sheet to add it again."
-                 : "Saved to your account with their routines, vet and notes. Amounts, contacts and Getting in are mock data, shown when those hidden features are on.")
+                 ? "Both are on your account. Their past history, Maya's updates, amounts, contacts and Getting in are mock data, lost on relaunch. Tap to put them back."
+                 : "Saved to your account with their routines, vet and notes. Their past history, Maya's updates, amounts, contacts and Getting in are mock data, lost on relaunch.")
                 .font(.boubaSecondary(.footnote))
                 .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
