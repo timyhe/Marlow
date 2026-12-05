@@ -111,6 +111,7 @@ struct ActivityView: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
+            .scrollsToTopOnTabReselect(0)
             .scrollDisabled(calendarOpen)
             .onScrollGeometryChange(for: CGFloat.self) { geo in
                 geo.containerSize.height - geo.contentInsets.top - geo.contentInsets.bottom

@@ -177,7 +177,10 @@ struct MainTabView: View {
         Binding {
             store.selectedTab
         } set: { tab in
-            guard tab != store.selectedTab else { return }
+            guard tab != store.selectedTab else {
+                store.tabReselect = (tab, store.tabReselect.count + 1)
+                return
+            }
             Haptics.play(.boubaSelect)
             store.selectedTab = tab
         }
@@ -496,6 +499,27 @@ extension EnvironmentValues {
 extension View {
     /// Keeps a tab page's content and bottom overlays clear of the custom tab bar.
     func tabBarInset() -> some View { modifier(TabBarInsetModifier()) }
+}
+
+extension View {
+    /// Scrolls this tab page's ScrollView back to the top when its tab is tapped while already selected.
+    func scrollsToTopOnTabReselect(_ tab: Int) -> some View { modifier(ScrollToTopOnReselect(tab: tab)) }
+}
+
+private struct ScrollToTopOnReselect: ViewModifier {
+    let tab: Int
+    @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var position = ScrollPosition(edge: .top)
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onChange(of: store.tabReselect.count) {
+                guard store.tabReselect.tab == tab else { return }
+                withAnimation(reduceMotion ? nil : .boubaMove) { position.scrollTo(edge: .top) }
+            }
+    }
 }
 
 private struct TabBarInsetModifier: ViewModifier {

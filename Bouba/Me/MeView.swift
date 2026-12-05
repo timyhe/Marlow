@@ -129,6 +129,7 @@ struct MeView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 40)
             }
+            .scrollsToTopOnTabReselect(2)
             .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
             .tabBarInset()

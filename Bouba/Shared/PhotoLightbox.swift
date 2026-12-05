@@ -165,8 +165,7 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
 // MARK: - Editable photo grid
 
 /// Picked photos in a grid: tap one to open it in the lightbox, tap its × to remove it, and a
-/// last tile to add more. The picker selects continuously, so photos load while it's still up
-/// instead of popping in after it closes.
+/// last tile to add more. Photos load as spinner tiles once the picker's Add button closes it.
 struct EditablePhotoGrid: View {
     @Binding var photos: [Photo]
     var maxCount: Int = 3
@@ -218,7 +217,7 @@ struct EditablePhotoGrid: View {
         // Presented from the grid as a whole, not from a tile: the tiles swap as photos arrive,
         // and a picker attached to a tile that goes away is closed at once, with no animation.
         .photosPicker(isPresented: $showingPicker, selection: $items, maxSelectionCount: pickerLimit,
-                      selectionBehavior: .continuousAndOrdered, matching: .images, photoLibrary: .shared())
+                      selectionBehavior: .ordered, matching: .images, photoLibrary: .shared())
         .photoLightbox($lightbox)
         .onChange(of: items) { old, new in sync(from: old, to: new) }
     }

@@ -135,6 +135,8 @@ final class AppStore {
     var showingPetDrawer = false
     /// The main tab bar's selection: 0 Activity, 1 the pet's profile, 2 Me.
     var selectedTab = 0
+    /// Bumped when the current tab is tapped again; that tab's page scrolls back to the top.
+    var tabReselect: (tab: Int, count: Int) = (0, 0)
     /// True while Activity's date pill is open as a calendar, so the tab bar can dim along with the page.
     var activityCalendarOpen = false
 

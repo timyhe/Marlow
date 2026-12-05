@@ -99,6 +99,7 @@ struct PetProfileView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 40)
             }
+            .scrollsToTopOnTabReselect(1)
             .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
             .overlay(alignment: .bottom) { inviteToast }
