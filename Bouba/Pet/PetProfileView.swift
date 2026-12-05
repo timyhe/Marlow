@@ -10,6 +10,9 @@ struct PetProfileView: View {
     @State private var selectedMember: Member?
     @State private var showMeet = false
     @State private var removal: PetRemoval?
+    /// Counts Share invite taps, so each tap restarts the toast's timer. Zero hides the toast.
+    @State private var inviteCopied = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let pet = store.pet
@@ -37,7 +40,7 @@ struct PetProfileView: View {
                                     .foregroundStyle(Color.textSecondary)
                                     .frame(width: InfoCardMetrics.iconColumn, height: 22)
                                     .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 14) {  // The card's own row spacing, as before.
+                                VStack(alignment: .leading, spacing: 10) {
                                     Text("\(pet.name) can't eat...")
                                         .font(.bouba(.callout, .semibold))  // Same as the Vet / Vet phone labels.
                                         .foregroundStyle(Color.textSecondary)
@@ -98,6 +101,7 @@ struct PetProfileView: View {
             }
             .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
+            .overlay(alignment: .bottom) { inviteToast }
             .tabBarInset()
             .petRemovalConfirmation($removal)
             .sheet(isPresented: $showEdit) { EditPetSheet(pet: pet).solidSheet() }
@@ -128,50 +132,47 @@ struct PetProfileView: View {
         .buttonStyle(CardButtonStyle(minHeight: 56))
     }
 
-    /// The name large on the left with its basics in pills under it, and the photo on the right.
+    /// The name large on the left with the breed and age under it, the photo on the right, and
+    /// for owners, Edit pet and Share invite below.
     private func header(_ pet: Pet) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(pet.name)
-                    .boubaFont(.largeTitle)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityAddTraits(.isHeader)
-                // One line under the name, never wrapped: the breed or species shortens first
-                // when there isn't room beside the photo.
-                HStack(spacing: 6) { pills(pet) }
+        VStack(spacing: 16) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(pet.name)
+                        .boubaFont(.largeTitle)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                    // The age shortens first; the breed only if it alone is too long for the line.
+                    HStack(spacing: 0) {
+                        Text(pet.breed.isEmpty ? pet.species.label : pet.breed)
+                            .layoutPriority(1)
+                        Text(" \u{00B7} \(pet.ageYears) year\(pet.ageYears == 1 ? "" : "s") old")
+                    }
+                    .font(.boubaSecondary(.body))
+                    .foregroundStyle(Color.textSecondary)
+                    .lineLimit(1)
+                    .padding(.top, 2)
+                    .accessibilityElement(children: .combine)
+                }
+                Spacer(minLength: 0)
+                avatar(pet)
             }
-            Spacer(minLength: 0)
-            avatar(pet)
+            if store.isOwner {
+                HStack(spacing: 10) {
+                    headerButton("Edit pet", icon: "pencil") { showEdit = true }
+                    headerButton("Share invite", icon: "link") { showInviteCopied() }
+                }
+            }
         }
         .padding(.horizontal, 4)
     }
 
-    @ViewBuilder private func pills(_ pet: Pet) -> some View {
-        basic(pet.breed.isEmpty ? pet.species.label : pet.breed, label: pet.breed.isEmpty ? pet.species.label : pet.breed,
-              truncates: true)
-        basic("\(pet.ageYears) year\(pet.ageYears == 1 ? "" : "s") old", label: "Age")
-            .layoutPriority(1)
-        basic("Size \(pet.size.short)", label: "Size \(pet.size.label)")
-            .layoutPriority(1)
-    }
-
-    /// The photo, with a small gray pencil badge in the corner for owners. For an owner the whole
-    /// photo is the button, so a tap anywhere on it opens Edit, not just on the badge.
+    /// The photo beside the name. For an owner it also opens Edit.
     @ViewBuilder private func avatar(_ pet: Pet) -> some View {
         if store.isOwner {
             Button { showEdit = true } label: {
                 PetAvatar(pet: pet, size: 72)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image("pencil")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.primary)
-                            .frame(width: 34, height: 34)
-                            .background(Color.fieldFill, in: Circle())
-                            .overlay(Circle().strokeBorder(Color.pageBackground, lineWidth: 3))
-                            // Same spot as before: centered 12pt in and 14pt up from the corner.
-                            .offset(x: 5, y: 3)
-                    }
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel("Edit \(pet.name)'s photo and details")
@@ -180,22 +181,51 @@ struct PetProfileView: View {
         }
     }
 
-    /// A small gray pill with gray text, e.g. "8 years old".
-    /// A gray pill. One that `truncates` shortens with an ellipsis when space runs out; the rest
-    /// always show in full.
-    private func basic(_ text: String, label: String, truncates: Bool = false) -> some View {
-        Text(text)
-            .font(.bouba(.footnote, .medium))
+    /// A gray secondary button, half the header's width.
+    private func headerButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(icon).font(.system(size: 16, weight: .semibold))
+                Text(title).font(.bouba(.callout, .semibold))
+            }
             .foregroundStyle(Color.textSecondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .fixedSize(horizontal: !truncates, vertical: true)
-        .padding(.horizontal, 9)
-        .frame(minHeight: 26)
-        .background(Color.fieldFill, in: Capsule())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label == "Age" ? text : label)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Color.fieldFill, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressableStyle())
     }
+
+    /// MOCK: invite links wait for the backend, so Share invite only shows the toast for now.
+    private func showInviteCopied() {
+        Haptics.play(.boubaTick)
+        withAnimation(reduceMotion ? .boubaFade : .boubaToast) { inviteCopied += 1 }
+    }
+
+    /// "Copied invite link", which leaves on its own after a moment.
+    @ViewBuilder private var inviteToast: some View {
+        if inviteCopied > 0 {
+            HStack(spacing: 10) {
+                Image("check-circle-line")
+                    .font(.system(size: 22))
+                    .foregroundStyle(Color.boubaGreen)
+                Text("Copied invite link")
+                    .font(.bouba(.callout, .semibold))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.bottom, 10)
+            .accessibilityElement(children: .combine)
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            .task(id: inviteCopied) {
+                guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+                withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) { inviteCopied = 0 }
+            }
+        }
+    }
+
 
     /// Everyone on the team. Owners can open anyone to change their role or remove them; anyone
     /// can open themselves to leave.

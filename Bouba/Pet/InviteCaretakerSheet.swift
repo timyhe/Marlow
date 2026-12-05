@@ -341,7 +341,7 @@ struct MemberSheet: View {
             .frame(maxWidth: .infinity)
 
             if isOwner {
-                FormCard("Role", footer: isLastOwner
+                FormCard("", footer: isLastOwner
                          ? Text("\(pet.name) always needs an owner. Make someone else an owner first.") : nil) {
                     ForEach(Role.choices, id: \.self) { role in
                         if role != Role.choices.first { FormDivider() }

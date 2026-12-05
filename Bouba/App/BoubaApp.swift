@@ -325,7 +325,10 @@ struct TabActionButton: View {
     var body: some View {
         if store.isOwner && !HiddenFeature.postUpdates {
             // With posting hidden, the + adds a task in one tap, as on main.
-            Button(action: onAddTask) {
+            Button {
+                Haptics.play(.boubaPrimary)
+                onAddTask()
+            } label: {
                 face("plus", label: "Add a task")
             }
             .buttonStyle(.glassProminent)
@@ -333,6 +336,7 @@ struct TabActionButton: View {
             .tint(Color.boubaOrange)
         } else if store.isOwner {
             Button {
+                Haptics.play(.boubaPrimary)
                 withAnimation(menuAnimation(opening: !isMenuOpen)) { isMenuOpen.toggle() }
             } label: {
                 // One plus that rotates 45° into an ×, rather than swapping
@@ -353,7 +357,10 @@ struct TabActionButton: View {
                 }
             }
         } else if HiddenFeature.postUpdates {
-            Button(action: onPostUpdate) {
+            Button {
+                Haptics.play(.boubaPrimary)
+                onPostUpdate()
+            } label: {
                 face("paper-plane", label: "Post an update")
             }
             .buttonStyle(.glassProminent)

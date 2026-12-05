@@ -75,7 +75,8 @@ struct HeaderCalendar: View {
                     .padding(.top, 4)
             }
         }
-        .padding(.bottom, 14)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
         .onAppear {
             if !didAppear { month = store.selectedDate.startOfMonth; didAppear = true }
         }
@@ -88,7 +89,11 @@ struct HeaderCalendar: View {
         let isToday = calendar.isDateInToday(day)
         let stay = stay(on: day)
 
-        return Button { onPick(day) } label: {
+        return Button {
+            // A different day is a selection change; the same day just closes the calendar.
+            if !isSelected { Haptics.play(.boubaTick) }
+            onPick(day)
+        } label: {
             let textColor: Color = isSelected ? (stay == nil ? Color.onInk : .white) : Color.primary
             Text(day.formatted(.dateTime.day()))
                 .font(.bouba(.callout, isSelected ? .semibold : .regular))

@@ -86,7 +86,7 @@ struct CameraPicker: UIViewControllerRepresentable {
 
 // MARK: - Scanning screen
 
-/// "Reads" the chosen note: a paper note with an orange laser sweeping over it, then hands back the result.
+/// "Reads" the chosen note: a paper note with a purple laser sweeping over it, then hands back the result.
 struct NoteScanView: View {
     var onCancel: () -> Void
     var onFinish: (NoteScanResult) -> Void
@@ -112,6 +112,15 @@ struct NoteScanView: View {
 
             ScanningNote(isScanning: !done, reduceMotion: reduceMotion)
                 .frame(maxWidth: 220)
+                // Purple sparkles on the note's top-right corner mark the reading as automatic.
+                .overlay(alignment: .topTrailing) {
+                    Image("sparkles")
+                        .font(.system(size: 30, weight: .semibold))
+                        .foregroundStyle(Self.scanColor)
+                        .rotationEffect(.degrees(-2.5))
+                        .offset(x: 14, y: 4)
+                        .accessibilityHidden(true)
+                }
                 // The check pops in over the middle of the note when it's done, upright even though the paper is tilted.
                 .overlay {
                     if done {
@@ -159,11 +168,14 @@ struct NoteScanView: View {
     private var doneCheck: some View {
         Image("check-circle")
             .font(.system(size: 64, weight: .semibold))
-            .foregroundStyle(Color.boubaOrange)
+            .foregroundStyle(Self.scanColor)
             // White disc behind so the check reads cleanly on the paper.
             .background(Circle().fill(.white).padding(6))
-            .shadow(color: Color.boubaOrange.opacity(0.35), radius: 14, y: 6)
+            .shadow(color: Self.scanColor.opacity(0.35), radius: 14, y: 6)
     }
+
+    /// Reading a note is the app's one automatic step, so it's purple rather than brand orange.
+    static let scanColor = BoubaPalette.purple
 
     private var textSwap: AnyTransition {
         reduceMotion ? .opacity
@@ -284,7 +296,7 @@ private struct ScanningNote: View {
                 ZStack(alignment: .topLeading) {
                     if part == .glow {
                     // Glow trailing behind the beam.
-                    LinearGradient(colors: [Color.boubaOrange.opacity(0), Color.boubaOrange.opacity(0.28)],
+                    LinearGradient(colors: [NoteScanView.scanColor.opacity(0), NoteScanView.scanColor.opacity(0.28)],
                                    startPoint: goingDown ? .top : .bottom,
                                    endPoint: goingDown ? .bottom : .top)
                         .frame(height: trail)
@@ -292,10 +304,10 @@ private struct ScanningNote: View {
                         .opacity(speed)
                         .blendMode(.multiply)
                     } else {
-                    // The beam: a soft orange glow with no hard core, fading out at both ends past the paper.
+                    // The beam: a soft purple glow with no hard core, fading out at both ends past the paper.
                     ZStack {
-                        Capsule().fill(Color.boubaOrange.opacity(0.35)).frame(height: 18).blur(radius: 9)
-                        Capsule().fill(Color.boubaOrange.opacity(0.7)).frame(height: 5).blur(radius: 2.5)
+                        Capsule().fill(NoteScanView.scanColor.opacity(0.35)).frame(height: 18).blur(radius: 9)
+                        Capsule().fill(NoteScanView.scanColor.opacity(0.7)).frame(height: 5).blur(radius: 2.5)
                     }
                     .frame(height: 3)
                         .mask {

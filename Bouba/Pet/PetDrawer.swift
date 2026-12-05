@@ -274,7 +274,7 @@ private struct PetDrawer: View {
             .padding(.bottom, 16)
 
             ScrollView {
-                VStack(spacing: 4) {
+                VStack(spacing: 0) {
                     ForEach(store.pets) { pet in
                         row(pet)
                     }
@@ -324,7 +324,7 @@ private struct PetDrawer: View {
             }
             .padding(.leading, 8)
             .padding(.trailing, selected ? 44 : 8)
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 if selected {
