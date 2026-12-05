@@ -1008,6 +1008,8 @@ struct TaskCard: View {
     @State private var completePressed = false
     /// Held down on Hold to undo, which lies over the card the same way.
     @State private var holdPressed = false
+    /// Counts taps on Hold to undo: a quick tap can end before the press shows, and still has to arm it.
+    @State private var holdTaps = 0
 
     private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
     private var isDone: Bool { occurrence?.completedBy != nil }
@@ -1047,7 +1049,7 @@ struct TaskCard: View {
                 GeometryReader { proxy in
                     if let bounds, let occurrence, isDone, store.canUndo(occurrence, petID: pet.id) {
                         let rect = proxy[bounds]
-                        Button {} label: { Color.clear }
+                        Button { holdTaps += 1 } label: { Color.clear }
                             .buttonStyle(PressReportingStyle(isPressed: $holdPressed))
                             .frame(width: rect.width, height: rect.height)
                             .offset(x: rect.minX, y: rect.minY)
@@ -1124,7 +1126,7 @@ struct TaskCard: View {
             if let occurrence, isDone {
                 // Only whoever did it, or an owner, can undo it.
                 // Only the drawing: the button over it (see `body`) takes the hold and passes its press back.
-                HoldToUndoButton(canUndo: store.canUndo(occurrence, petID: pet.id), isPressed: holdPressed, onUndo: onUndo)
+                HoldToUndoButton(canUndo: store.canUndo(occurrence, petID: pet.id), isPressed: holdPressed, taps: holdTaps, onUndo: onUndo)
                     .anchorPreference(key: HoldButtonBounds.self, value: .bounds) { $0 }
                     .transition(labelSwap)
             } else if !isFuture {
@@ -1165,6 +1167,8 @@ private struct HoldToUndoButton: View {
     let canUndo: Bool
     /// Pressed on the button that lies over this drawing, outside the card's context menu.
     let isPressed: Bool
+    /// Taps on that button. A quick tap can lift before the press ever shows, so a tap arms it on its own.
+    let taps: Int
     var onUndo: () -> Void
 
     static let holdTime: TimeInterval = 2
@@ -1189,6 +1193,7 @@ private struct HoldToUndoButton: View {
             .animation(.boubaPress) { $0.scaleEffect(isPressed && canUndo ? 0.96 : 1) }
             .allowsHitTesting(false)
             .onChange(of: isPressed) { _, pressed in pressing(pressed) }
+            .onChange(of: taps) { tapped() }
             .onDisappear(perform: reset)
             // The button over it speaks for it when it can undo.
             .accessibilityElement(children: .ignore)
@@ -1270,6 +1275,21 @@ private struct HoldToUndoButton: View {
                 guard (try? await Task.sleep(for: .seconds(Self.disarmDelay))) != nil else { return }
                 armed = false
             }
+        }
+    }
+
+    /// A tap the press didn't catch: shows Hold to undo with a short rumble, then turns back into Completed.
+    private func tapped() {
+        guard canUndo, !armed, !holding else { return }
+        armed = true
+        Haptics.play(.boubaHold(Self.holdTime))
+        stopRumble = Task {
+            guard (try? await Task.sleep(for: .seconds(Self.minRumble))) != nil else { return }
+            Haptics.stop()
+        }
+        disarm = Task {
+            guard (try? await Task.sleep(for: .seconds(Self.disarmDelay))) != nil else { return }
+            armed = false
         }
     }
 
