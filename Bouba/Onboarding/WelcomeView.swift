@@ -71,9 +71,9 @@ struct WelcomeView: View {
 /// The welcome screen's layout: the dog in its rings, then the wordmark, tagline and Continue button over a fade.
 struct WelcomeLayout: View {
     var onContinue: () -> Void = {}
-    /// False while another onboarding screen covers this one. The rings and the dog redraw every frame,
-    /// and left running underneath they stole the main thread from typing on the screens above.
-    @State private var onScreen = true
+    /// The clock the rings and the dog run on. It stops while another onboarding screen covers this one: they redraw
+    /// every frame, and left running underneath they stole the main thread from typing on the screens above.
+    @State private var clock = AmbientClock()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -128,22 +128,49 @@ struct WelcomeLayout: View {
         // The phone screen's keyboard is still up as a swipe back starts; without this the layout squeezed
         // above it and sprang back as it went.
         .ignoresSafeArea(.keyboard)
-        .environment(\.pausesAmbientMotion, !onScreen)
-        .onAppear { onScreen = true }
-        .onDisappear { onScreen = false }
+        .environment(\.ambientClock, clock)
+        .onAppear { clock.resume() }
+        .onDisappear { clock.pause() }
+    }
+}
+
+/// The time the welcome screen's always-running animations are drawn at. It stops while the screen is out of sight
+/// and picks up from the same moment when it comes back, so nothing jumps ahead. A jump used to land in the same
+/// update as the keyboard closing on a swipe back, whose animation then glided the rings' icons into place.
+struct AmbientClock: Equatable {
+    private(set) var isPaused = false
+    /// Time spent paused, taken off the real clock.
+    private var pausedFor: TimeInterval = 0
+    private var pausedAt: Date?
+
+    /// Seconds to draw at, for a timeline date.
+    func time(at date: Date) -> TimeInterval {
+        date.timeIntervalSinceReferenceDate - pausedFor
+    }
+
+    mutating func pause() {
+        guard !isPaused else { return }
+        isPaused = true
+        pausedAt = .now
+    }
+
+    mutating func resume() {
+        guard isPaused else { return }
+        if let pausedAt { pausedFor += Date.now.timeIntervalSince(pausedAt) }
+        pausedAt = nil
+        isPaused = false
     }
 }
 
 extension EnvironmentValues {
-    /// Stops the welcome screen's always-running animations while it's out of sight.
-    @Entry var pausesAmbientMotion = false
+    @Entry var ambientClock = AmbientClock()
 }
 
 /// Two rings of pet icons drifting in opposite directions round whatever sits in the middle.
 struct OrbitHero<Center: View>: View {
     @ViewBuilder var center: Center
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pausesAmbientMotion) private var hidden
+    @Environment(\.ambientClock) private var clock
 
     private struct Orbiter {
         let symbol: String
@@ -194,8 +221,8 @@ struct OrbitHero<Center: View>: View {
     }()
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion || hidden)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
+        TimelineView(.animation(paused: reduceMotion || clock.isPaused)) { context in
+            let t = clock.time(at: context.date)
             ZStack {
                 ForEach([Self.innerRadius, Self.outerRadius], id: \.self) { r in
                     Circle()
@@ -213,6 +240,8 @@ struct OrbitHero<Center: View>: View {
                 // In front, so the icons pass behind it.
                 center
             }
+            // The icons follow the clock alone, never an animation from outside, like the keyboard's.
+            .transaction { $0.animation = nil }
         }
         .frame(height: 370)
         .accessibilityHidden(true)

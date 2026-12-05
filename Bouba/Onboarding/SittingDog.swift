@@ -10,14 +10,14 @@ import SwiftUI
 /// (outside this repo), on a 120-unit canvas with the floor at y 96.5.
 struct SittingDog: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pausesAmbientMotion) private var hidden
+    @Environment(\.ambientClock) private var clock
     /// When he was last tapped; nil once his happy moment is over.
     @State private var tappedAt: Date?
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion || hidden)) { context in
+        TimelineView(.animation(paused: reduceMotion || clock.isPaused)) { context in
             // With Reduce Motion the clock stays at 0: tail at rest, eyes open.
-            let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+            let t = reduceMotion ? 0 : clock.time(at: context.date)
             // Seconds since the tap. With Reduce Motion the clock is stopped, so hold the middle of the moment:
             // the happy face switches straight on and off instead of easing.
             let sinceTap = tappedAt.map { reduceMotion ? Self.happyLength / 2 : context.date.timeIntervalSince($0) }
