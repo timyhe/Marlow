@@ -89,7 +89,10 @@ struct SignInPhoneField: View {
             // the formatted number is drawn on top.
             ZStack(alignment: .leading) {
                 TextField("", text: $text)
-                    .keyboardType(.phonePad)
+                    // The number pad, the same keyboard as the code screen, so the code field can take over
+                    // during the push without the keyboard swapping layouts. The +1 sits beside the field,
+                    // so the phone pad's + key isn't needed.
+                    .keyboardType(.numberPad)
                     .textContentType(.telephoneNumber)
                     .focused(focused)
                     .foregroundStyle(.clear)
@@ -108,14 +111,15 @@ struct SignInPhoneField: View {
                 HStack(spacing: 1) {
                     Text(digits.isEmpty ? "" : PhoneEntryView.format(digits))
                     if focused.wrappedValue {
-                        Capsule().fill(Color.ink).frame(width: 2, height: 24)
-                            .phaseAnimator([1.0, 0.0]) { view, phase in view.opacity(phase) }
-                                animation: { _ in .easeInOut(duration: 0.5) } // design-check: allow (blinking text cursor)
+                        BlinkingCursor(restart: digits)
                     }
                     if digits.isEmpty {
                         Text("(555) 555-5555").foregroundStyle(Color.textSecondary)
                     }
                 }
+                // The cursor jumps with each digit, never slides. A keystroke can land in another change's
+                // animation (the keyboard's suggestion bar moving the footer), which slid it in behind the number.
+                .transaction(value: digits) { $0.animation = nil }
                 .allowsHitTesting(false)
             }
             .font(.bouba(.title3))
@@ -123,6 +127,23 @@ struct SignInPhoneField: View {
             .onTapGesture { focused.wrappedValue = true }
             .fieldStyle()
         }
+    }
+}
+
+/// The drawn caret for fields that draw their own text. Only its opacity animates, so it never trails the
+/// text as it moves. It stays solid while typing, then blinks, like the system caret.
+private struct BlinkingCursor: View {
+    /// Changes on every edit, to hold the caret solid.
+    let restart: String
+    @State private var since = Date()
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
+            let on = Int(context.date.timeIntervalSince(since) / 0.5) % 2 == 0
+            Capsule().fill(Color.ink).frame(width: 2, height: 24)
+                .animation(.easeInOut(duration: 0.2)) { $0.opacity(on ? 1 : 0) } // design-check: allow (blinking text cursor)
+        }
+        .onChange(of: restart) { since = .now }
     }
 }
 
@@ -141,7 +162,9 @@ struct VerifyCodeView: View {
     @State private var error: String?
     @State private var secondsLeft = 30
     @State private var resent = false
-    @State private var focused = false
+    /// True from the start: the code field takes the keyboard over from the phone field as the screen is
+    /// pushed, so it stays up the whole way instead of dropping and popping back in.
+    @State private var focused = true
     @Namespace private var cursor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -202,13 +225,6 @@ struct VerifyCodeView: View {
                 verify(code)
             }
             .disabled(code.count < length || verifying)
-        }
-        .task {
-            // Swap to the code keyboard once the push has landed, as the phone and name screens do.
-            // Taking focus on appear swapped the keyboard from phone pad to number pad mid-push and stalled it.
-            // The phone screen's keyboard stays up through the push, so there's no gap.
-            try? await Task.sleep(for: .milliseconds(400))
-            focused = true
         }
         .onReceive(timer) { _ in
             if secondsLeft > 0 { secondsLeft -= 1 }

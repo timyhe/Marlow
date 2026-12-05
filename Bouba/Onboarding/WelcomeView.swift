@@ -147,6 +147,7 @@ struct OrbitHero<Center: View>: View {
 
     private struct Orbiter {
         let symbol: String
+        let color: Color
         let size: CGFloat
         let radius: CGFloat
         let phase: Double   // starting angle, radians
@@ -159,14 +160,35 @@ struct OrbitHero<Center: View>: View {
 
     // Inner ring drifts one way, outer ring the other, both icons moving about 23 points a second.
     private let orbiters: [Orbiter] = {
-        // About 140 points apart round each ring.
-        let inner = ["cat", "bone", "ball", "walk", "fish", "bowl", "heart"]
-        let outer = ["bird", "paw", "rabbit", "pill", "tortoise", "comb", "carrot", "drop", "star", "leaf", "house"]
-        return inner.enumerated().map { i, symbol in
-            Orbiter(symbol: symbol, size: 50, radius: Self.innerRadius,
+        // About 140 points apart round each ring. Task icons wear their task's color, as on the
+        // Activity tiles; the rest take the nearest palette color, spread so neighbours differ.
+        let inner: [(String, Color)] = [
+            ("cat", BoubaPalette.teal),
+            ("bone", TaskKind.treat.color),
+            ("ball", TaskKind.play.color),
+            ("walk", TaskKind.walk.color),
+            ("fish", BoubaPalette.blue),
+            ("bowl", TaskKind.food.color),
+            ("heart", BoubaPalette.pink),
+        ]
+        let outer: [(String, Color)] = [
+            ("bird", BoubaPalette.yellow),
+            ("paw", .boubaOrange),
+            ("rabbit", BoubaPalette.teal),
+            ("pill", TaskKind.medication.color),
+            ("tortoise", BoubaPalette.green),
+            ("comb", TaskKind.grooming.color),
+            ("carrot", .boubaOrange),
+            ("drop", TaskKind.water.color),
+            ("star", BoubaPalette.yellow),
+            ("leaf", BoubaPalette.green),
+            ("house", BoubaPalette.indigo),
+        ]
+        return inner.enumerated().map { i, item in
+            Orbiter(symbol: item.0, color: item.1, size: 50, radius: Self.innerRadius,
                     phase: Double(i) / Double(inner.count) * 2 * .pi, speed: 23 / Self.innerRadius)
-        } + outer.enumerated().map { i, symbol in
-            Orbiter(symbol: symbol, size: 42, radius: Self.outerRadius,
+        } + outer.enumerated().map { i, item in
+            Orbiter(symbol: item.0, color: item.1, size: 42, radius: Self.outerRadius,
                     phase: (Double(i) + 0.5) / Double(outer.count) * 2 * .pi, speed: -23 / Self.outerRadius)
         }
     }()
@@ -184,7 +206,7 @@ struct OrbitHero<Center: View>: View {
                 ForEach(orbiters.indices, id: \.self) { i in
                     let o = orbiters[i]
                     let angle = o.phase + t * o.speed
-                    Self.bubble(o.symbol, size: o.size)
+                    Self.bubble(o.symbol, color: o.color, size: o.size)
                         .offset(x: cos(angle) * o.radius, y: sin(angle) * o.radius)
                 }
 
@@ -196,11 +218,11 @@ struct OrbitHero<Center: View>: View {
         .accessibilityHidden(true)
     }
 
-    /// A plain disc with a gray icon, so the dog and the button carry the colour.
-    private static func bubble(_ symbol: String, size: CGFloat) -> some View {
+    /// A plain disc with a solid icon in its color.
+    private static func bubble(_ symbol: String, color: Color, size: CGFloat) -> some View {
         Image(symbol)
+            .foregroundStyle(color)
             .font(.system(size: size * 0.44, weight: .semibold))
-            .foregroundStyle(Color.textSecondary)
             .frame(width: size, height: size)
             .background(Color.bubbleFill, in: Circle())
             // The same soft shadow and hairline the cards use.

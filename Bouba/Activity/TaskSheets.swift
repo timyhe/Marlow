@@ -62,7 +62,6 @@ struct TaskDetailSheet: View {
 
     @State private var editing = false
     @State private var writingNote = false
-    @State private var confirmUndo = false
 
     /// The floating sheet's inset from each screen edge, so the measuring copy wraps text the same.
     static let sideInset: CGFloat = 9
@@ -77,18 +76,12 @@ struct TaskDetailSheet: View {
                 if let task = store.task(taskID) {
                     ScrollView {
                         TaskDetailBody(task: task, day: day,
-                                       onWriteNote: { writingNote = true },
-                                       onUndo: { confirmUndo = true })
+                                       onWriteNote: { writingNote = true })
                     }
                     // The content's own 20pt bottom padding is the margin, so skip the bottom safe area.
                     .ignoresSafeArea(.container, edges: .bottom)
                     // Content that fits doesn't bounce, so a drag on it moves the sheet, not the page.
                     .scrollBounceBehavior(.basedOnSize)
-                    .confirmationDialog("Mark \(task.title) as not done?", isPresented: $confirmUndo, titleVisibility: .visible) {
-                        Button("Mark as not done", role: .destructive) {
-                            Task { await store.undoCompletion(task.id, on: day) }
-                        }
-                    }
                 } else {
                     ContentUnavailableView("Task removed", image: "trash")
                 }
@@ -146,7 +139,7 @@ private struct TaskDetailBody: View {
     let task: CareTask
     let day: LocalDate
     var onWriteNote: () -> Void = {}
-    var onUndo: () -> Void = {}
+    @State private var confirmUndo = false
     @State private var lightbox: LightboxItem?
     /// "I'll do it" and the "on it" banner share one frame, so claiming grows the button into the banner.
     /// Mark complete and the green "Done" banner do the same.
@@ -276,7 +269,14 @@ private struct TaskDetailBody: View {
                                    : occurrence.note.isEmpty ? "Add a note" : "Edit note") { onWriteNote() }
                         }
                         if store.canUndo(occurrence, petID: pet.id) {
-                            Button("Mark as not done") { onUndo() }
+                            Button("Mark as not done") { confirmUndo = true }
+                                // On the button, so the confirmation points at it rather than at the sheet.
+                                .confirmationDialog("Mark \(task.title) as not done?", isPresented: $confirmUndo,
+                                                    titleVisibility: .visible) {
+                                    Button("Mark as not done", role: .destructive) {
+                                        Task { await store.undoCompletion(task.id, on: day) }
+                                    }
+                                }
                         }
                     }
                     .font(.bouba(.footnote, .semibold))

@@ -112,15 +112,6 @@ struct NoteScanView: View {
 
             ScanningNote(isScanning: !done, reduceMotion: reduceMotion)
                 .frame(maxWidth: 220)
-                // Purple sparkles on the note's top-right corner mark the reading as automatic.
-                .overlay(alignment: .topTrailing) {
-                    Image("sparkles")
-                        .font(.system(size: 30, weight: .semibold))
-                        .foregroundStyle(Self.scanColor)
-                        .rotationEffect(.degrees(-2.5))
-                        .offset(x: 14, y: 4)
-                        .accessibilityHidden(true)
-                }
                 // The check pops in over the middle of the note when it's done, upright even though the paper is tilted.
                 .overlay {
                     if done {
