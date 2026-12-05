@@ -106,7 +106,7 @@ export const icons = {
   // actions
   cross: [s("M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5")],
   "cross-circle": [s(RING), s("M9 9L15 15M15 9L9 15")],
-  check: [s("M5 12.5L9.6 17L19 7.5")],
+  check: [sw("M5 12.5L9.6 17L19 7.5", CHEVRON_W)], // as heavy as the chevrons, so the checkbox check reads as firmly
   "check-circle": [f(circle(12, 12, 9.25 + W / 2)), xs("M8 12.3L10.8 15L16 9.5", W)],
   "question-circle": [f(circle(12, 12, 9.25 + W / 2)), xs(QUESTION_HOOK, 1.95), x(QUESTION_DOT)],
   circle: [s(RING)],

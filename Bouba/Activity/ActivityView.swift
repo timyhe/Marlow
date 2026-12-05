@@ -36,6 +36,11 @@ struct ActivityView: View {
     /// The pill's state from just before the page was pulled past its top or bottom edge. Rubber-banding
     /// pushes cards off screen for a moment; the pill holds still instead of popping up.
     @State private var pillWhileOverscrolled: Bool?
+    /// True while the page is pulled past an edge, so the hold above lets go only once it has settled.
+    @State private var isOverscrolled = false
+    /// False when the whole day fits on screen. Then the next task is never out of reach, and a pull
+    /// only rubber-bands cards out of view, so the pill stays away.
+    @State private var pageScrolls = false
     /// The pill's state from when the user left this tab. While the tab is hidden its cards report
     /// themselves off screen, and coming back they report in again a moment later; without this the
     /// pill popped in and out on every tab switch.
@@ -132,8 +137,20 @@ struct ActivityView: View {
                 let maxY = geo.contentSize.height + geo.contentInsets.top + geo.contentInsets.bottom - geo.containerSize.height
                 return y < -1 || y > max(maxY, 0) + 1
             } action: { _, overscrolled in
-                pillWhileOverscrolled = overscrolled ? (pillWhileOverscrolled ?? liveNextTaskPill) : nil
+                isOverscrolled = overscrolled
+                if overscrolled {
+                    pillWhileOverscrolled = pillWhileOverscrolled ?? liveNextTaskPill
+                } else {
+                    // The cards report back on screen a beat after the page settles; letting go of the
+                    // hold right away flashed the pill on the way back.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        if !isOverscrolled { pillWhileOverscrolled = nil }
+                    }
+                }
             }
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                geo.contentSize.height + geo.contentInsets.top + geo.contentInsets.bottom > geo.containerSize.height + 1
+            } action: { _, scrolls in pageScrolls = scrolls }
             .environment(\.isSwipingDays, swiping)
             .onChange(of: isSelectedTab) { _, selected in
                 if !selected {
@@ -211,8 +228,7 @@ struct ActivityView: View {
             .toolbar(.hidden, for: .navigationBar)
             .overlay(alignment: .bottom) {
                 VStack(spacing: 10) {
-                    backToTodayButton
-                    nextTaskButton(proxy: proxy)
+                    dayPill(proxy: proxy)
                     toastOverlay
                     welcomeToast
                 }
@@ -489,9 +505,6 @@ struct ActivityView: View {
             ForEach(tasks) { task in
                 if live { trackedCard(task) } else { taskCard(task, on: date) }
             }
-            if store.isOwner {
-                addTaskButton(on: date)
-            }
         }
     }
 
@@ -502,10 +515,6 @@ struct ActivityView: View {
             ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
                 if index > 0 { Hairline() }
                 if live { tracked(taskRow(task, on: date), id: task.id) } else { taskRow(task, on: date) }
-            }
-            if store.isOwner {
-                Hairline()
-                addTaskRow
             }
         }
         .background(Color.cardFill, in: shape)
@@ -523,29 +532,6 @@ struct ActivityView: View {
             onUndo: { undo(task, on: day) },
             onOpen: { detailTask = task }
         )
-    }
-
-    /// The list's last row: a dashed tile where the icon sits, then "Add a task".
-    private var addTaskRow: some View {
-        Button { showNewTask = true } label: {
-            HStack(spacing: 14) {
-                Image("plus")
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(width: TaskRow.iconSize, height: TaskRow.iconSize)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: TaskRow.iconSize * 0.3, style: .continuous)
-                            .strokeBorder(Color(.systemGray4), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                    )
-                Text("Add a task")
-                    .font(.bouba(.callout, .semibold))
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(Color.textSecondary)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(RowPressStyle())
     }
 
     /// Tracks which cards are on screen for the Next task pill.
@@ -600,39 +586,6 @@ struct ActivityView: View {
     /// Toasts leave faster than they arrive.
     private var toastExit: Animation { reduceMotion ? .boubaFade : .boubaToastExit }
 
-    /// Sits in the grid as one more card: same corner, and sized by an invisible copy of a
-    /// task card's layout so it always matches its neighbours, with or without an action button.
-    private func addTaskButton(on date: Date) -> some View {
-        Button { showNewTask = true } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                Color.clear.frame(height: 44)
-                Spacer(minLength: 12)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(" ").font(.bouba(.callout, .semibold))
-                    Text(" ").font(.boubaSecondary(.subhead))
-                }
-                if !store.isFuture(Pet.day(for: date), for: store.pet) {
-                    Spacer(minLength: 12)
-                    Color.clear.frame(height: 44)
-                }
-            }
-            .hidden()
-            .frame(maxWidth: .infinity)
-            .padding(12)
-            .overlay {
-                Label("Add a task", image: "plus")
-                    .font(.bouba(.callout, .semibold))
-                    .foregroundStyle(Color.textSecondary)
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Color(.systemGray4), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        }
-        .buttonStyle(PressableStyle())
-    }
-
     /// Everything below the header down to the tab bar, so the empty state sits in the middle of
     /// what's visible. It reaches into the page's 40pt bottom padding (taken back below) rather
     /// than stopping above it, which left the block sitting 20pt high.
@@ -640,16 +593,19 @@ struct ActivityView: View {
         max(0, viewportHeight - headerHeight - 16)
     }
 
-    private var emptyState: some View {
+    /// A past day can't take new tasks, so it only says nothing happened.
+    private func emptyState(isPast: Bool) -> some View {
         VStack(spacing: 0) {
             TaskPile()
                 .padding(.bottom, 24)
                 .accessibilityHidden(true)
-            Text("No tasks yet")
+            Text(isPast ? "No tasks" : "No tasks yet")
                 .boubaFont(.title2)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
-            Text(store.isOwner
+            Text(isPast
+                 ? "There weren\u{2019}t any tasks recorded or added on this day."
+                 : store.isOwner
                  ? "Add feeding, walks, meds and anything else \(store.pet.name) needs."
                  : "\(store.pet.name)'s owners haven't added any tasks for this day.")
                 .font(.boubaSecondary(.body))
@@ -659,7 +615,7 @@ struct ActivityView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
                 .padding(.horizontal, 24)
-            if store.isOwner {
+            if store.isOwner && !isPast {
                 PrimaryButton(title: "Add task", size: .regular, icon: "plus") { showNewTask = true }
                     .fixedSize()
                     .padding(.top, 24)
@@ -691,35 +647,15 @@ struct ActivityView: View {
         pillWhileAway ?? pillWhileOverscrolled ?? liveNextTaskPill
     }
 
+    /// Only when the next task is further down the page than anything on screen. Once it has been
+    /// scrolled past, the pill stays away: every upward drag would otherwise bring it up.
     private var liveNextTaskPill: Bool {
-        guard let next = nextTask else { return false }
-        return !visibleTasks.contains(next.id)
-    }
-
-    /// Appears when today's next task is off screen and scrolls to it.
-    @ViewBuilder private func nextTaskButton(proxy: ScrollViewProxy) -> some View {
-        if showsNextTaskPill, let next = nextTask {
-            let tasks = store.routine(of: store.pet, on: store.day)
-            let index = tasks.firstIndex { $0.id == next.id } ?? 0
-            let lastVisible = tasks.indices.filter { visibleTasks.contains(tasks[$0].id) }.max() ?? -1
-            Button {
-                withAnimation(reduceMotion ? nil : .smooth(duration: 0.45)) {
-                    proxy.scrollTo(next.id, anchor: .center)
-                }
-            } label: {
-                Label("Next task", image: index > lastVisible ? "arrow-down" : "arrow-up")
-                    .font(.bouba(.subhead, .semibold))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.glassLabel)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .accessibilityLabel("Next task: \(next.title)")
-            // Pops up from the bottom rather than only fading in.
-            .transition(reduceMotion ? .opacity : .scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
-        }
+        guard pageScrolls, let next = nextTask, !visibleTasks.contains(next.id) else { return false }
+        let tasks = store.routine(of: store.pet, on: store.day)
+        guard let index = tasks.firstIndex(where: { $0.id == next.id }),
+              let lastVisible = tasks.indices.filter({ visibleTasks.contains(tasks[$0].id) }).max()
+        else { return false }
+        return index > lastVisible
     }
 
     static let swipeThreshold: CGFloat = 80
@@ -731,7 +667,7 @@ struct ActivityView: View {
         let tasks = store.routine(of: pet, on: Pet.day(for: date))
         VStack(alignment: .leading, spacing: 16) {
             if tasks.isEmpty {
-                emptyState
+                emptyState(isPast: Pet.day(for: date) < pet.today)
             } else if store.activityLayout == .list {
                 taskList(tasks, on: date, live: live)
             } else {
@@ -805,24 +741,42 @@ struct ActivityView: View {
         return next
     }
 
-    // MARK: Back to today
+    // MARK: Back to today / Next task
 
-    /// Appears once you leave today and takes you straight back.
-    @ViewBuilder private var backToTodayButton: some View {
-        if !Calendar.current.isDateInToday(store.selectedDate) {
+    /// One glass pill at the bottom. Away from today it reads "Back to today" and goes there; on today,
+    /// with the next task off screen, it reads "Next task" and scrolls to it. The two never show at once,
+    /// so it's one view whose label and width morph between them instead of one popping out as the
+    /// other pops in.
+    @ViewBuilder private func dayPill(proxy: ScrollViewProxy) -> some View {
+        let isToday = Calendar.current.isDateInToday(store.selectedDate)
+        let next = isToday && showsNextTaskPill ? nextTask : nil
+        if !isToday || next != nil {
+            // The next task is only ever below the screen when the pill shows it (see liveNextTaskPill).
+            let icon = next == nil ? "arrow-return" : "arrow-down"
             Button {
-                todayTaps += 1
-                store.selectDate(Date().startOfDay)
+                if let next {
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.45)) {
+                        proxy.scrollTo(next.id, anchor: .center)
+                    }
+                } else {
+                    todayTaps += 1
+                    store.selectDate(Date().startOfDay)
+                }
             } label: {
-                Label("Back to today", image: "arrow-return")
-                    .font(.bouba(.subhead, .semibold))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .contentShape(Capsule())
+                Label {
+                    Text(next == nil ? "Back to today" : "Next task")
+                } icon: {
+                    Image(icon).contentTransition(.symbolEffect(.replace))
+                }
+                .font(.bouba(.subhead, .semibold))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .contentShape(Capsule())
             }
             .buttonStyle(.glassLabel)
             .glassEffect(.regular.interactive(), in: .capsule)
+            .accessibilityLabel(next.map { "Next task: \($0.title)" } ?? "Back to today")
             .boubaFeedback(.boubaSelect, trigger: todayTaps)
             // Pops up from the bottom rather than only fading in.
             .transition(reduceMotion ? .opacity : .scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
@@ -1141,10 +1095,14 @@ struct TaskRow: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // A step above the time line below it, so the title leads the row.
                     Text(task.title)
-                        .font(.bouba(.title3, .semibold))
+                        .font(.bouba(.body, .semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
+                        // Shrinks only for a title too long for the row, never because the card
+                        // offers a row a hair less height than it asked for (which shrank every
+                        // row but the last).
+                        .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 5) {
                         if isDone {
                             Image("check-circle")

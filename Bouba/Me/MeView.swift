@@ -19,7 +19,7 @@ struct MeView: View {
                     Button { showEditProfile = true } label: {
                         Image("pencil")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.primary)
+                            .foregroundStyle(Color.textSecondary)
                             .frame(width: 34, height: 34)
                             .background(Color.fieldFill, in: Circle())
                             .overlay(Circle().strokeBorder(Color.pageBackground, lineWidth: 3))
@@ -90,7 +90,7 @@ struct MeView: View {
                         // Invites wait for the backend; for now this row starts the add pet flow.
                         Button { showAddPet = true } label: {
                             HStack(spacing: InfoCardMetrics.gap) {
-                                Image("plus")
+                                Image("plus-circle")
                                     .font(.system(size: 21, weight: .semibold))
                                     .frame(width: InfoCardMetrics.iconColumn)
                                     .foregroundStyle(Color.textTertiary)
@@ -233,7 +233,7 @@ private extension View {
     /// Overlays a small icon on the bottom-right corner, with a ring cut out of this view around it.
     @ViewBuilder func badgeCutout(_ badge: String?) -> some View {
         if let badge {
-            let offset = CGSize(width: 5, height: 4)
+            let offset = CGSize(width: 2, height: 1)
             self
                 .mask {
                     Rectangle()
