@@ -171,10 +171,10 @@ struct SittingDog: View {
         return 1 - p * p * p
     }
 
-    /// The wagging tail at `t`. Each point along it swings about the base, the further out the wider and the later,
+    /// Draws the wagging tail at `t`. Each point along it swings about the base, the further out the wider and the later,
     /// so the tail bends as it goes and its tip whips through after the base turns, like a spring. The wag also
     /// drifts a little in pace and swells and calms in strength, so it never settles into a metronome.
-    private static func tailPath(at t: Double) -> Path {
+    private static func drawTail(in g: inout GraphicsContext, at t: Double) {
         let phase = t * 2 * .pi * wagHz + 0.6 * sin(t * 2 * .pi / 3.1)
         let strength = 0.85 + 0.25 * sin(t * 2 * .pi / 4.7)
         // Swing (times wagDegrees) and lag (radians) of the two control points and the tip.
@@ -185,37 +185,27 @@ struct SittingDog: View {
             let dx = point.x - base.x, dy = point.y - base.y
             return CGPoint(x: base.x + dx * cos(a) - dy * sin(a), y: base.y + dx * sin(a) + dy * cos(a))
         }
-        // A tapering shape round that centreline: thick at the root, narrowing to a soft point at the tip.
+        // Tapering from the root to a soft point: drawn as short round-capped strokes along the centreline, each a
+        // little thinner than the last. Overlapping strokes of one opaque colour stay one solid shape however hard
+        // the tail bends (an outline offset from the centreline folds over itself on tight bends and leaves holes).
         let c = [base, p[0], p[1], p[2]]
         func point(_ s: Double) -> CGPoint {
             let u = 1 - s
             let w = [u * u * u, 3 * u * u * s, 3 * u * s * s, s * s * s]
             return CGPoint(x: zip(w, c).reduce(0) { $0 + $1.0 * $1.1.x }, y: zip(w, c).reduce(0) { $0 + $1.0 * $1.1.y })
         }
-        func direction(_ s: Double) -> CGVector {
-            let u = 1 - s
-            let dx = 3 * u * u * (c[1].x - c[0].x) + 6 * u * s * (c[2].x - c[1].x) + 3 * s * s * (c[3].x - c[2].x)
-            let dy = 3 * u * u * (c[1].y - c[0].y) + 6 * u * s * (c[2].y - c[1].y) + 3 * s * s * (c[3].y - c[2].y)
-            let l = max(hypot(dx, dy), 0.0001)
-            return CGVector(dx: dx / l, dy: dy / l)
-        }
-        let steps = 24
-        var left: [CGPoint] = [], right: [CGPoint] = []
-        for i in 0...steps {
+        let steps = 28
+        var last = point(0)
+        for i in 1...steps {
             let s = Double(i) / Double(steps)
-            let half = tailRootWidth / 2 * pow(1 - s, 0.8) + 0.35
-            let q = point(s), d = direction(s)
-            left.append(CGPoint(x: q.x - d.dy * half, y: q.y + d.dx * half))
-            right.append(CGPoint(x: q.x + d.dy * half, y: q.y - d.dx * half))
+            let next = point(s)
+            let mid = s - 0.5 / Double(steps)
+            var segment = Path()
+            segment.move(to: last)
+            segment.addLine(to: next)
+            g.stroke(segment, with: .color(furShade), style: StrokeStyle(lineWidth: tailRootWidth * pow(1 - mid, 0.8) + 0.7, lineCap: .round))
+            last = next
         }
-        let tip = point(1), d = direction(1)
-        var path = Path()
-        path.addLines(left)
-        // Round off the point just slightly.
-        path.addQuadCurve(to: right[steps], control: CGPoint(x: tip.x + d.dx * 0.9, y: tip.y + d.dy * 0.9))
-        path.addLines(right.reversed())
-        path.closeSubpath()
-        return path
     }
 
     /// How long a tap keeps him happy, easing in and out included.
@@ -242,7 +232,7 @@ struct SittingDog: View {
         let round = { (w: CGFloat) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
 
         // Back to front: tail, haunches and back paws, chest and front legs, then the head.
-        g.fill(tailPath(at: t), with: .color(furShade))
+        drawTail(in: &g, at: t)
 
         g.fill(haunches, with: .color(furShade))
         g.fill(backPaws, with: .color(cream))
