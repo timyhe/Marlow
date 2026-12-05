@@ -250,6 +250,13 @@ extension ColorIcons {
         g.fill(ellipse(9.4, 10.4, 1.1, 0.7, rotate: -30), .white.opacity(0.6))
     }
 
+    /// The sitting dog's eyes, at icon scale: tall pills 1.5r × 2.2r (r 0.8), fully rounded, in its warm brown, no glint.
+    private static let dogEyeBrown = hex(0x603422)
+    private static func dogEye(_ cx: CGFloat, _ cy: CGFloat) -> Path {
+        let r: CGFloat = 0.8, w = r * 1.5, h = r * 2.2
+        return Path(roundedRect: CGRect(x: cx - w / 2, y: cy - h / 2, width: w, height: h), cornerRadius: w / 2)
+    }
+
     /// An orange tabby's face.
     fileprivate static func cat(_ g: GraphicsContext) {
         let ears = P("M4.6 11L5 3.6C5.1 2.9 5.8 2.6 6.3 3.1L10.6 7.6ZM19.4 11L19 3.6C18.9 2.9 18.2 2.6 17.7 3.1L13.4 7.6Z")
@@ -265,11 +272,8 @@ extension ColorIcons {
         g.line(P("M3.9 13.6H5.4"), stripe, 1)
         g.line(P("M20.1 13.6H18.6"), stripe, 1)
         g.fill(circle(10.4, 16.5, 2.5).union(circle(13.6, 16.5, 2.5)), hex(0xFFE8D2))
-        let eye = hex(0x3B2A20)
-        g.fill(rrect(8.1, 11.6, 1.5, 2.3, 0.75), eye)
-        g.fill(rrect(14.4, 11.6, 1.5, 2.3, 0.75), eye)
-        g.fill(circle(8.6, 12.1, 0.3), .white)
-        g.fill(circle(14.9, 12.1, 0.3), .white)
+        g.fill(dogEye(8.85, 12.75), dogEyeBrown)
+        g.fill(dogEye(15.15, 12.75), dogEyeBrown)
         g.fill(P("M10.9 14.6H13.1C13.5 14.6 13.7 15 13.4 15.3L12.4 16.1C12.2 16.3 11.8 16.3 11.6 16.1L10.6 15.3C10.3 15 10.5 14.6 10.9 14.6Z"), hex(0xEF7A88))
     }
 
@@ -339,9 +343,8 @@ extension ColorIcons {
         g.fill(ellipse(15.2, 6.8, 1.1, 3.8, rotate: 10), pink)
         g.fill(circle(7.6, 17, 1.3), pink.opacity(0.5))
         g.fill(circle(16.4, 17, 1.3), pink.opacity(0.5))
-        let eye = hex(0x3B2A20)
-        g.fill(rrect(8.6, 13.2, 1.5, 2.3, 0.75), eye)
-        g.fill(rrect(13.9, 13.2, 1.5, 2.3, 0.75), eye)
+        g.fill(dogEye(9.35, 14.35), dogEyeBrown)
+        g.fill(dogEye(14.65, 14.35), dogEyeBrown)
         g.fill(P("M11 16.2H13C13.4 16.2 13.6 16.6 13.3 16.9L12.4 17.6C12.2 17.8 11.8 17.8 11.6 17.6L10.7 16.9C10.4 16.6 10.6 16.2 11 16.2Z"), hex(0xEF7A88))
         g.line(P("M12 17.7V18.6"), hex(0xB8ADA4), 0.7)
     }
