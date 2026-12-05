@@ -128,6 +128,52 @@ final class KeyboardFrame {
     }
 }
 
+extension View {
+    /// Runs each time this screen lands, once its push or pop has finished, or right away if it isn't in one. Use it to raise
+    /// the keyboard: raised mid-transition, the keyboard slid in sideways with the page while the button,
+    /// following the keyboard's notification, had already risen. Raised after, it comes up from the bottom
+    /// with the button riding on top.
+    func onPushSettled(_ action: @escaping () -> Void) -> some View {
+        background(PushSettledProbe(action: action).frame(width: 0, height: 0).accessibilityHidden(true))
+    }
+}
+
+private struct PushSettledProbe: UIViewRepresentable {
+    let action: () -> Void
+
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ view: Probe, context: Context) { view.action = action }
+
+    final class Probe: UIView {
+        var action: (() -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            // The coordinator only exists once the push has started, a run loop after this view joins the window.
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                if let coordinator = self.hostingController?.transitionCoordinator {
+                    coordinator.animate(alongsideTransition: nil) { [weak self] context in
+                        if !context.isCancelled { self?.action?() }
+                    }
+                } else {
+                    self.action?()
+                }
+            }
+        }
+
+        private var hostingController: UIViewController? {
+            var responder: UIResponder? = self
+            while let next = responder?.next {
+                if let vc = next as? UIViewController { return vc.navigationController ?? vc }
+                responder = next
+            }
+            return nil
+        }
+    }
+}
+
 // MARK: - Pieces
 
 /// The large title and optional subtitle at the top of every onboarding screen.

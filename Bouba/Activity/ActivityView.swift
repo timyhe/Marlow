@@ -49,7 +49,16 @@ struct ActivityView: View {
     /// How far the day has been dragged sideways; the content follows the finger.
     @State private var dayDrag: CGFloat = 0
     /// How the next date change swaps the day's content. See `DayChange`.
-    @State private var dayChange: DayChange = .slide
+    /// How the next date change moves the day. Held by reference so the day's transition reads it as it runs:
+    /// a leaving day keeps the transition it was given when it came in, so a value captured then went stale
+    /// (the day shown at launch slid off on the first calendar pick instead of fading).
+    @State private var dayMode = DayChangeMode()
+    private var dayChange: DayChange {
+        get { dayMode.value }
+        nonmutating set { dayMode.value = newValue }
+    }
+    /// A date just picked in the calendar, waiting for the crossfade to be in place before it's shown.
+    @State private var pickedDay: Date?
     /// The day's content width; days sit one page (this plus the page margins) apart on a single plane.
     @State private var contentWidth: CGFloat = 0
     /// The scroll view's visible height below the header, so the empty state can center itself on the page.
@@ -91,6 +100,7 @@ struct ActivityView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
                     .offset(x: dayDrag)
                     .animation(dayAnimation, value: store.selectedDate)
+                    .onChange(of: pickedDay) { _, day in landPick(day) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
@@ -100,7 +110,10 @@ struct ActivityView: View {
             .safeAreaBar(edge: .top, spacing: 0) {
                 Group {
                     if store.useNewActivityHeader {
-                        glassHeader
+                        // Only holds the header's place: the header itself is drawn over the page (below), since
+                        // the calendar opening out of it reaches far past the bar, and a bar only takes taps
+                        // inside its own frame. Inside, the days below the first row went to the cards behind.
+                        Color.clear.frame(height: Self.headerHeight + Self.headerTopPadding)
                     } else {
                         VStack(alignment: .leading, spacing: 16) {
                             header
@@ -134,6 +147,13 @@ struct ActivityView: View {
                             .accessibilityAddTraits(.isButton)
                     }
                     .ignoresSafeArea()
+                }
+            }
+            // The header, in the place the bar above keeps for it. Over the tap catcher, so the calendar takes its own taps.
+            .overlay(alignment: .top) {
+                if store.useNewActivityHeader {
+                    glassHeader
+                        .padding(.horizontal, 16)
                 }
             }
             .onScrollGeometryChange(for: Bool.self) { geo in
@@ -235,13 +255,21 @@ struct ActivityView: View {
                     dayPill(proxy: proxy)
                     toastOverlay
                     welcomeToast
+                    // After onboarding has slid away, like the welcome toast.
+                    SignedInToast(delay: .seconds(0.6))
+                        // Empty, it still drew the stack's spacing and lifted Back to today 10pt.
+                        .padding(.top, store.signedInToast > 0 ? 0 : -10)
                 }
                 .padding(.bottom, 10)
                 // Out of the way under the calendar's dim.
                 .opacity(calendarOpen ? 0 : 1)
                 .allowsHitTesting(!calendarOpen)
-                .animation(reduceMotion ? .boubaFade : .boubaMove,
-                           value: Calendar.current.isDateInToday(store.selectedDate))
+                // Back to today pops in and out with the day. Set on the transaction itself, like the date
+                // pill: a landing swipe changes the date with animations disabled, which snapped it in.
+                .transaction(value: Calendar.current.isDateInToday(store.selectedDate)) { t in
+                    t.disablesAnimations = false
+                    t.animation = reduceMotion ? .boubaFade : .boubaMove
+                }
                 .animation(reduceMotion ? .boubaFade : .boubaMove,
                            value: showsNextTaskPill)
                 .animation(reduceMotion ? .boubaFade : (welcomePet == nil ? .boubaToastExit : .boubaToast),
@@ -386,10 +414,11 @@ struct ActivityView: View {
                 }
             }
         }
-        .padding(.top, 8)
+        .padding(.top, Self.headerTopPadding)
     }
 
     static let headerHeight: CGFloat = 46
+    private static let headerTopPadding: CGFloat = 8
 
     private func setCalendar(open: Bool) {
         // Closing is quicker and doesn't bounce, so it settles out of the way fast.
@@ -399,11 +428,18 @@ struct ActivityView: View {
 
     private func pickFromCalendar(_ day: Date) {
         // The leaving day picks up its transition from the update before the date changes, so switch
-        // to the crossfade first and change the date on the next pass.
+        // to the crossfade first; the date follows in `onChange(of: pickedDay)`, once that update has rendered.
+        // A Task here sometimes ran before it (always on the first pick), and the old cards slid off instead.
         dayChange = .fade
+        pickedDay = day
+    }
+
+    private func landPick(_ day: Date?) {
+        guard let day else { return }
+        pickedDay = nil
+        store.selectDate(day)
+        setCalendar(open: false)
         Task { @MainActor in
-            store.selectDate(day)
-            setCalendar(open: false)
             try? await Task.sleep(for: .seconds(0.35))
             if dayChange == .fade { dayChange = .slide }
         }
@@ -534,6 +570,7 @@ struct ActivityView: View {
             day: day,
             onComplete: { complete(task, on: day) },
             onUndo: { undo(task, on: day) },
+            onAddDetails: { noteFor = CompletionToast(taskID: task.id, day: day) },
             onOpen: { detailTask = task }
         )
     }
@@ -559,6 +596,7 @@ struct ActivityView: View {
             day: day,
             onComplete: { complete(task, on: day) },
             onUndo: { undo(task, on: day) },
+            onAddDetails: { noteFor = CompletionToast(taskID: task.id, day: day) },
             onOpen: { detailTask = task }
         )
     }
@@ -705,7 +743,7 @@ struct ActivityView: View {
         DispatchQueue.main.async { if !swiping, swipeLanding == nil { dayChange = .slide } }
     }
 
-    private enum DayChange {
+    enum DayChange {
         /// Back to today and other jumps: the plane slides a page, no fade.
         case slide
         /// A date picked in the calendar: a quick crossfade, so it doesn't move while the calendar folds away.
@@ -716,14 +754,13 @@ struct ActivityView: View {
 
     private var dayTransition: AnyTransition {
         if reduceMotion { return .opacity }
-        switch dayChange {
-        case .fade: return .opacity
-        case .instant: return .identity
-        case .slide:
-            let forward = store.dateSlideEdge == .trailing
-            return .asymmetric(insertion: .offset(x: forward ? pageStride : -pageStride),
-                               removal: .offset(x: forward ? -pageStride : pageStride))
+        func page(removal: Bool, shown: Bool) -> DayPageTransition {
+            DayPageTransition(mode: dayMode, store: store, stride: pageStride, removal: removal, shown: shown)
         }
+        return .asymmetric(insertion: .modifier(active: page(removal: false, shown: false),
+                                                identity: page(removal: false, shown: true)),
+                           removal: .modifier(active: page(removal: true, shown: false),
+                                              identity: page(removal: true, shown: true)))
     }
 
     private var dayAnimation: Animation? {
@@ -959,6 +996,7 @@ struct TaskCard: View {
     let day: LocalDate
     var onComplete: () -> Void
     var onUndo: () -> Void
+    var onAddDetails: () -> Void
     var onOpen: () -> Void
 
     @Environment(AppStore.self) private var store
@@ -966,6 +1004,8 @@ struct TaskCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Held down on the Complete button, which lies over the card (see `body`) while its drawing sits inside.
     @State private var completePressed = false
+    /// Held down on Hold to undo, which lies over the card the same way.
+    @State private var holdPressed = false
 
     private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
     private var isDone: Bool { occurrence?.completedBy != nil }
@@ -984,7 +1024,7 @@ struct TaskCard: View {
         // The whole card opens the task; the info and action buttons inside take their own taps.
         Button(action: tap(onOpen)) { content }
             .buttonStyle(CardPressStyle())
-            .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete)
+            .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete, onUndo: onUndo, onAddDetails: onAddDetails)
             // The Complete button that takes the tap lies over its drawing, outside the context menu. Under the menu,
             // a touch set off the menu's lift, which grew the card just as the button shrank and cancelled it out.
             .overlayPreferenceValue(CompleteButtonBounds.self) { bounds in
@@ -997,6 +1037,21 @@ struct TaskCard: View {
                             .frame(width: rect.width, height: rect.height)
                             .offset(x: rect.minX, y: rect.minY)
                             .accessibilityLabel("Complete \(task.title)")
+                    }
+                }
+            }
+            // Hold to undo too: under the context menu, the hold would open the done card's menu instead.
+            .overlayPreferenceValue(HoldButtonBounds.self) { bounds in
+                GeometryReader { proxy in
+                    if let bounds, let occurrence, isDone, store.canUndo(occurrence, petID: pet.id) {
+                        let rect = proxy[bounds]
+                        Button {} label: { Color.clear }
+                            .buttonStyle(PressReportingStyle(isPressed: $holdPressed))
+                            .frame(width: rect.width, height: rect.height)
+                            .offset(x: rect.minX, y: rect.minY)
+                            .accessibilityLabel("Completed")
+                            .accessibilityHint("Marks \(task.title) as not done")
+                            .accessibilityAction { onUndo() }
                     }
                 }
             }
@@ -1066,7 +1121,9 @@ struct TaskCard: View {
         ZStack {
             if let occurrence, isDone {
                 // Only whoever did it, or an owner, can undo it.
-                HoldToUndoButton(title: task.title, canUndo: store.canUndo(occurrence, petID: pet.id), onUndo: onUndo)
+                // Only the drawing: the button over it (see `body`) takes the hold and passes its press back.
+                HoldToUndoButton(canUndo: store.canUndo(occurrence, petID: pet.id), isPressed: holdPressed, onUndo: onUndo)
+                    .anchorPreference(key: HoldButtonBounds.self, value: .bounds) { $0 }
                     .transition(labelSwap)
             } else if !isFuture {
                 // Only the drawing: the button over it (see `body`) takes the tap and passes its press back.
@@ -1103,11 +1160,12 @@ private struct LabelSwap: ViewModifier {
 /// seconds marks the task not done, a red fill growing across a paler track while a haptic builds.
 /// Let go early and the fill springs back; left alone, it turns back into Completed.
 private struct HoldToUndoButton: View {
-    let title: String
     let canUndo: Bool
+    /// Pressed on the button that lies over this drawing, outside the card's context menu.
+    let isPressed: Bool
     var onUndo: () -> Void
 
-    static let holdTime: TimeInterval = 3
+    static let holdTime: TimeInterval = 2
     /// Even a quick tap rumbles for at least this long, so it's felt.
     private static let minRumble: TimeInterval = 0.3
     /// How long Hold to undo waits after an unfinished hold before turning back into Completed.
@@ -1124,16 +1182,16 @@ private struct HoldToUndoButton: View {
     @State private var hold: Task<Void, Never>?
 
     var body: some View {
-        // A button, so the tap stays here instead of also opening the card it sits in. Its pressed state runs the hold.
-        Button {} label: { label }
-            .buttonStyle(HoldPressStyle(onPressChange: pressing))
-            .allowsHitTesting(canUndo)
+        label
+            // Scoped to the scale, so it doesn't take over the fill's own animation, which changes in the same moment.
+            .animation(.boubaPress) { $0.scaleEffect(isPressed && canUndo ? 0.96 : 1) }
+            .allowsHitTesting(false)
+            .onChange(of: isPressed) { _, pressed in pressing(pressed) }
             .onDisappear(perform: reset)
+            // The button over it speaks for it when it can undo.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Completed")
-            .accessibilityAddTraits(canUndo ? .isButton : [])
-            .accessibilityHint(canUndo ? "Marks \(title) as not done" : "")
-            .accessibilityAction { if canUndo { onUndo() } }
+            .accessibilityHidden(canUndo)
     }
 
     private var label: some View {
@@ -1232,19 +1290,6 @@ private struct HoldToUndoButton: View {
     }
 }
 
-/// Shrinks while pressed, and reports each press and release as it happens.
-private struct HoldPressStyle: ButtonStyle {
-    var onPressChange: (Bool) -> Void
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            // Scoped to the scale, so it doesn't take over the fill's own animation, which changes in the same moment.
-            .animation(.boubaPress) { $0.scaleEffect(configuration.isPressed ? 0.96 : 1) }
-            .contentShape(Capsule())
-            .onChange(of: configuration.isPressed) { _, pressed in onPressChange(pressed) }
-    }
-}
-
 // MARK: - Task row
 
 /// One task in the list layout: icon, title, the time below (a check once done), and a checkbox on the right.
@@ -1254,6 +1299,7 @@ struct TaskRow: View {
     let day: LocalDate
     var onComplete: () -> Void
     var onUndo: () -> Void
+    var onAddDetails: () -> Void
     var onOpen: () -> Void
 
     static let iconSize: CGFloat = 44
@@ -1319,7 +1365,7 @@ struct TaskRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(CardPressStyle())
-        .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete)
+        .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete, onUndo: onUndo, onAddDetails: onAddDetails)
     }
 
     private var showsLate: Bool { isLate && !isDone && !isClaimed }
@@ -1377,9 +1423,11 @@ struct TaskRow: View {
 // MARK: - Quick actions
 
 extension View {
-    /// Long-press a task card or row for I'm on it and Mark as complete, whichever apply, with a sharp haptic as the menu opens.
-    func taskQuickActions(_ task: CareTask, pet: Pet, day: LocalDate, onComplete: @escaping () -> Void) -> some View {
-        modifier(TaskQuickActions(task: task, pet: pet, day: day, onComplete: onComplete))
+    /// Long-press a task card or row for its quick actions, with a sharp haptic as the menu opens: I'm on it and Mark as
+    /// complete before it's done, Add photo or note and Mark as not done after.
+    func taskQuickActions(_ task: CareTask, pet: Pet, day: LocalDate, onComplete: @escaping () -> Void,
+                          onUndo: @escaping () -> Void, onAddDetails: @escaping () -> Void) -> some View {
+        modifier(TaskQuickActions(task: task, pet: pet, day: day, onComplete: onComplete, onUndo: onUndo, onAddDetails: onAddDetails))
     }
 }
 
@@ -1388,6 +1436,8 @@ private struct TaskQuickActions: ViewModifier {
     let pet: Pet
     let day: LocalDate
     var onComplete: () -> Void
+    var onUndo: () -> Void
+    var onAddDetails: () -> Void
 
     @Environment(AppStore.self) private var store
 
@@ -1396,10 +1446,15 @@ private struct TaskQuickActions: ViewModifier {
     /// Nobody's on it yet. Works for days ahead too, as in the detail sheet.
     private var canClaim: Bool { !isDone && occurrence?.claimedBy == nil }
     private var canComplete: Bool { !isDone && !store.isFuture(day, for: pet) }
+    /// Only whoever did it, or an owner, can undo it.
+    private var canUndo: Bool {
+        guard let occurrence, isDone else { return false }
+        return store.canUndo(occurrence, petID: pet.id)
+    }
 
     func body(content: Content) -> some View {
         content
-            // No actions, no menu: a done card's Completed button needs its long press for Hold to undo.
+            // No actions, no menu. Hold to undo on a done card lies over it, outside the menu (see TaskCard).
             .contextMenu {
                 if canClaim {
                     Button {
@@ -1414,11 +1469,32 @@ private struct TaskQuickActions: ViewModifier {
                         Label("Mark as complete", image: "check-circle")
                     }
                 }
+                if isDone {
+                    Button(action: onAddDetails) {
+                        if HiddenFeature.completionDetails {
+                            Label("Add photo or note", image: "camera-line")
+                        } else {
+                            Label("Add a note", image: "note-line")
+                        }
+                    }
+                }
+                if canUndo {
+                    // The menu is already a deliberate second step, so no confirmation on top.
+                    Button(role: .destructive, action: onUndo) {
+                        // Tinted in the image itself: a menu draws a destructive item's title red but leaves a
+                        // custom symbol black.
+                        Label {
+                            Text("Mark as not done")
+                        } icon: {
+                            Image(uiImage: UIImage(named: "arrow-return-line")!.withTintColor(.systemRed, renderingMode: .alwaysOriginal))
+                        }
+                    }
+                }
             }
             .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
             // The haptic comes from a UIKit recognizer running alongside the menu's own: a SwiftUI long-press gesture
             // here stopped the menu from opening at all.
-            .gesture(MenuPressHaptic(isEnabled: canClaim || canComplete))
+            .gesture(MenuPressHaptic(isEnabled: canClaim || canComplete || isDone))
     }
 }
 
@@ -1832,6 +1908,12 @@ private struct CompleteButtonBounds: PreferenceKey {
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
+/// Where a done grid card draws Hold to undo, for the button that lies over it.
+private struct HoldButtonBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
 /// Draws nothing of its own; reports each press and release, for a button drawn somewhere else.
 private struct PressReportingStyle: ButtonStyle {
     @Binding var isPressed: Bool
@@ -1840,5 +1922,30 @@ private struct PressReportingStyle: ButtonStyle {
         configuration.label
             .contentShape(Capsule())
             .onChange(of: configuration.isPressed) { _, pressed in isPressed = pressed }
+    }
+}
+
+@Observable
+private final class DayChangeMode {
+    var value: ActivityView.DayChange = .slide
+}
+
+/// A day coming in or going out, as the date change's mode says when it runs: sliding a page, fading, or
+/// not moving at all (a swipe already carried it). Both effects always applied, so a mode change doesn't
+/// rebuild the day.
+private struct DayPageTransition: ViewModifier {
+    let mode: DayChangeMode
+    let store: AppStore
+    let stride: CGFloat
+    let removal: Bool
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        let change = mode.value
+        let forward = store.dateSlideEdge == .trailing
+        let offset: CGFloat = removal ? (forward ? -stride : stride) : (forward ? stride : -stride)
+        content
+            .opacity(change == .fade && !shown ? 0 : 1)
+            .offset(x: change == .slide && !shown ? offset : 0)
     }
 }

@@ -98,6 +98,12 @@ struct RootView: View {
         .animation(.boubaScreen, value: showsApp)
         // The launch screen fades into whatever comes next.
         .animation(.easeOut(duration: 0.25), value: store.phase == .launching)
+        // New accounts confirm their name next, keyboard up, so the toast sits at the top, clear of it.
+        // Someone going straight into the app gets it in Activity's toasts above the tab bar instead,
+        // since up here it covered the date.
+        .overlay(alignment: .top) {
+            if !showsApp { SignedInToast().padding(.top, 8) }
+        }
         // Swipe in from the right edge for the debug switches.
         .debugPanel()
         // Meeting a pet just joined during onboarding opens over everything, so finishing can
@@ -130,6 +136,49 @@ struct RootView: View {
         .onChange(of: store.appearance, initial: true) { _, new in new.apply() }
         // Allo is built at a fixed size per text-size setting, so rebuild the tree when it changes.
         .id(dynamicTypeSize)
+    }
+}
+
+/// "Signed in", once the code checks out, then gone on its own. The root shows it during onboarding and
+/// Activity in the app; each places it.
+struct SignedInToast: View {
+    /// How long to wait before showing it, so it isn't spent under onboarding sliding away.
+    var delay: Duration = .zero
+
+    @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    var body: some View {
+        ZStack {
+            if shown {
+                HStack(spacing: 10) {
+                    Image("check-circle-line")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color.boubaGreen)
+                    Text("Signed in")
+                        .font(.bouba(.callout, .semibold))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .glassEffect(.regular, in: .capsule)
+                .accessibilityElement(children: .combine)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
+            }
+        }
+        .task(id: store.signedInToast) {
+            guard store.signedInToast > 0 else { shown = false; return }
+            if delay > .zero {
+                guard (try? await Task.sleep(for: delay)) != nil else { return }
+            }
+            withAnimation(reduceMotion ? .boubaFade : .boubaToast) { shown = true }
+            guard (try? await Task.sleep(for: .seconds(2.5))) != nil else { return }
+            withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) {
+                shown = false
+                store.signedInToast = 0
+            }
+        }
     }
 }
 

@@ -125,6 +125,8 @@ final class AppStore {
     var newlyAddedPetID: PetID?
     /// A sentence to show when something didn't save.
     var alertMessage: String?
+    /// Counts sign-ins this session, so the root shows "Signed in" once each time. Zero hides it.
+    var signedInToast = 0
 
     /// Light, dark or follow the system; set on the Me tab. Saved, so it survives relaunch.
     var appearance: AppAppearance = AppAppearance(rawValue: UserDefaults.standard.string(forKey: AppAppearance.storageKey) ?? "") ?? .system {
