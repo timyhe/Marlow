@@ -84,8 +84,8 @@ struct CreatePetFlow: View {
     /// MOCK DATA: the note the owner "scanned", if any. Its answers fill in every step. Every scan
     /// returns the same sample (NoteScanResult.sample) until a backend reads real notes.
     @State private var scan: NoteScanResult?
-    @State private var showNoteSources = false
     @State private var showCamera = false
+    @State private var noteCardPressed = false
     @State private var showNotePhotos = false
     @State private var notePhotoItem: PhotosPickerItem?
     @State private var showNoteFiles = false
@@ -208,15 +208,6 @@ struct CreatePetFlow: View {
             routine = Set(routineOptions.filter(\.selectedByDefault).map(\.id))
         }
         .onChange(of: invite) { error = nil }
-        .confirmationDialog("Scan your care notes", isPresented: $showNoteSources, titleVisibility: .visible) {
-            if CameraPicker.isAvailable {
-                Button("Take Photo") { showCamera = true }
-            }
-            Button("Photo Library") { showNotePhotos = true }
-            Button("Choose File") { showNoteFiles = true }
-        } message: {
-            Text("A photo of a handwritten note, a screenshot or a doc all work.")
-        }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { _ in startScan() }
                 .ignoresSafeArea()
@@ -547,26 +538,50 @@ struct CreatePetFlow: View {
             .boubaFeedback(.boubaSelect, trigger: species)
 
             if HiddenFeature.noteScanner {
-            Button { showNoteSources = true } label: {
+            // The whole card opens the menu, which comes out of the chevron on the right, so the card stays in view.
+            HeldPress(isPressed: noteCardPressed) { shown in
                 HStack(alignment: .top, spacing: 14) {
-                    Image("note")
+                    ScanNoteIcon()
                         .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(Color.textTertiary)
                         .frame(width: 32)
                         .padding(.top, 2)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Already have care notes?").font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
                         Text("Scan them and we'll fill this out for you").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
                     }
-                    Spacer()
+                    Spacer(minLength: 8)
+                    Image("chevron-up-down")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .frame(width: Self.noteChevronWidth)
+                        .frame(maxHeight: .infinity)
                 }
                 .card(padding: 14)
+                .overlay {
+                    AnchoredMenuButton(menu: noteSourcesMenu, isPressed: $noteCardPressed) { bounds in
+                        CGPoint(x: bounds.maxX - 14 - Self.noteChevronWidth / 2, y: bounds.midY)
+                    }
+                    .accessibilityLabel("Already have care notes? Scan them and we'll fill this out for you")
+                }
+                .animation(.boubaPress) { $0.scaleEffect(shown ? 0.97 : 1) }
             }
-            .buttonStyle(CardPressStyle())
-            // Lifted with the app's usual card shadow, unlike the flat onboarding cards, so it stands apart.
             .environment(\.flatCards, false)
             }
         }
+    }
+
+    private static let noteChevronWidth: CGFloat = 18
+
+    /// Where scanned care notes can come from, in the menu off the "Already have care notes?" card.
+    private var noteSourcesMenu: UIMenu {
+        func action(_ title: String, _ icon: String, _ run: @escaping () -> Void) -> UIAction {
+            UIAction(title: title, image: UIImage(named: icon)) { _ in run() }
+        }
+        var actions: [UIAction] = []
+        if CameraPicker.isAvailable { actions.append(action("Take Photo", "camera-line") { showCamera = true }) }
+        actions.append(action("Photo Library", "photos-line") { showNotePhotos = true })
+        actions.append(action("Choose File", "note-line") { showNoteFiles = true })
+        return UIMenu(title: "A photo of a handwritten note, a screenshot or a doc all work.", children: actions)
     }
 
     private var nameStep: some View {
@@ -787,9 +802,8 @@ struct CreatePetFlow: View {
     /// Tells the owner the rest of onboarding is filled in too, so they know to glance at it.
     private var scannedBanner: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image("note")
+            ScanNoteIcon()
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Color.textTertiary)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 8) {
                 Text("We also filled in \(displayName)'s profile and vet details from your note.")
@@ -879,5 +893,16 @@ struct CreatePetFlow: View {
                 TextInviteButton(name: invite.trimmedName, phone: phone, petName: displayName, isPrimary: false)
             }
         }
+    }
+}
+
+/// A gray note with a purple sparkle on its bottom right, saying the notes get read for you. Two icons
+/// drawn on the same canvas and stacked, since one symbol takes one color. Sized by the font.
+private struct ScanNoteIcon: View {
+    var body: some View {
+        Image("note-sparkle")
+            .foregroundStyle(Color.textTertiary)
+            .overlay { Image("note-sparkle-badge").foregroundStyle(BoubaPalette.purple) }
+            .accessibilityHidden(true)
     }
 }

@@ -52,9 +52,8 @@ struct ActivityView: View {
     @State private var dayChange: DayChange = .slide
     /// The day's content width; days sit one page (this plus the page margins) apart on a single plane.
     @State private var contentWidth: CGFloat = 0
-    /// The scroll view's visible height and the header's, so the empty state can center itself on the page.
+    /// The scroll view's visible height below the header, so the empty state can center itself on the page.
     @State private var viewportHeight: CGFloat = 0
-    @State private var headerHeight: CGFloat = 0
     /// The day a released swipe is gliding onto; it becomes the selected date when the glide lands.
     @State private var swipeLanding: Date?
     /// True once a drag passes the point where letting go changes the date.
@@ -76,20 +75,6 @@ struct ActivityView: View {
           ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Group {
-                        if store.useNewActivityHeader {
-                            glassHeader
-                        } else {
-                            VStack(alignment: .leading, spacing: 16) {
-                                header
-                                WeekStrip()
-                                    .padding(.horizontal, -16)
-                            }
-                        }
-                    }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
-                    // Above the day's content, so the open calendar draws over the cards.
-                    .zIndex(1)
                     // Days sit side by side on one plane, a page apart. A swipe drags the plane, with the
                     // neighboring day coming in beside this one; other date changes slide it the same way.
                     ZStack(alignment: .top) {
@@ -110,6 +95,24 @@ struct ActivityView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
             }
+            // The header stays put while the day scrolls under it. As a safe-area bar, the page gets the
+            // system's soft blur behind it once cards scroll beneath, and none at the top.
+            .safeAreaBar(edge: .top, spacing: 0) {
+                Group {
+                    if store.useNewActivityHeader {
+                        glassHeader
+                    } else {
+                        VStack(alignment: .leading, spacing: 16) {
+                            header
+                            WeekStrip()
+                                .padding(.horizontal, -16)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+            }
+            .scrollEdgeEffectStyle(.soft, for: .top)
             .scrollIndicators(.hidden)
             .scrollsToTopOnTabReselect(0)
             .scrollDisabled(calendarOpen)
@@ -587,11 +590,11 @@ struct ActivityView: View {
     /// Toasts leave faster than they arrive.
     private var toastExit: Animation { reduceMotion ? .boubaFade : .boubaToastExit }
 
-    /// Everything below the header down to the tab bar, so the empty state sits in the middle of
+    /// Everything below the pinned header down to the tab bar, so the empty state sits in the middle of
     /// what's visible. It reaches into the page's 40pt bottom padding (taken back below) rather
     /// than stopping above it, which left the block sitting 20pt high.
     private var emptyStateHeight: CGFloat {
-        max(0, viewportHeight - headerHeight - 16)
+        max(0, viewportHeight)
     }
 
     /// A past day can't take new tasks, so it only says nothing happened.

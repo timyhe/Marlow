@@ -35,6 +35,18 @@ const star = (cx, cy, ro, ri, n = 5) => {
 const RING = circle(12, 12, 9.25); // round containers
 const BADGE = { cx: 17, cy: 17, r: 4 }; // modifier, bottom-right
 const badgeCut = x(circle(BADGE.cx, BADGE.cy, BADGE.r + W / 2 + GAP));
+// One four-point sparkle with curved sides, the big star of `sparkles` scaled to radius r.
+const sparkle = (cx, cy, r) => {
+  const q = (dx, dy) => `${(cx + dx * r / 7).toFixed(3)} ${(cy + dy * r / 7).toFixed(3)}`;
+  return `M${q(0, -7)}C${q(0.5, -2.8)} ${q(2.8, -0.5)} ${q(7, 0)}C${q(2.8, 0.5)} ${q(0.5, 2.8)} ${q(0, 7)}` +
+    `C${q(-0.5, 2.8)} ${q(-2.8, 0.5)} ${q(-7, 0)}C${q(-2.8, -0.5)} ${q(-0.5, -2.8)} ${q(0, -7)}Z`;
+};
+// A sparkle badge at the bottom right: the base is cut back along the sparkle's own outline rather
+// than a circle, so the gap hugs its points.
+const SPARKLE_BADGE = sparkle(17.4, 17.4, 4.1);
+// The note keeps only the cut; the sparkle is its own icon on the same canvas, so the app can stack the
+// two and tint the sparkle separately.
+const sparkleBadgeCut = k(xs(SPARKLE_BADGE));
 const SLASH = "M4 4L20 20";
 const slashed = (ops) => [...ops, k(xs(SLASH)), k(s(SLASH))];
 const CLIPBOARD_BOARD = "M8.6 4.6H8.2C6.4 4.6 5 6 5 7.8V17.4C5 19.2 6.4 20.6 8.2 20.6H15.8C17.6 20.6 19 19.2 19 17.4V7.8C19 6 17.6 4.6 15.8 4.6H15.4";
@@ -181,6 +193,10 @@ export const icons = {
   // notes
   clipboard: [s(CLIPBOARD_BOARD), s(CLIPBOARD_CLIP), s("M9 11.2H15M9 15.2H12.6")],
   note: [s("M14 3.5H8C6.3 3.5 5 4.8 5 6.5V17.5C5 19.2 6.3 20.5 8 20.5H16C17.7 20.5 19 19.2 19 17.5V8.5Z"), s("M14 3.5V7C14 7.8 14.7 8.5 15.5 8.5H19"), s("M8.5 12.5H15.5M8.5 16H13")],
+  // "Already have care notes?": a note that gets read for you. Its lines sit higher and shorter, clear of the sparkle.
+  "note-sparkle": [s("M14 3.5H8C6.3 3.5 5 4.8 5 6.5V17.5C5 19.2 6.3 20.5 8 20.5H16C17.7 20.5 19 19.2 19 17.5V8.5Z"), s("M14 3.5V7C14 7.8 14.7 8.5 15.5 8.5H19"), s("M8.5 11.5H14M8.5 15H11"), sparkleBadgeCut],
+  // The sparkle that sits in note-sparkle's cut, drawn over it in purple.
+  "note-sparkle-badge": [s(SPARKLE_BADGE)],
   quote: [s("M5 6V18"), s("M9.5 7H19M9.5 12H19M9.5 17H15.5")],
 
   // care & health

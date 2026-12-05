@@ -909,9 +909,10 @@ struct Hairline: View {
     static func width(_ scale: CGFloat) -> CGFloat { max(1, (0.5 * scale).rounded()) / scale }
 }
 
-/// Hairline between rows inside `CardRows`, inset to the row text.
+/// Hairline between rows inside `CardRows`, inset on both sides to the row padding, like the
+/// dividers in the app's other cards (it doesn't run to the card's trailing edge).
 struct FormDivider: View {
-    var body: some View { Hairline().padding(.leading, 16) }
+    var body: some View { Hairline().padding(.horizontal, 16) }
 }
 
 extension View {
@@ -1144,5 +1145,50 @@ extension View {
             .padding(.top, top)
             .padding(.bottom, bottom)
             .card(padding: 0)
+    }
+}
+
+// MARK: - Anchored menu
+
+/// A clear button laid over a whole card that opens `menu` on tap, coming out of `anchor` (a point in
+/// the card, such as a trailing chevron) instead of from the whole card. SwiftUI's `Menu` always
+/// attaches to its entire label, which put the menu over the card.
+struct AnchoredMenuButton: UIViewRepresentable {
+    let menu: UIMenu
+    /// Mirrors the touch, so the card can draw its press.
+    @Binding var isPressed: Bool
+    /// Where the menu attaches, from the button's bounds.
+    let anchor: (CGRect) -> CGPoint
+
+    func makeUIView(context: Context) -> MenuButton {
+        let button = MenuButton(type: .custom)
+        button.showsMenuAsPrimaryAction = true
+        button.backgroundColor = .clear
+        update(button)
+        return button
+    }
+
+    func updateUIView(_ button: MenuButton, context: Context) { update(button) }
+
+    private func update(_ button: MenuButton) {
+        button.menu = menu
+        button.anchor = anchor
+        let pressed = $isPressed
+        button.onHighlight = { highlighted in
+            if pressed.wrappedValue != highlighted { pressed.wrappedValue = highlighted }
+        }
+    }
+
+    final class MenuButton: UIButton {
+        var anchor: (CGRect) -> CGPoint = { CGPoint(x: $0.midX, y: $0.midY) }
+        var onHighlight: (Bool) -> Void = { _ in }
+
+        override var isHighlighted: Bool {
+            didSet { if isHighlighted != oldValue { onHighlight(isHighlighted) } }
+        }
+
+        override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
+            anchor(bounds)
+        }
     }
 }
