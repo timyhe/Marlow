@@ -320,12 +320,8 @@ struct PetProfileView: View {
                 Hairline()
                 Button { showInvite = true } label: {
                     HStack(spacing: InfoCardMetrics.gap) {
-                        Image("plus")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.primary)
-                            .frame(width: InfoCardMetrics.iconColumn, height: InfoCardMetrics.iconColumn)
-                            .background(Color.fieldFill, in: Circle())
-                        Text("Invite someone").font(.bouba(.callout, .semibold))
+                        AddRowIcon()
+                        Text("Invite caretaker").font(.bouba(.callout, .semibold))
                         Spacer()
                     }
                     .contentShape(Rectangle())

@@ -586,6 +586,17 @@ enum InfoCardMetrics {
     static var textInset: CGFloat { iconColumn + gap }
 }
 
+/// Leads a row that adds something, like Invite caretaker and Add pet: a gray plus in a gray circle.
+struct AddRowIcon: View {
+    var body: some View {
+        Image("plus")
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Color.textSecondary)
+            .frame(width: InfoCardMetrics.iconColumn, height: InfoCardMetrics.iconColumn)
+            .background(Color.fieldFill, in: Circle())
+    }
+}
+
 /// A titled card: the title sits above the card as a heading, with an optional control beside it.
 struct InfoCard<Content: View, Accessory: View>: View {
     let title: String

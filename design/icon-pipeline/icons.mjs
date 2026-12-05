@@ -125,8 +125,8 @@ export const icons = {
   // Kept as strokes in the solid set too: a filled lens would read as a ball.
   search: [k(s(circle(10.75, 10.75, 6.5))), k(s("M15.6 15.6L19.75 19.75"))],
   // The cross turned 45° (arms 5.5·√2 from center), so the add button's plus rotates exactly into it.
-  plus: [s("M12 4.2218V19.7782M4.2218 12H19.7782")],
-  "plus-circle": [s(RING), s("M12 8V16M8 12H16")],
+  plus: [sw("M12 4.2218V19.7782M4.2218 12H19.7782", CHEVRON_W)], // heavier, like the chevrons and check
+  "plus-circle": [s(RING), sw("M12 8V16M8 12H16", CHEVRON_W)],
   upgrade: [s(RING), s("M12 16.5V7.5M8 11.5L12 7.5L16 11.5")],
   minus: [s("M5.5 12H18.5")],
   "chevron-right": [sw(CHEVRON_RIGHT, CHEVRON_W)],
@@ -174,7 +174,7 @@ export const icons = {
   people: [s(circle(8, 8.5, 3)), s("M2.8 19C2.8 16 5.1 13.6 8 13.6C10.9 13.6 13.2 16 13.2 19C13.2 19.6 12.8 20 12.2 20H3.8C3.2 20 2.8 19.6 2.8 19Z"), s("M14.5 5.6C16.2 5.6 17.6 7 17.6 8.7C17.6 10.4 16.2 11.8 14.5 11.8"), s("M15.8 13.8C18.8 13.9 21 16.2 21 19C21 19.6 20.6 20 20 20H16.5")],
   // A raised open hand, palm out, thumb on the left: "I'll do it". Fingers share their sides.
   hand: [s("M6.2 13.2V6.4A1.625 1.625 0 0 1 9.45 6.4V4.8A1.625 1.625 0 0 1 12.7 4.8V5.4A1.625 1.625 0 0 1 15.95 5.4V7.6A1.625 1.625 0 0 1 19.2 7.6V14C19.2 18 16.5 20.8 12.9 20.8H11.4C9.7 20.8 8.4 20.1 7.3 19L3.6 15.3C3 14.7 3 13.8 3.6 13.2C4.2 12.6 5.1 12.6 5.7 13.2L6.2 13.7Z"), s("M9.45 6.4V11M12.7 4.8V11M15.95 5.4V11")],
-  "person-plus": [s(circle(10, 8, 3.25)), s("M4 19C4 15.9 6.7 13.5 10 13.5C13.3 13.5 16 15.9 16 19C16 19.6 15.6 20 15 20H5C4.4 20 4 19.6 4 19Z"), badgeCut, k(s("M17 14V20M14 17H20"))],
+  "person-plus": [s(circle(10, 8, 3.25)), s("M4 19C4 15.9 6.7 13.5 10 13.5C13.3 13.5 16 15.9 16 19C16 19.6 15.6 20 15 20H5C4.4 20 4 19.6 4 19Z"), badgeCut, k(sw("M17 14V20M14 17H20", CHEVRON_W))],
 
   // home
   house: [s(HOUSE), s("M9.5 20.5V15.5C9.5 14.1 10.6 13 12 13C13.4 13 14.5 14.1 14.5 15.5V20.5")],

@@ -1075,7 +1075,7 @@ struct TaskCard: View {
 // MARK: - Hold to undo
 
 /// The grid card's Completed button. A tap rumbles and turns it into "Hold to undo"; holding it for three
-/// seconds marks the task not done, its green fill running down over a paler track while a haptic builds.
+/// seconds marks the task not done, a red fill growing across a paler track while a haptic builds.
 /// Let go early and the fill springs back; left alone, it turns back into Completed.
 private struct HoldToUndoButton: View {
     let title: String
@@ -1090,8 +1090,8 @@ private struct HoldToUndoButton: View {
 
     @State private var armed = false
     @State private var holding = false
-    /// How much of the fill is left: 1 is full, 0 is undone.
-    @State private var remaining: CGFloat = 1
+    /// How far the hold's fill has grown: 0 is empty, 1 is undone.
+    @State private var progress: CGFloat = 0
     @State private var pressedAt: Date?
     @State private var disarm: Task<Void, Never>?
     @State private var stopRumble: Task<Void, Never>?
@@ -1110,9 +1110,6 @@ private struct HoldToUndoButton: View {
             .accessibilityHint(canUndo ? "Marks \(title) as not done" : "")
             .accessibilityAction { if canUndo { onUndo() } }
     }
-
-    /// Green while it just says Completed; red once armed, as undoing takes the check away.
-    private var tint: Color { armed ? .red : .boubaGreen }
 
     private var label: some View {
         // Both labels stay laid out and cross-fade with a slight blur and scale, so the swap doesn't jump.
@@ -1137,15 +1134,21 @@ private struct HoldToUndoButton: View {
         .padding(.horizontal, 8)
         .background {
             ZStack {
-                // The paler track the fill runs down over.
-                Capsule().fill(tint.opacity(0.05))
-                Capsule().fill(tint.opacity(0.12))
-                    .mask(alignment: .leading) {
-                        Rectangle().scaleEffect(x: remaining, anchor: .leading)
-                            // Set here, inside the card's no-animation transaction, so it isn't wiped: draining runs
-                            // with the hold's time, refilling springs back.
-                            .animation(holding ? .linear(duration: Self.holdTime) : .boubaMove, value: remaining) // design-check: allow (a progress bar tracking the hold's time)
-                    }
+                // Completed: the pale green, full.
+                Capsule().fill(Color.boubaGreen.opacity(0.12))
+                    .opacity(armed ? 0 : 1)
+                // Hold to undo: red, undoing takes the check away. The fill grows across a paler track.
+                ZStack {
+                    Capsule().fill(Color.red.opacity(0.05))
+                    Capsule().fill(Color.red.opacity(0.12))
+                        .mask(alignment: .leading) {
+                            Rectangle().scaleEffect(x: progress, anchor: .leading)
+                                // Set here, inside the card's no-animation transaction, so it isn't wiped: growing runs
+                                // with the hold's time, letting go springs it back.
+                                .animation(holding ? .linear(duration: Self.holdTime) : .boubaMove, value: progress) // design-check: allow (a progress bar tracking the hold's time)
+                        }
+                }
+                .opacity(armed ? 1 : 0)
             }
         }
         // The labels and the tint ease between Completed and Hold to undo. Set here, inside the card's
@@ -1162,7 +1165,7 @@ private struct HoldToUndoButton: View {
             holding = true
             pressedAt = .now
             Haptics.play(.boubaHold(Self.holdTime))
-            remaining = 0
+            progress = 1
             hold = Task {
                 guard (try? await Task.sleep(for: .seconds(Self.holdTime))) != nil else { return }
                 finish()
@@ -1177,7 +1180,7 @@ private struct HoldToUndoButton: View {
                 guard !Task.isCancelled else { return }
                 Haptics.stop()
             }
-            remaining = 1
+            progress = 0
             disarm = Task {
                 guard (try? await Task.sleep(for: .seconds(Self.disarmDelay))) != nil else { return }
                 armed = false
@@ -1200,7 +1203,7 @@ private struct HoldToUndoButton: View {
         armed = false
         var instant = Transaction()
         instant.disablesAnimations = true
-        withTransaction(instant) { remaining = 1 }
+        withTransaction(instant) { progress = 0 }
     }
 }
 

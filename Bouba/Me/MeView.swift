@@ -11,26 +11,24 @@ struct MeView: View {
     @State private var showThemePicker = false
     @State private var showLayoutPicker = false
 
-    /// Your photo, centered, with a pencil badge in the corner that opens Edit profile.
+    /// Your photo, centered, with a pencil badge in the corner. The whole photo opens Edit profile.
     @ViewBuilder private var profileAvatar: some View {
         if let me = store.me {
-            InitialsAvatar(person: me, size: 84)
-                .overlay(alignment: .bottomTrailing) {
-                    Button { showEditProfile = true } label: {
+            Button { showEditProfile = true } label: {
+                InitialsAvatar(person: me, size: 84)
+                    .overlay(alignment: .bottomTrailing) {
                         Image("pencil")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.textSecondary)
                             .frame(width: 34, height: 34)
                             .background(Color.fieldFill, in: Circle())
                             .overlay(Circle().strokeBorder(Color.pageBackground, lineWidth: 3))
-                            // A 44pt tap target around the 34pt badge.
-                            .frame(width: 44, height: 44)
-                            .contentShape(Circle())
+                            // Where the 44pt badge button used to sit.
+                            .offset(x: 7, y: 3)
                     }
-                    .buttonStyle(PressableStyle())
-                    .offset(x: 12, y: 8)
-                    .accessibilityLabel("Edit your name and photo")
-                }
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Edit your name and photo")
         }
     }
 
@@ -90,10 +88,7 @@ struct MeView: View {
                         // Invites wait for the backend; for now this row starts the add pet flow.
                         Button { showAddPet = true } label: {
                             HStack(spacing: InfoCardMetrics.gap) {
-                                Image("plus-circle")
-                                    .font(.system(size: 21, weight: .semibold))
-                                    .frame(width: InfoCardMetrics.iconColumn)
-                                    .foregroundStyle(Color.textTertiary)
+                                AddRowIcon()
                                 Text("Add pet").font(.bouba(.body, .semibold))
                                 Spacer()
                             }
