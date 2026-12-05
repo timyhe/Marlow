@@ -898,11 +898,16 @@ struct CreatePetFlow: View {
 
 /// A gray note with a purple sparkle on its bottom right, saying the notes get read for you. Two icons
 /// drawn on the same canvas and stacked, since one symbol takes one color. Sized by the font.
+/// Stacked on their shared baseline: a symbol image is only as tall as its own drawing, so centering the
+/// shorter sparkle on the note's frame pushed it up and off the note's cut.
 private struct ScanNoteIcon: View {
     var body: some View {
-        Image("note-sparkle")
-            .foregroundStyle(Color.textTertiary)
-            .overlay { Image("note-sparkle-badge").foregroundStyle(BoubaPalette.purple) }
-            .accessibilityHidden(true)
+        ZStack(alignment: Alignment(horizontal: .center, vertical: .firstTextBaseline)) {
+            Image("note-sparkle")
+                .foregroundStyle(Color.textTertiary)
+            Image("note-sparkle-badge")
+                .foregroundStyle(BoubaPalette.purple)
+        }
+        .accessibilityHidden(true)
     }
 }

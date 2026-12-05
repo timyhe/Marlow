@@ -1040,6 +1040,8 @@ struct TaskCard: View {
                 .transaction { $0.animation = nil }
                 // Still glides with the card when a swipe or the date slide moves the day.
                 .geometryGroup()
+                // Undone (by Hold to undo or from the task sheet), Complete comes back with a slight pop.
+                .selectionPop(!isDone, peak: 1.04)
         }
         .outlinedCard(padding: 12, radius: 24)
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))

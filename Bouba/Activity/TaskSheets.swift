@@ -112,13 +112,19 @@ struct TaskDetailSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    /// Short content with no history has nothing more to show, so it stays at its own height instead of dragging up
-    /// to an empty full-height sheet. Read once as it presents; the sheet ignores later changes to its detents.
+    /// Without history there's nothing more to show, so the sheet stays at its content's own height, however tall
+    /// (long notes included), instead of dragging up to empty space. Only content too tall for the screen opens full.
+    /// With history it opens small and drags up to full for the history below. Read once as it presents; the sheet
+    /// ignores later changes to its detents.
     private var detents: Set<PresentationDetent> {
         let hasHistory = store.completions(of: taskID).contains { $0.day != day }
         guard let fitted = fittedHeight, !hasHistory else { return [smallDetent, .large] }
-        return fitted < Self.screenHeight / 2 ? [smallDetent] : [smallDetent, .large]
+        return fitted < Self.screenHeight * Self.maxFittedFraction ? [.height(fitted)] : [.large]
     }
+
+    /// The tallest a hugging sheet gets, as a share of the screen, before it opens full height instead: about where
+    /// the full-height sheet's top sits, below the status bar.
+    private static let maxFittedFraction: CGFloat = 0.9
 
     private var fittedHeight: CGFloat? { contentHeight.map { ($0 + Self.chromeHeight).rounded() } }
 
