@@ -339,12 +339,28 @@ struct IconTile: View {
     /// How far the badge hangs past the tile's corner.
     private var badgeOverhang: CGFloat { (size * 0.14).rounded() - 2 }
 
+    @AppStorage(ColorIcons.key) private var colorIcons = ColorIcons.defaultOn
+
     var body: some View {
-        Image(kind.symbol)
-            .font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(kind.color, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+        let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+        Group {
+            if colorIcons {
+                // The colored style: the icon in its own colors on white, with a hairline edge.
+                ColorIcon(name: kind.symbol, fallback: kind.color)
+                    .frame(width: size * 0.66, height: size * 0.66)
+                    .frame(width: size, height: size)
+                    .background {
+                        shape.fill(Color.bubbleFill)
+                            .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+                    }
+            } else {
+                Image(kind.symbol)
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(kind.color, in: shape)
+            }
+        }
             // The ring is a gap cut out of the tile, so whatever is behind it (the card, or a
             // row's press wash) shows through instead of a painted ring that never quite matches.
             .mask {

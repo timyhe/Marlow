@@ -153,7 +153,7 @@ extension TaskKind {
         case .bathroom: "tree"
         case .walk: "walk"
         case .play: "ball"
-        case .litter: "sparkles"
+        case .litter: "litter"
         case .treat: "bone"
         case .grooming: "comb"
         case .custom, .unknown: "star"

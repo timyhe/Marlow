@@ -75,6 +75,7 @@ One drawing serves every size. Icons are sized by `.font(.system(size:))` the wa
 - The app icon (`AppIcon.appiconset/AppIcon.png`) is `dog-fill` in white on #FF7F3A, 1024 px square with no alpha. The 24-unit canvas is drawn at 672 px, centered (820 px before `DOG_SCALE` grew the drawing; 705 px at the old scale read small on the home screen). Scale the canvas down by the same factor if `DOG_SCALE` changes. No script makes it: re-render it by hand if the dog changes.
 - `copy` and `card-stack` draw the back page as a full shape with a GAP cut around the front one, so both pages share one corner radius.
 - `info` has a 2.3-wide stem and a dot of r 1.4 so the cut-out reads. The `replay` arrowhead is turned 18° about its tip to follow the arc.
+- Litter is `litter` (was `sparkles`, which didn't say litter): a shallow tray with a rim lip, cut across by the lip line in the solid, and a scoop above it tilted -20° with its handle to the upper right. The scoop head is a fill with two slots cut out, in the line set too, like `comb` and `key`. A first try (a deep tray with a heap and a capsule handle standing up out of it) read as a bowl with a pill. <!-- 2026-12-05: "why is litter sparkles?" -->
 - `card-stack` is two fanned cards. Flat lines above one card read as a jar.
 - Outlines instead of strokes, because Xcode custom symbols need filled paths. As a result the SVGs can't take a CSS body fill; the `-fill` twins cover the selected state.
 
@@ -85,3 +86,11 @@ One drawing serves every size. Icons are sized by `.font(.system(size:))` the wa
 ## Neighbors
 
 Render new icons beside `bell`, `lock` and `dog`.
+
+## Colored style (debug toggle)
+
+A second style for task tiles, notification rows and the welcome orbit, switched by **Icons › Colored / Classic** in the debug panel (`ColorIcons.key`, Colored by default). It was a toggle first; a picker names both states so it can't be misread. Each icon is drawn in its real-life colors in two or three tones, like the sitting dog: a neon yellow tennis ball with white seams, a blue bowl of brown kibble with a bone decal, a gray walker, a bone-colored bone, a red and white capsule, a teal litter tray with a periwinkle scoop, an orange tabby, a goldfish, and so on. Shading is a crescent on the lower right (`edge(_:_:)`), and a small white glint where it helps.
+
+- Drawn in code in `Shared/ColorIcons.swift` on the same 24-unit canvas, not in the symbol pipeline, because SF Symbols templates can't carry fixed colors.
+- Containers: Activity tiles are white (`bubbleFill`) with a 0.5 pt light gray border; notification rows sit on a light gray circle (`fieldFill`); the welcome bubbles keep their disc. The icon fills 66% of a tile or bubble.
+- A name without a drawing falls back to the one-color icon in its old color.

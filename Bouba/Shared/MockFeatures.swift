@@ -750,6 +750,7 @@ struct MockNotification: Identifiable {
 
 struct NotificationsSheet: View {
     @Environment(AppStore.self) private var store
+    @AppStorage(ColorIcons.key) private var colorIcons = ColorIcons.defaultOn
     @Environment(\.dismiss) private var dismiss
     @State private var lightbox: LightboxItem?
     /// When the sheet opened, so the dots stay while it's open and clear once it's closed.
@@ -808,12 +809,21 @@ struct NotificationsSheet: View {
     /// Action icon and avatar side by side; the text sits under the avatar.
     private func row(_ n: MockNotification, isNew: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(n.symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(n.color)
-                .frame(width: 36, height: 36)
-                .background(n.color.opacity(0.14), in: Circle())
-                .accessibilityHidden(true)
+            Group {
+                if colorIcons {
+                    ColorIcon(name: n.symbol, fallback: n.color)
+                        .frame(width: 24, height: 24)
+                        .frame(width: 36, height: 36)
+                        .background(Color.fieldFill, in: Circle())
+                } else {
+                    Image(n.symbol)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(n.color)
+                        .frame(width: 36, height: 36)
+                        .background(n.color.opacity(0.14), in: Circle())
+                }
+            }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
                 if let actor = n.actor {
                     InitialsAvatar(person: actor, size: 36).accessibilityHidden(true)

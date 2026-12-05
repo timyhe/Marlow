@@ -23,7 +23,7 @@ check "fills are flat; gradients only for glow/fade effects (DESIGN.md › Surfa
   'LinearGradient|RadialGradient|AngularGradient' NoteScan.swift WelcomeView.swift
 # Colors come from Theme.swift tokens (DESIGN.md › Color)
 check "use an adaptive token from Theme.swift (DESIGN.md › Color)" \
-  'Color\(red:|UIColor\(red:' Theme.swift SittingDog.swift NoteScan.swift  # illustrations keep fixed art colors
+  'Color\(red:|UIColor\(red:' Theme.swift SittingDog.swift NoteScan.swift ColorIcons.swift  # illustrations keep fixed art colors
 # State changes snap or use Animation.bouba* springs (DESIGN.md › Motion)
 check "no fade-ins or non-spring curves for state changes; use Animation.bouba* (DESIGN.md › Motion)" \
   '\.transition\(\.opacity\)|\.easeInOut|\.linear\b'

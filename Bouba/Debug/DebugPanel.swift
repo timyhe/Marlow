@@ -77,6 +77,7 @@ extension View {
 
 private struct DebugPanel: View {
     @Environment(AppStore.self) private var store
+    @AppStorage(ColorIcons.key) private var colorIcons = ColorIcons.defaultOn
     var onClose: () -> Void
     #if DEBUG
     @State private var addingSamples = false
@@ -121,6 +122,17 @@ private struct DebugPanel: View {
                 Text(HiddenFeature.postUpdates
                      ? "Caretakers post an update. Owners choose between adding a task and posting an update."
                      : "Owners add a task in one tap. Sitters get no button.")
+                    .font(.boubaSecondary(.footnote))
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            group("Icons") {
+                SegmentedPicker(selection: $colorIcons, options: [
+                    ("Colored", true),
+                    ("Classic", false),
+                ])
+                Text("Colored: task, notification and welcome icons in their real-life colors, on white tiles. Classic: white icons on colored tiles.")
                     .font(.boubaSecondary(.footnote))
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
