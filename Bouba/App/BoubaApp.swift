@@ -102,7 +102,13 @@ struct RootView: View {
         // Someone going straight into the app gets it in Activity's toasts above the tab bar instead,
         // since up here it covered the date.
         .overlay(alignment: .top) {
-            if !showsApp { SignedInToast().padding(.top, 8) }
+            // No stack spacing: an empty toast would still draw it and push the other down.
+            VStack(spacing: 0) {
+                if !showsApp { SignedInToast().padding(.bottom, store.accountToast > 0 ? 10 : 0) }
+                // Everywhere, at the top: the bottom holds Activity's own toasts and the keyboard.
+                OfflineToast()
+            }
+            .padding(.top, 8)
         }
         // Swipe in from the right edge for the debug switches.
         .debugPanel()
