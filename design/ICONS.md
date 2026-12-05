@@ -12,6 +12,7 @@
 - Minimum clear gap between strokes: 1.5.
 - Modifier badge: centered at 17,17 with outer radius 4 (a clock ring or a plus with arms of 3). The base icon is cut back by a circle of r 4 + 0.875 + 1.5.
 - Slash ("-off" icons): from 4,4 to 20,20, with a 1.5 gap cut on both sides.
+- Use the fewest parts that read, and borrow SF Symbol proportions for familiar objects. Add detail (extra teeth, shell plates, a tongue) only when asked. <!-- 2026-12-01: "you've overcooked the key" · "you're overcooking the turtle, simplify it" -->
 - Solid twins (`-fill`): the body filled, with inner details cut out as 1.75 lines or shapes. They exist only where a selected state needs them (the tab bar).
 
 ## Pipeline
@@ -37,7 +38,7 @@ The app ships the solid set. Rebuild with `npm run build:solid`, never with plai
 - Line-only icons (arrows, chevrons, cross, check, plus, quote, wifi, walk, link) stay lines, as with SF Symbols' `.fill` variants.
 - Ops marked `k()` in `icons.mjs` are drawn last and never filled or cut. The off-slash and its gap use it, and so does the plus on person-plus.
 - `solids` in `icons.mjs` holds hand-made exceptions: closed versions of open bodies (doors, share, trash, gift, paste), people drawn as two solid figures, the hole kept in weight, and the house with its door cut out as a full opening through the bottom edge. `circle: null` keeps the unselected radio hollow.
-- The existing `-fill` twins (dog, cat, paw, clipboard, person-circle) are used as the solid versions of those icons. The solid build also ships every icon's line drawing as `<name>-line`. Unselected tabs use it (a tab is solid and black when selected, line and dimmed when not), and so does every icon on Liquid Glass: glass buttons, the header, toasts, toolbars and menus.
+- The existing `-fill` twins (dog, cat, paw, clipboard, person-circle) are used as the solid versions of those icons. The solid build also ships every icon's line drawing as `<name>-line`. Every icon on Liquid Glass uses it: glass buttons, the header, toasts, toolbars and menus.
 
 ## Sizes
 
@@ -47,7 +48,7 @@ One drawing serves every size. Icons are sized by `.font(.system(size:))` the wa
 
 - `Image("name")`, `Label(_, image: "name")`, `ContentUnavailableView(_, image:)`.
 - `Button(_, icon: "name")`: a helper in `Shared/Components.swift`, standing in for `Button(_:systemImage:)`.
-- The tab bar appends `-fill` to the name for the selected tab and `-line` for the others. Any icon used as a tab needs a `-fill` twin and an entry in `TAB_LINE_TWINS`.
+- Tab bar icons are always the `-fill` twin: black when selected, dimmed when not. Any icon used as a tab needs a `-fill` twin. <!-- 2026-12-04: "keep all the status bar icons filled" -->
 
 ## Decisions
 

@@ -174,16 +174,16 @@ extension ShapeStyle where Self == Color {
     static var foodBrown: Color { Color(red: 0.66, green: 0.45, blue: 0.29) }
     /// Brand orange, #FF7F3A. Marks progress, selection
     /// (outlines, checkmarks, selected icons) and brand moments.
-    /// About 2.5:1 on white, so never for text or behind white text.
+    /// About 2.5:1 on white, so never for text. Primary buttons put white labels on it by design (DESIGN.md › Color).
     static var boubaOrange: Color { Color(red: 1.0, green: 0.498, blue: 0.227) }
     /// A deeper shade of brand orange, #E8642A: the mascot's ears, haunches and tail, and the welcome wordmark.
     /// 3.3:1 on white, so for large display text and shapes only.
     static var boubaOrangeShade: Color { Color(red: 232 / 255, green: 100 / 255, blue: 42 / 255) }
     static var boubaGreen: Color { Color(red: 0.13, green: 0.62, blue: 0.33) }
 
-    // Two accents. Ink is for actions (buttons, focus, emphasis). Brand orange is for progress,
+    // Two accents. Brand orange fills primary buttons (in sheets too) and marks progress,
     // selection (outlines, checkmarks, selected chips and icons) and brand moments (avatars,
-    // illustrations, the welcome hero, the unread dot).
+    // illustrations, the welcome hero, the unread dot). Ink is for icons on glass, menu icons and emphasis.
     /// Action accent: #1F1B24 (16.9:1 on white), flipping to white in dark mode.
     /// Works as text, icon and fill alike.
     static var ink: Color { adaptive(light: (31, 27, 36), dark: (255, 255, 255)) }
@@ -218,6 +218,10 @@ extension ShapeStyle where Self == Color {
     /// Gray fill for inputs: text fields, photo pickers, the date calendar.
     /// Dark mode steps up to gray 5: sheets sit on an elevated #1C1C1E, where gray 6 vanished.
     static var fieldFill: Color { adaptive(light: (242, 242, 247), dark: (44, 44, 46)) }
+    /// The gray behind the app while the pets drawer is out.
+    static var drawerBackground: Color { adaptive(light: (242, 242, 242), dark: (20, 20, 23)) }
+    /// The ring round the welcome screen's orbit bubbles: white, or dark gray (#303034) in dark mode, where white glared.
+    static var bubbleRing: Color { adaptive(light: (255, 255, 255), dark: (48, 48, 52)) }
     /// Page background behind the white cards: a barely-there gray so the cards lift off it.
     /// Dark mode is a soft near-black (#121214) rather than pure black; cards sit a step lighter (`cardFill`).
     static var pageBackground: Color { adaptive(light: (250, 250, 251), dark: (18, 18, 20)) }
@@ -256,6 +260,12 @@ enum BoubaPalette {
     static let red = rgb(205, 96, 91)       // #CD605B
     static let yellow = rgb(211, 152, 55)   // #D39837
     static let indigo = rgb(104, 120, 208)  // #6878D0
+    /// Task kinds that keep their own hue at the palette's lightness and saturation:
+    /// medication a rosier red, bathroom a greener yellow than the palette's.
+    static let rose = rgb(207, 101, 110)    // #CF656E
+    static let mustard = rgb(206, 155, 52)  // #CE9B34
+    /// The tenth pet avatar color.
+    static let brown = rgb(158, 115, 84)    // #9E7354
 
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color {
         Color(red: r / 255, green: g / 255, blue: b / 255)

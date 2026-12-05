@@ -72,7 +72,7 @@ extension Pet {
         BoubaPalette.red,
         BoubaPalette.yellow,
         BoubaPalette.indigo,
-        Color(red: 0.62, green: 0.45, blue: 0.33),  // brown
+        BoubaPalette.brown,
     ]
 
     static let paletteNames = ["Orange", "Pink", "Purple", "Blue", "Teal", "Green", "Red", "Yellow", "Indigo", "Brown"]
@@ -164,10 +164,8 @@ extension TaskKind {
         switch self {
         case .food: .foodBrown
         case .water: BoubaPalette.blue
-        // Medication and bathroom keep their own hues (a rosier red, a greener yellow than the
-        // palette's), set to the same lightness and saturation: #CF656E and #CE9B34.
-        case .medication: Color(red: 207 / 255, green: 101 / 255, blue: 110 / 255)
-        case .bathroom: Color(red: 206 / 255, green: 155 / 255, blue: 52 / 255)
+        case .medication: BoubaPalette.rose
+        case .bathroom: BoubaPalette.mustard
         case .walk: BoubaPalette.green
         case .play: BoubaPalette.purple
         case .litter: BoubaPalette.teal
