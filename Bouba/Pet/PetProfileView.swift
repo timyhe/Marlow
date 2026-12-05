@@ -239,7 +239,7 @@ struct PetProfileView: View {
                 Image(icon).font(.system(size: 16, weight: .semibold))
                 Text(title).font(.bouba(.callout, .semibold))
             }
-            .foregroundStyle(Color.textSecondary)
+            .foregroundStyle(Color.controlInk)
             .padding(.horizontal, fillsWidth ? 0 : 20)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 44)
             .background(Color.fieldFill, in: Capsule())
@@ -563,6 +563,7 @@ struct EditPetSheet: View {
                                 .fieldStyle()
                             Button("Add", action: addAvoid)
                                 .font(.bouba(.callout, .semibold))
+                                .foregroundStyle(Color.controlInk)
                                 .buttonStyle(.glass)
                                 .controlSize(.large)
                                 .disabled(newAvoid.trimmingCharacters(in: .whitespaces).isEmpty)

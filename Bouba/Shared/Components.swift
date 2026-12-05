@@ -494,7 +494,7 @@ struct Chip: View {
             .font(.bouba(.subhead, .semibold))
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .foregroundStyle(isSelected ? selectedText : Color.primary)
+            .foregroundStyle(isSelected ? selectedText : Color.controlInk)
             .background(isSelected ? AnyShapeStyle(tint.opacity(0.14)) : AnyShapeStyle(Color.fieldFill), in: Capsule())
             .overlay { Capsule().strokeBorder(tint, lineWidth: 1.5).opacity(isSelected ? 1 : 0) }
             .instantSelection()
@@ -534,17 +534,19 @@ struct Tag: View {
 }
 
 /// A small tinted capsule, such as "Invited".
+/// The text is the tint's dark shade: brand orange itself on its own pale tint was 2.3:1, `boubaOrangeText` is 5:1.
 struct StatusBadge: View {
     let text: String
-    var color: Color = .boubaOrange
+    var tint: Color = .boubaOrange
+    var textColor: Color = .boubaOrangeText
 
     var body: some View {
         Text(text)
             .font(.bouba(.caption))
-            .foregroundStyle(color)
+            .foregroundStyle(textColor)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(color.opacity(0.12), in: Capsule())
+            .background(tint.opacity(0.12), in: Capsule())
     }
 }
 
@@ -591,7 +593,7 @@ struct AddRowIcon: View {
     var body: some View {
         Image("plus")
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color.textSecondary)
+            .foregroundStyle(Color.controlInk)
             .frame(width: InfoCardMetrics.iconColumn, height: InfoCardMetrics.iconColumn)
             .background(Color.fieldFill, in: Circle())
     }

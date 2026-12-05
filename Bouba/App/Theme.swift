@@ -210,6 +210,11 @@ extension ShapeStyle where Self == Color {
     /// Secondary gray text: 5.5:1 on white, 8.3:1 on black.
     static var textSecondary: Color { adaptive(light: (104, 104, 110), dark: (162, 162, 168)) }
 
+    /// Text and icons on gray secondary controls: `fieldFill` capsules and circles, glass buttons and unselected chips.
+    /// Between ink (15:1 on `fieldFill`, too heavy beside the orange primary) and `textSecondary` (5:1, which read as
+    /// disabled): 7.6:1 on `fieldFill` in light mode and 8.4:1 in dark, so AAA at any size.
+    static var controlInk: Color { adaptive(light: (76, 76, 82), dark: (200, 200, 206)) }
+
     /// Tertiary gray for low-priority metadata such as timestamps: 3.3:1 on white, 4.7:1 on black, so
     /// keep it to short, supporting text that never carries meaning on its own.
     static var textTertiary: Color { adaptive(light: (140, 140, 146), dark: (118, 118, 124)) }

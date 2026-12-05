@@ -287,6 +287,7 @@ private struct TaskDetailBody: View {
                         }
                     }
                     .font(.bouba(.footnote, .semibold))
+                    .foregroundStyle(Color.controlInk)
                     .buttonStyle(.glass)
                 }
                 .padding(14)
@@ -306,6 +307,7 @@ private struct TaskDetailBody: View {
                                     Task { await store.release(task.id, on: day) }
                                 }
                                 .font(.bouba(.footnote, .semibold))
+                                .foregroundStyle(Color.controlInk)
                                 .buttonStyle(.glass)
                             }
                         }
@@ -507,7 +509,7 @@ struct TaskEditorSheet: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(CardPressStyle())
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.dangerText)
                         .confirmationDialog("Delete \u{201C}\(trimmedTitle)\u{201D}?", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("Delete task", role: .destructive) {
                                 Task { await store.deleteTask(taskID) }
@@ -672,7 +674,7 @@ struct CompletionNoteSheet: View {
     @State private var note = ""
     @State private var loaded = false
     @FocusState private var focused: Bool
-    /// MOCK DATA: a quick answer and photo, saved to AppStore.mockCompletionDetails on this phone only.
+    /// MOCK DATA: a quick answer and photos, saved to AppStore.mockCompletionDetails on this phone only.
     @State private var option: String?
     @State private var photos: [Photo] = []
 
@@ -703,7 +705,7 @@ struct CompletionNoteSheet: View {
                         if HiddenFeature.completionDetails {
                             let id = OccurrenceID(taskID: taskID, day: day)
                             store.mockCompletionDetails[id] = option == nil && photos.isEmpty ? nil
-                                : MockCompletionDetail(option: option, photo: photos.first)
+                                : MockCompletionDetail(option: option, photos: photos)
                         }
                         Task { await store.setNote(note, on: taskID, day: day) }
                         dismiss()
@@ -716,7 +718,7 @@ struct CompletionNoteSheet: View {
                 note = store.occurrence(taskID, on: day)?.note ?? ""
                 if let detail = store.mockCompletionDetails[OccurrenceID(taskID: taskID, day: day)] {
                     option = detail.option
-                    photos = detail.photo.map { [$0] } ?? []
+                    photos = detail.photos
                 }
                 loaded = true
                 // The keyboard would cover the answers and photo, so only focus the note on its own.
@@ -726,7 +728,7 @@ struct CompletionNoteSheet: View {
         .presentationDetents(HiddenFeature.completionDetails ? [.large] : [.medium])
     }
 
-    /// MOCK DATA: the task's quick answers as chips, then one photo.
+    /// MOCK DATA: the task's quick answers as chips, then up to three photos.
     @ViewBuilder private var completionDetails: some View {
         if let options = store.task(taskID)?.kind.quickOptions, !options.isEmpty {
             FlowLayout {
@@ -735,7 +737,9 @@ struct CompletionNoteSheet: View {
                 }
             }
         }
-        EditablePhotoGrid(photos: $photos, maxCount: 1, emptyTitle: "Add a photo")
+        // Up to three, like task photos: a one-photo picker closes the moment a photo is tapped,
+        // with no Add button, which felt abrupt next to the update sheet's picker.
+        EditablePhotoGrid(photos: $photos, emptyTitle: "Add photos")
             .padding(.vertical, 6)
     }
 }

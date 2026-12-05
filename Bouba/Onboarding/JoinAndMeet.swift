@@ -194,7 +194,7 @@ struct MeetThePetView: View {
         } label: {
             Text("Back")
                 .font(.bouba(.title3))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.controlInk)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
         }

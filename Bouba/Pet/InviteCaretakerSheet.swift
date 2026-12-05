@@ -218,7 +218,7 @@ struct InviteReadyView: View {
                 Button(action: onDone) {
                     Text("Done")
                         .font(.bouba(.title3))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.controlInk)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 }
@@ -300,7 +300,7 @@ private struct TextInviteButtonStyle: ViewModifier {
         if isPrimary {
             content.buttonStyle(.glassProminent).tint(Color.boubaOrange).controlSize(.large)
         } else {
-            content.buttonStyle(.glass).controlSize(.large)
+            content.buttonStyle(.glass).controlSize(.large).foregroundStyle(Color.controlInk)
         }
     }
 }
@@ -430,7 +430,7 @@ struct MemberSheet: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(CardPressStyle())
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.dangerText)
                 }
             }
         }

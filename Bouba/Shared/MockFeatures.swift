@@ -524,10 +524,10 @@ enum MockPetColors {
 
 // MARK: Completion details
 
-/// MOCK DATA: a quick answer and a photo on a completion. Kept in `AppStore.mockCompletionDetails`.
+/// MOCK DATA: a quick answer and up to three photos on a completion. Kept in `AppStore.mockCompletionDetails`.
 struct MockCompletionDetail {
     var option: String?
-    var photo: Photo?
+    var photos: [Photo] = []
 }
 
 extension TaskKind {
@@ -548,7 +548,7 @@ extension TaskKind {
     }
 }
 
-/// The quick answer and photo of a completion, if any, for the task sheet and the history rows.
+/// The quick answer and photos of a completion, if any, for the task sheet and the history rows.
 struct MockCompletionDetailView: View {
     @Environment(AppStore.self) private var store
     let id: OccurrenceID
@@ -557,19 +557,23 @@ struct MockCompletionDetailView: View {
 
     var body: some View {
         if HiddenFeature.completionDetails, let detail = store.mockCompletionDetails[id],
-           detail.option != nil || detail.photo != nil {
+           detail.option != nil || !detail.photos.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 if let option = detail.option {
                     Tag(text: option, color: .ink, fillOpacity: 0.06)
                 }
-                if let photo = detail.photo {
-                    Button { lightbox = LightboxItem(photos: [photo], index: 0) } label: {
-                        PhotoView(photo: photo)
-                            .frame(width: photoSize, height: photoSize)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                if !detail.photos.isEmpty {
+                    HStack(spacing: 8) {
+                        ForEach(Array(detail.photos.enumerated()), id: \.element.id) { i, photo in
+                            Button { lightbox = LightboxItem(photos: detail.photos, index: i) } label: {
+                                PhotoView(photo: photo)
+                                    .frame(width: photoSize, height: photoSize)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityLabel("Photo \(i + 1) of \(detail.photos.count)")
+                        }
                     }
-                    .buttonStyle(PressableStyle())
-                    .accessibilityLabel("Photo")
                 }
             }
             .photoLightbox($lightbox)
@@ -664,7 +668,7 @@ struct EmergencyContactsCard: View {
             Link(destination: url) {
                 Image(icon)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.textSecondary)
+                    .foregroundStyle(Color.controlInk)
                     .frame(width: 44, height: 44)
                     .background(Color.fieldFill, in: Circle())
                     .contentShape(Circle())
@@ -891,6 +895,7 @@ struct EmergencyContactsFields: View {
             TextField("Phone", text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber).fieldStyle()
             Button("Add contact", action: add)
                 .font(.bouba(.callout, .semibold))
+                .foregroundStyle(Color.controlInk)
                 .buttonStyle(.glass)
                 .controlSize(.large)
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || phone.filter(\.isNumber).isEmpty)

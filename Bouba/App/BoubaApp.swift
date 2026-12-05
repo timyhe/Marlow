@@ -208,6 +208,7 @@ private struct LoadFailedView: View {
         } actions: {
             Button("Try again") { store.retryLoad() }
                 .font(.bouba(.callout, .semibold))
+                .foregroundStyle(Color.controlInk)
                 .buttonStyle(.glass)
             Button("Sign out") { Task { await store.signOut() } }
                 .font(.bouba(.callout, .semibold))

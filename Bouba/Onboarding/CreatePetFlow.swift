@@ -729,7 +729,7 @@ struct CreatePetFlow: View {
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
-        .tint(Color.primary)
+        .tint(Color.controlInk)
         .accessibilityLabel(label)
     }
 

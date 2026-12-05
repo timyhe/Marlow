@@ -1558,7 +1558,7 @@ struct CardButtonStyle: ButtonStyle {
     var isPressed: Bool?
 
     private var foreground: Color {
-        isDone ? .onGreenTint : (isProminent ? .white : .primary)
+        isDone ? .onGreenTint : (isProminent ? .white : .controlInk)
     }
 
     private var fill: Color {
@@ -1592,7 +1592,7 @@ private struct CardButtonLabelStyle: LabelStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 8) {
-            configuration.icon.foregroundStyle(isDone ? Color.boubaGreen : Color.primary)
+            configuration.icon.foregroundStyle(isDone ? Color.boubaGreen : Color.controlInk)
             configuration.title
         }
     }

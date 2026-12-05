@@ -37,35 +37,49 @@ struct LightboxItem: Identifiable {
 extension View {
     /// Presents a black, full-screen lightbox while `item` is set.
     func photoLightbox(_ item: Binding<LightboxItem?>) -> some View {
-        fullScreenCover(item: item) { PhotoLightbox(item: $0) }
+        fullScreenCover(item: item) { PhotoLightbox(item: $0, presented: item) }
     }
 }
 
-/// Black full-screen viewer: pinch or double-tap to zoom, swipe between photos, close at top right.
+/// Black full-screen viewer: pinch or double-tap to zoom, swipe between photos, drag up or down to
+/// dismiss, close at top right.
 struct PhotoLightbox: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: LightboxItem
+    /// Cleared without the cover's own slide-down once a drag has flung the photo away.
+    @Binding var presented: LightboxItem?
     @State private var index: Int
+    /// How far the photo has been dragged up or down to dismiss it.
+    @State private var dragOffset: CGFloat = 0
 
-    init(item: LightboxItem) {
+    init(item: LightboxItem, presented: Binding<LightboxItem?>) {
         self.item = item
+        _presented = presented
         _index = State(initialValue: item.index)
     }
 
+    /// The black fades as the photo is dragged away, showing the screen underneath.
+    private var dragProgress: CGFloat { min(abs(dragOffset) / 300, 1) }
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Color.black.ignoresSafeArea()
+            Color.black.opacity(1 - dragProgress * 0.85).ignoresSafeArea()
 
             TabView(selection: $index) {
                 ForEach(Array(item.photos.enumerated()), id: \.element.id) { i, photo in
-                    ZoomableImage(image: photo.image)
+                    ZoomableImage(image: photo.image,
+                                  onDrag: { dragOffset = $0 },
+                                  onDragEnd: dragEnded)
                         .ignoresSafeArea()
                         .tag(i)
                         .accessibilityLabel("Photo \(i + 1) of \(item.photos.count)")
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: item.photos.count > 1 ? .automatic : .never))
+            .tabViewStyle(.page(indexDisplayMode: item.photos.count > 1 && dragOffset == 0 ? .automatic : .never))
             .ignoresSafeArea()
+            .offset(y: dragOffset)
+            .scaleEffect(1 - dragProgress * 0.12)
 
             Button { dismiss() } label: {
                 Image("cross")
@@ -77,29 +91,64 @@ struct PhotoLightbox: View {
             .glassEffect(.regular.interactive(), in: Circle())
             .padding(.trailing, 16)
             .padding(.top, 8)
+            .opacity(1 - dragProgress * 2)
             .accessibilityLabel("Close")
+            .accessibilityAction(.escape) { dismiss() }
         }
-        .presentationBackground(.black)
+        // Clear, so the screen underneath shows through as the black fades during a drag.
+        .presentationBackground(.clear)
         .statusBarHidden()
+    }
+
+    /// Far or fast enough flings the photo off in the drag's direction and closes; otherwise it springs back.
+    private func dragEnded(offset: CGFloat, velocity: CGFloat) {
+        let projected = offset + velocity * 0.2
+        guard abs(projected) > 160 else {
+            withAnimation(.boubaMove) { dragOffset = 0 }
+            return
+        }
+        let height = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }.first ?? 1000
+        let off: CGFloat = projected > 0 ? height : -height
+        withAnimation(reduceMotion ? .boubaFade : .boubaMove) {
+            dragOffset = off
+        } completion: {
+            // The photo is already gone, so skip the cover's own slide-down.
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { presented = nil }
+        }
     }
 }
 
 /// A UIScrollView-backed image, for native pinch zoom, panning and bounce.
 private struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
+    /// The vertical drag so far, while dragging an unzoomed photo up or down.
+    var onDrag: (CGFloat) -> Void = { _ in }
+    /// The drag's final offset and velocity, in points and points per second.
+    var onDragEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
 
     func makeUIView(context: Context) -> ZoomScrollView {
-        ZoomScrollView(image: image)
+        let view = ZoomScrollView(image: image)
+        view.onDrag = onDrag
+        view.onDragEnd = onDragEnd
+        return view
     }
 
     func updateUIView(_ view: ZoomScrollView, context: Context) {
+        view.onDrag = onDrag
+        view.onDragEnd = onDragEnd
         if view.imageView.image !== image { view.imageView.image = image; view.setNeedsLayout() }
     }
 }
 
-private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
+private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     let imageView = UIImageView()
+    var onDrag: (CGFloat) -> Void = { _ in }
+    var onDragEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
     private var lastBounds: CGSize = .zero
+    private lazy var dismissPan = UIPanGestureRecognizer(target: self, action: #selector(handleDismissPan(_:)))
 
     init(image: UIImage) {
         super.init(frame: .zero)
@@ -120,6 +169,28 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
         doubleTap.numberOfTapsRequired = 2
         addGestureRecognizer(doubleTap)
+
+        dismissPan.delegate = self
+        addGestureRecognizer(dismissPan)
+    }
+
+    /// Drag to dismiss only starts on an unzoomed photo, and only when the drag is mostly vertical,
+    /// so paging sideways and panning a zoomed photo keep working.
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        guard gesture === dismissPan else { return super.gestureRecognizerShouldBegin(gesture) }
+        guard zoomScale <= minimumZoomScale + 0.01 else { return false }
+        let v = dismissPan.velocity(in: self)
+        return abs(v.y) > abs(v.x) * 1.2
+    }
+
+    @objc private func handleDismissPan(_ pan: UIPanGestureRecognizer) {
+        let y = pan.translation(in: self).y
+        switch pan.state {
+        case .changed: onDrag(y)
+        case .ended: onDragEnd(y, pan.velocity(in: self).y)
+        case .cancelled, .failed: onDragEnd(0, 0)
+        default: break
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }

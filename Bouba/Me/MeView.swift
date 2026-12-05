@@ -19,7 +19,7 @@ struct MeView: View {
                     .overlay(alignment: .bottomTrailing) {
                         Image("pencil")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.textSecondary)
+                            .foregroundStyle(Color.controlInk)
                             .frame(width: 34, height: 34)
                             .background(Color.fieldFill, in: Circle())
                             .overlay(Circle().strokeBorder(Color.pageBackground, lineWidth: 3))
