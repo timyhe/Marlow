@@ -96,6 +96,8 @@ struct CreatePetFlow: View {
     @State private var createdPetID: PetID?
     @State private var saving = false
     @State private var error: String?
+    /// Asks before Close throws away a pet that's partway set up.
+    @State private var confirmDiscard = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case name, breedSearch, age, inviteName }
@@ -106,6 +108,16 @@ struct CreatePetFlow: View {
         /// Steps with Skip in the top right. Age and size start on a default instead.
         static let skippable: Set<Int> = [breed]
     }
+    /// Something's been entered that closing would lose. Once the pet is saved (the invite step) there's nothing to lose.
+    private var hasProgress: Bool {
+        createdPetID == nil && (step > 0 || !name.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    private var discardTitle: String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? "Discard this pet?" : "Discard \(trimmed)?"
+    }
+
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? "your pet" : trimmed
@@ -190,11 +202,21 @@ struct CreatePetFlow: View {
                 // On the right, apart from Back, so closing the sheet is never mistaken for a step back.
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Close", icon: "cross") { dismiss() }
-                        .tint(Color.primary)
+                    Button("Close", icon: "cross") {
+                        if hasProgress { confirmDiscard = true } else { dismiss() }
+                    }
+                    .tint(Color.primary)
+                    .confirmationDialog(discardTitle, isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button("Discard", role: .destructive) { dismiss() }
+                        Button("Keep editing", role: .cancel) {}
+                    } message: {
+                        Text("What you've added so far won't be saved.")
+                    }
                 }
             }
         }
+        // A swipe down would skip the check, so it's off while there's something to lose.
+        .interactiveDismissDisabled(isSheet && hasProgress)
         .sheet(isPresented: $showAvatarSheet) {
             PetAvatarSheet(species: species, color: avatarColor) { image in
                 photo = image

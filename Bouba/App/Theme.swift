@@ -189,8 +189,8 @@ extension ShapeStyle where Self == Color {
     static var ink: Color { adaptive(light: (31, 27, 36), dark: (255, 255, 255)) }
     /// Text and icons placed on an `ink` fill.
     static var onInk: Color { adaptive(light: (255, 255, 255), dark: (31, 27, 36)) }
-    /// Toggles stay system green: an ink track would vanish behind the white knob in dark mode.
-    static var toggleTint: Color { Color(.systemGreen) }
+    /// Toggles are brand orange when on. Not ink: an ink track would vanish behind the white knob in dark mode.
+    static var toggleTint: Color { .boubaOrange }
     /// Dark brand orange for text and icons on a light orange fill, like a selected tag.
     /// 5.6:1 on white; a lighter orange in dark mode.
     static var boubaOrangeText: Color { adaptive(light: (179, 66, 0), dark: (255, 150, 85)) }
