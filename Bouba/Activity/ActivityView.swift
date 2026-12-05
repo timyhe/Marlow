@@ -963,6 +963,7 @@ struct TaskCard: View {
 
     @Environment(AppStore.self) private var store
     @Environment(\.isSwipingDays) private var isSwiping
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Held down on the Complete button, which lies over the card (see `body`) while its drawing sits inside.
     @State private var completePressed = false
 
@@ -988,7 +989,8 @@ struct TaskCard: View {
             // a touch set off the menu's lift, which grew the card just as the button shrank and cancelled it out.
             .overlayPreferenceValue(CompleteButtonBounds.self) { bounds in
                 GeometryReader { proxy in
-                    if let bounds {
+                    // Not while done: the Complete drawing lingers as it fades out, and mustn't take a second tap.
+                    if let bounds, !isDone {
                         let rect = proxy[bounds]
                         Button(action: tap(onComplete)) { Color.clear }
                             .buttonStyle(PressReportingStyle(isPressed: $completePressed))
@@ -1035,13 +1037,15 @@ struct TaskCard: View {
             .contentTransition(.identity)
 
             if hasAction { Spacer(minLength: 12) }
-            // Complete ↔ Completed swaps instantly; no cross-fade between the two labels.
+            // Complete and Completed cross-fade in place, the labels blurring and scaling like Completed and Hold to
+            // undo do. The animation is set inside the no-animation transaction, so nothing else in the card moves.
             actionButton
+                .animation(reduceMotion ? .boubaFade : .boubaMove, value: isDone)
                 .transaction { $0.animation = nil }
                 // Still glides with the card when a swipe or the date slide moves the day.
                 .geometryGroup()
-                // Undone (by Hold to undo or from the task sheet), Complete comes back with a slight pop.
-                .selectionPop(!isDone, peak: 1.04)
+                // Completing or undoing, the button gives a little shrink and pop as it changes.
+                .changePop(on: isDone)
         }
         .outlinedCard(padding: 12, radius: 24)
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -1057,18 +1061,39 @@ struct TaskCard: View {
         return task.timeString
     }
 
-    @ViewBuilder private var actionButton: some View {
-        if let occurrence, isDone {
-            // Only whoever did it, or an owner, can undo it.
-            HoldToUndoButton(title: task.title, canUndo: store.canUndo(occurrence, petID: pet.id), onUndo: onUndo)
-        } else if !isFuture {
-            // Only the drawing: the button over it (see `body`) takes the tap and passes its press back.
-            Button("Complete") {}
-                .buttonStyle(CardButtonStyle(isPressed: completePressed))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .anchorPreference(key: CompleteButtonBounds.self, value: .bounds) { $0 }
+    /// In a ZStack, so the outgoing button and the incoming one overlap while they cross-fade instead of stacking.
+    private var actionButton: some View {
+        ZStack {
+            if let occurrence, isDone {
+                // Only whoever did it, or an owner, can undo it.
+                HoldToUndoButton(title: task.title, canUndo: store.canUndo(occurrence, petID: pet.id), onUndo: onUndo)
+                    .transition(labelSwap)
+            } else if !isFuture {
+                // Only the drawing: the button over it (see `body`) takes the tap and passes its press back.
+                Button("Complete") {}
+                    .buttonStyle(CardButtonStyle(isPressed: completePressed))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .anchorPreference(key: CompleteButtonBounds.self, value: .bounds) { $0 }
+                    .transition(labelSwap)
+            }
         }
+    }
+
+    /// Fades with a slight blur and scale, like Completed turning into Hold to undo. Reduce Motion keeps the fade.
+    private var labelSwap: AnyTransition {
+        reduceMotion ? .opacity : .modifier(active: LabelSwap(shown: false), identity: LabelSwap(shown: true))
+    }
+}
+
+/// A label coming in or going out: faded, a little blurred and a little small while hidden.
+private struct LabelSwap: ViewModifier {
+    let shown: Bool
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .blur(radius: shown ? 0 : 3)
+            .scaleEffect(shown ? 1 : 0.92)
     }
 }
 
