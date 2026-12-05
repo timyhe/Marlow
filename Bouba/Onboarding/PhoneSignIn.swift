@@ -110,7 +110,7 @@ struct SignInPhoneField: View {
                     if focused.wrappedValue {
                         Capsule().fill(Color.ink).frame(width: 2, height: 24)
                             .phaseAnimator([1.0, 0.0]) { view, phase in view.opacity(phase) }
-                                animation: { _ in .easeInOut(duration: 0.5) }
+                                animation: { _ in .easeInOut(duration: 0.5) } // design-check: allow (blinking text cursor)
                     }
                     if digits.isEmpty {
                         Text("(555) 555-5555").foregroundStyle(Color.textSecondary)

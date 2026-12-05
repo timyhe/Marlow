@@ -202,6 +202,9 @@ struct OrbitHero<Center: View>: View {
         .accessibilityHidden(true)
     }
 
+    /// The ring round each bubble (see `Color.bubbleRing`).
+    private static var ringColor: Color { .bubbleRing }
+
     private static func bubble(_ symbol: String, color: Color, size: CGFloat) -> some View {
         Image(symbol)
             .font(.system(size: size * 0.44, weight: .semibold))
@@ -210,7 +213,7 @@ struct OrbitHero<Center: View>: View {
             // A white disc with the colour inset inside it, so the white ring is the outer edge. Stroking a
             // white border over a full-size coloured disc let the colour show as a thin halo outside the ring.
             .background(color, in: Circle().inset(by: size > 60 ? 4 : 3))
-            .background(.white, in: Circle())
+            .background(ringColor, in: Circle())
             // The same soft shadow and hairline the cards use.
             .layeredShadow(Circle())
     }

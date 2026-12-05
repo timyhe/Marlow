@@ -81,7 +81,7 @@ struct RootView: View {
             // Activity screen already in place underneath.
             if store.phase == .launching {
                 LaunchView()
-                    .transition(.opacity)
+                    .transition(.opacity) // design-check: allow (launch screen dissolving away, not a state change)
             } else if let error = store.loadError, !store.hasLoaded {
                 LoadFailedView(message: error)
             } else if showsApp {
@@ -277,7 +277,7 @@ struct MainTabView: View {
         .onTapGesture {
             withAnimation(.spring(duration: 0.4, bounce: 0.12)) { store.activityCalendarOpen = false }
         }
-        .transition(.opacity)
+        .transition(.opacity) // design-check: allow (dim scrim)
         .accessibilityLabel("Close calendar")
         .accessibilityAddTraits(.isButton)
     }

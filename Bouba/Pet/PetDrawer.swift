@@ -158,7 +158,7 @@ struct PetDrawerHost: ViewModifier {
     private var fade: some View {
         let page = Color.surface
         let strip = max(screenWidth - drawerWidth, 1) / max(screenWidth, 1)
-        return LinearGradient(stops: [
+        return LinearGradient(stops: [ // design-check: allow (fade effect over the app strip)
             .init(color: page.opacity(0.15), location: 0),
             .init(color: page.opacity(0.9), location: strip),
             .init(color: page.opacity(0.9), location: 1),
@@ -234,15 +234,6 @@ struct PetDrawerHost: ViewModifier {
 extension View {
     /// Hosts the pets drawer under this view. Put it on the main app, below onboarding.
     func petDrawer() -> some View { modifier(PetDrawerHost()) }
-}
-
-extension Color {
-    /// The gray behind the app while the pets drawer is out.
-    static var drawerBackground: Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0.08, green: 0.08, blue: 0.09, alpha: 1)
-            : UIColor(red: 0.95, green: 0.95, blue: 0.95, alpha: 1) })
-    }
 }
 
 private struct PetDrawer: View {

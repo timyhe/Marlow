@@ -350,7 +350,7 @@ struct ActivityView: View {
                         .padding(.horizontal, -400)
                         .padding(.vertical, -3000)
                         .allowsHitTesting(false)
-                        .transition(.opacity)
+                        .transition(.opacity) // design-check: allow (dim scrim)
                         .accessibilityHidden(true)
                 }
             }
