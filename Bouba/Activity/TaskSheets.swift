@@ -82,6 +82,8 @@ struct TaskDetailSheet: View {
                     }
                     // The content's own 20pt bottom padding is the margin, so skip the bottom safe area.
                     .ignoresSafeArea(.container, edges: .bottom)
+                    // Content that fits doesn't bounce, so a drag on it moves the sheet, not the page.
+                    .scrollBounceBehavior(.basedOnSize)
                     .confirmationDialog("Mark \(task.title) as not done?", isPresented: $confirmUndo, titleVisibility: .visible) {
                         Button("Mark as not done", role: .destructive) {
                             Task { await store.undoCompletion(task.id, on: day) }
@@ -113,16 +115,28 @@ struct TaskDetailSheet: View {
                 CompletionNoteSheet(taskID: taskID, day: day).solidSheet()
             }
         }
-        .presentationDetents([smallDetent, .large])
+        .presentationDetents(detents)
         .presentationDragIndicator(.visible)
+    }
+
+    /// Short content with no history has nothing more to show, so it stays at its own height instead of dragging up
+    /// to an empty full-height sheet. Read once as it presents; the sheet ignores later changes to its detents.
+    private var detents: Set<PresentationDetent> {
+        let hasHistory = store.completions(of: taskID).contains { $0.day != day }
+        guard let fitted = fittedHeight, !hasHistory else { return [smallDetent, .large] }
+        return fitted < Self.screenHeight / 2 ? [smallDetent] : [smallDetent, .large]
+    }
+
+    private var fittedHeight: CGFloat? { contentHeight.map { ($0 + Self.chromeHeight).rounded() } }
+
+    private static var screenHeight: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }.first ?? 874
     }
 
     /// Opens small: hugging short content, or at half height when there's more, then drags up to full.
     private var smallDetent: PresentationDetent {
-        guard let contentHeight else { return .medium }
-        let fitted = (contentHeight + Self.chromeHeight).rounded()
-        let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }.first ?? 874
-        return fitted < screen / 2 ? .height(fitted) : .medium
+        guard let fitted = fittedHeight else { return .medium }
+        return fitted < Self.screenHeight / 2 ? .height(fitted) : .medium
     }
 }
 

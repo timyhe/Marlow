@@ -71,6 +71,9 @@ struct WelcomeView: View {
 /// The welcome screen's layout: the dog in its rings, then the wordmark, tagline and Continue button over a fade.
 struct WelcomeLayout: View {
     var onContinue: () -> Void = {}
+    /// False while another onboarding screen covers this one. The rings and the dog redraw every frame,
+    /// and left running underneath they stole the main thread from typing on the screens above.
+    @State private var onScreen = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -122,17 +125,28 @@ struct WelcomeLayout: View {
         }
         // Plain background; the dog, its rings and the button carry the colour.
         .background(OnboardingBackground())
+        // The phone screen's keyboard is still up as a swipe back starts; without this the layout squeezed
+        // above it and sprang back as it went.
+        .ignoresSafeArea(.keyboard)
+        .environment(\.pausesAmbientMotion, !onScreen)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
+}
+
+extension EnvironmentValues {
+    /// Stops the welcome screen's always-running animations while it's out of sight.
+    @Entry var pausesAmbientMotion = false
 }
 
 /// Two rings of pet icons drifting in opposite directions round whatever sits in the middle.
 struct OrbitHero<Center: View>: View {
     @ViewBuilder var center: Center
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pausesAmbientMotion) private var hidden
 
     private struct Orbiter {
         let symbol: String
-        let color: Color
         let size: CGFloat
         let radius: CGFloat
         let phase: Double   // starting angle, radians
@@ -145,40 +159,20 @@ struct OrbitHero<Center: View>: View {
 
     // Inner ring drifts one way, outer ring the other, both icons moving about 23 points a second.
     private let orbiters: [Orbiter] = {
-        // About 140 points apart round each ring, colours spread so neighbours differ.
-        let inner: [(String, Color)] = [
-            ("cat", BoubaPalette.teal),
-            ("bone", BoubaPalette.red),
-            ("ball", BoubaPalette.purple),
-            ("walk", BoubaPalette.green),
-            ("fish", BoubaPalette.blue),
-            ("bowl", .foodBrown),
-            ("heart", BoubaPalette.pink),
-        ]
-        let outer: [(String, Color)] = [
-            ("bird", BoubaPalette.yellow),
-            ("paw", .boubaOrange),
-            ("rabbit", BoubaPalette.teal),
-            ("pill", BoubaPalette.red),
-            ("tortoise", BoubaPalette.green),
-            ("comb", BoubaPalette.purple),
-            ("carrot", .boubaOrange),
-            ("drop", BoubaPalette.blue),
-            ("star", BoubaPalette.yellow),
-            ("leaf", BoubaPalette.green),
-            ("house", BoubaPalette.indigo),
-        ]
-        return inner.enumerated().map { i, item in
-            Orbiter(symbol: item.0, color: item.1, size: 50, radius: Self.innerRadius,
+        // About 140 points apart round each ring.
+        let inner = ["cat", "bone", "ball", "walk", "fish", "bowl", "heart"]
+        let outer = ["bird", "paw", "rabbit", "pill", "tortoise", "comb", "carrot", "drop", "star", "leaf", "house"]
+        return inner.enumerated().map { i, symbol in
+            Orbiter(symbol: symbol, size: 50, radius: Self.innerRadius,
                     phase: Double(i) / Double(inner.count) * 2 * .pi, speed: 23 / Self.innerRadius)
-        } + outer.enumerated().map { i, item in
-            Orbiter(symbol: item.0, color: item.1, size: 42, radius: Self.outerRadius,
+        } + outer.enumerated().map { i, symbol in
+            Orbiter(symbol: symbol, size: 42, radius: Self.outerRadius,
                     phase: (Double(i) + 0.5) / Double(outer.count) * 2 * .pi, speed: -23 / Self.outerRadius)
         }
     }()
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        TimelineView(.animation(paused: reduceMotion || hidden)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             ZStack {
                 ForEach([Self.innerRadius, Self.outerRadius], id: \.self) { r in
@@ -190,7 +184,7 @@ struct OrbitHero<Center: View>: View {
                 ForEach(orbiters.indices, id: \.self) { i in
                     let o = orbiters[i]
                     let angle = o.phase + t * o.speed
-                    Self.bubble(o.symbol, color: o.color, size: o.size)
+                    Self.bubble(o.symbol, size: o.size)
                         .offset(x: cos(angle) * o.radius, y: sin(angle) * o.radius)
                 }
 
@@ -202,18 +196,13 @@ struct OrbitHero<Center: View>: View {
         .accessibilityHidden(true)
     }
 
-    /// The ring round each bubble (see `Color.bubbleRing`).
-    private static var ringColor: Color { .bubbleRing }
-
-    private static func bubble(_ symbol: String, color: Color, size: CGFloat) -> some View {
+    /// A plain disc with a gray icon, so the dog and the button carry the colour.
+    private static func bubble(_ symbol: String, size: CGFloat) -> some View {
         Image(symbol)
             .font(.system(size: size * 0.44, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.textSecondary)
             .frame(width: size, height: size)
-            // A white disc with the colour inset inside it, so the white ring is the outer edge. Stroking a
-            // white border over a full-size coloured disc let the colour show as a thin halo outside the ring.
-            .background(color, in: Circle().inset(by: size > 60 ? 4 : 3))
-            .background(ringColor, in: Circle())
+            .background(Color.bubbleFill, in: Circle())
             // The same soft shadow and hairline the cards use.
             .layeredShadow(Circle())
     }

@@ -84,6 +84,10 @@ struct PetProfileView: View {
                         }
                     }
 
+                    if !hasAnyInfo(pet) {
+                        emptyInfoCard(pet)
+                    }
+
                     teamCard(pet)
 
                     if !store.isOwner {
@@ -116,6 +120,53 @@ struct PetProfileView: View {
 
     private func hasVetInfo(_ pet: Pet) -> Bool {
         ![pet.vetClinic, pet.vetPhone, pet.vetAddress, pet.medical].allSatisfy(\.isEmpty)
+    }
+
+    /// Whether any of the info cards above shows.
+    private func hasAnyInfo(_ pet: Pet) -> Bool {
+        !pet.notes.isEmpty || !pet.mustNotEat.isEmpty || hasVetInfo(pet)
+            || (HiddenFeature.homeAccess && store.isOwner && !store.mockHome(for: pet.id).isEmpty)
+            || (HiddenFeature.vetPermission && store.mockVetPermissions[pet.id] != nil)
+    }
+
+    /// In place of the info cards when there's nothing in them: a note with a question mark on its corner, and for an
+    /// owner a gray Add info button that opens Edit pet.
+    private func emptyInfoCard(_ pet: Pet) -> some View {
+        VStack(spacing: 0) {
+            Image("note")
+                .font(.system(size: 26))
+                .foregroundStyle(.white)
+                .frame(width: 58, height: 58)
+                .background(Color.boubaOrange, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    Image("question-circle")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(Color.textSecondary)
+                        // A ring of the card's color cuts the badge out of the square.
+                        .background(Color.cardFill, in: Circle().inset(by: -3))
+                        .offset(x: 8, y: 8)
+                }
+                .padding(.bottom, 20)
+                .accessibilityHidden(true)
+            Text("No pet info")
+                .font(.bouba(.title3))
+                .accessibilityAddTraits(.isHeader)
+            Text(store.isOwner
+                 ? "Add some more info to help your caretakers"
+                 : "\(pet.name)'s owners haven't added any yet.")
+                .font(.boubaSecondary(.body))
+                .foregroundStyle(Color.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
+            if store.isOwner {
+                headerButton("Add info", icon: "plus", fillsWidth: false) { showEdit = true }
+                    .padding(.top, 20)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .card(padding: 18)
     }
 
     /// Delete for an owner, Leave for a sitter.
@@ -183,14 +234,17 @@ struct PetProfileView: View {
     }
 
     /// A gray secondary button, half the header's width.
-    private func headerButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+    /// A flat capsule button. `fillsWidth: false` hugs its label instead, like Add info in the empty state.
+    private func headerButton(_ title: String, icon: String, fillsWidth: Bool = true,
+                              action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(icon).font(.system(size: 16, weight: .semibold))
                 Text(title).font(.bouba(.callout, .semibold))
             }
             .foregroundStyle(Color.textSecondary)
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(.horizontal, fillsWidth ? 0 : 20)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 44)
             .background(Color.fieldFill, in: Capsule())
             .contentShape(Capsule())
         }

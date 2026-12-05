@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreHaptics
 import UIKit
 
 // MARK: - Card container
@@ -977,6 +978,10 @@ extension View {
 /// Text links, Back/Skip/Cancel, menus, typing and anything that opens a system sheet get none.
 struct BoubaHaptic: Equatable {
     let intensity: CGFloat
+    /// A crisp tap from the rigid generator instead of the soft one.
+    var sharp = false
+    /// Seconds of continuous rumble, played through Core Haptics, instead of a single tap.
+    var rumble: TimeInterval?
 
     /// The primary button: moving forward, committing, finishing.
     static let boubaPrimary = BoubaHaptic(intensity: 1.0)
@@ -986,6 +991,12 @@ struct BoubaHaptic: Equatable {
     static let boubaSelect = BoubaHaptic(intensity: 0.75)
     /// Small adjustments and confirmations: steppers, swatches, calendar days, copying.
     static let boubaTick = BoubaHaptic(intensity: 0.6)
+    /// A long press opening a menu: short and sharp.
+    static let boubaSnap = BoubaHaptic(intensity: 0.8, sharp: true)
+    /// A light rumble: something now needs holding, like Hold to undo.
+    static let boubaRumble = BoubaHaptic(intensity: 0.45, rumble: 0.3)
+    /// Runs for as long as a hold-to-confirm takes, building as it goes. `Haptics.stop()` cuts it short.
+    static func boubaHold(_ seconds: TimeInterval) -> BoubaHaptic { BoubaHaptic(intensity: 0.6, rumble: seconds) }
 }
 
 /// Plays haptics through one soft generator that stays prepared, so the Taptic Engine is awake
@@ -994,12 +1005,66 @@ struct BoubaHaptic: Equatable {
 @MainActor
 enum Haptics {
     private static let generator = UIImpactFeedbackGenerator(style: .soft)
+    private static let sharpGenerator = UIImpactFeedbackGenerator(style: .rigid)
+    private static var engine: CHHapticEngine?
+    private static var rumblePlayer: CHHapticPatternPlayer?
 
     static func prepare() { generator.prepare() }
 
     static func play(_ haptic: BoubaHaptic) {
-        generator.impactOccurred(intensity: haptic.intensity)
-        generator.prepare()
+        if let seconds = haptic.rumble {
+            rumble(for: seconds, intensity: haptic.intensity)
+        } else if haptic.sharp {
+            sharpGenerator.impactOccurred(intensity: haptic.intensity)
+        } else {
+            generator.impactOccurred(intensity: haptic.intensity)
+            generator.prepare()
+        }
+    }
+
+    /// Stops a rumble that's still running.
+    static func stop() {
+        try? rumblePlayer?.stop(atTime: CHHapticTimeImmediate)
+        rumblePlayer = nil
+    }
+
+    /// A low, soft continuous buzz. Longer ones build from faint to `intensity`, so a hold feels like it's getting somewhere.
+    private static func rumble(for seconds: TimeInterval, intensity: CGFloat) {
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+        stop()
+        do {
+            let engine = try runningEngine()
+            let event = CHHapticEvent(eventType: .hapticContinuous, parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: Float(intensity)),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.15),
+            ], relativeTime: 0, duration: seconds)
+            let start: Float = seconds > 1 ? 0.35 : 1
+            let ramp = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
+                .init(relativeTime: 0, value: start),
+                .init(relativeTime: seconds, value: 1),
+            ], relativeTime: 0)
+            let player = try engine.makePlayer(with: CHHapticPattern(events: [event], parameterCurves: [ramp]))
+            try player.start(atTime: CHHapticTimeImmediate)
+            rumblePlayer = player
+        } catch {
+            self.engine = nil
+        }
+    }
+
+    private static func runningEngine() throws -> CHHapticEngine {
+        if let engine {
+            try engine.start()
+            return engine
+        }
+        let engine = try CHHapticEngine()
+        engine.playsHapticsOnly = true
+        engine.isAutoShutdownEnabled = true
+        // Coming back from the background or a reset, start it again on the next rumble.
+        engine.resetHandler = { Task { @MainActor in Haptics.engine = nil } }
+        engine.stoppedHandler = { _ in Task { @MainActor in Haptics.rumblePlayer = nil } }
+        try engine.start()
+        self.engine = engine
+        return engine
     }
 }
 

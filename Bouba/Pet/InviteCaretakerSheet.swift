@@ -138,6 +138,7 @@ struct RoleRow: View {
     let role: Role
     let isSelected: Bool
     var action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
@@ -159,6 +160,8 @@ struct RoleRow: View {
             }
             .formRow()
             .contentShape(Rectangle())
+            // The colors are set explicitly, so a disabled row has to dim itself to read as unavailable.
+            .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(InstantSelectStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])

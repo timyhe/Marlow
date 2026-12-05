@@ -912,8 +912,7 @@ private struct ConfettiBurst: View {
         let angle: Double, distance: CGFloat, size: CGFloat, spin: Double, color: Color, isCircle: Bool
     }
 
-    private static let colors: [Color] = [.boubaOrange, BoubaPalette.green, BoubaPalette.yellow,
-                                          BoubaPalette.pink, BoubaPalette.blue, BoubaPalette.purple]
+    private static let colors: [Color] = [.boubaOrange, .boubaGreen, .yellow, .pink, .blue, .purple]
     private let pieces: [Piece] = (0..<28).map { i in
         Piece(angle: Double.random(in: -170 ... -10),
               distance: .random(in: 70...170),
@@ -960,7 +959,6 @@ struct TaskCard: View {
     var onOpen: () -> Void
 
     @Environment(AppStore.self) private var store
-    @State private var confirmUndo = false
     @Environment(\.isSwipingDays) private var isSwiping
 
     private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
@@ -980,9 +978,7 @@ struct TaskCard: View {
         // The whole card opens the task; the info and action buttons inside take their own taps.
         Button(action: tap(onOpen)) { content }
             .buttonStyle(CardPressStyle())
-            .confirmationDialog("Mark \(task.title) as not done?", isPresented: $confirmUndo, titleVisibility: .visible) {
-                Button("Mark as not done", role: .destructive, action: onUndo)
-            }
+            .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete)
     }
 
     private var content: some View {
@@ -1043,18 +1039,157 @@ struct TaskCard: View {
     @ViewBuilder private var actionButton: some View {
         if let occurrence, isDone {
             // Only whoever did it, or an owner, can undo it.
-            let canUndo = store.canUndo(occurrence, petID: pet.id)
-            Button(action: tap { confirmUndo = true }) {
-                Label("Completed", image: "check-circle")
-            }
-            .buttonStyle(CardButtonStyle(isDone: true))
-            .disabled(!canUndo)
-            .accessibilityLabel(canUndo ? "Completed. Tap to undo" : "Completed")
+            HoldToUndoButton(title: task.title, canUndo: store.canUndo(occurrence, petID: pet.id), onUndo: onUndo)
         } else if !isFuture {
             Button("Complete", action: tap(onComplete))
                 .buttonStyle(CardButtonStyle())
                 .accessibilityLabel("Complete \(task.title)")
         }
+    }
+}
+
+// MARK: - Hold to undo
+
+/// The grid card's Completed button. A tap rumbles and turns it into "Hold to undo"; holding it for three
+/// seconds marks the task not done, its green fill running down over a paler track while a haptic builds.
+/// Let go early and the fill springs back; left alone, it turns back into Completed.
+private struct HoldToUndoButton: View {
+    let title: String
+    let canUndo: Bool
+    var onUndo: () -> Void
+
+    static let holdTime: TimeInterval = 3
+    /// Even a quick tap rumbles for at least this long, so it's felt.
+    private static let minRumble: TimeInterval = 0.3
+    /// How long Hold to undo waits after an unfinished hold before turning back into Completed.
+    private static let disarmDelay: TimeInterval = 1.2
+
+    @State private var armed = false
+    @State private var holding = false
+    /// How much of the fill is left: 1 is full, 0 is undone.
+    @State private var remaining: CGFloat = 1
+    @State private var pressedAt: Date?
+    @State private var disarm: Task<Void, Never>?
+    @State private var stopRumble: Task<Void, Never>?
+
+    @State private var hold: Task<Void, Never>?
+
+    var body: some View {
+        // A button, so the tap stays here instead of also opening the card it sits in. Its pressed state runs the hold.
+        Button {} label: { label }
+            .buttonStyle(HoldPressStyle(onPressChange: pressing))
+            .allowsHitTesting(canUndo)
+            .onDisappear(perform: reset)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Completed")
+            .accessibilityAddTraits(canUndo ? .isButton : [])
+            .accessibilityHint(canUndo ? "Marks \(title) as not done" : "")
+            .accessibilityAction { if canUndo { onUndo() } }
+    }
+
+    /// Green while it just says Completed; red once armed, as undoing takes the check away.
+    private var tint: Color { armed ? .red : .boubaGreen }
+
+    private var label: some View {
+        // Both labels stay laid out and cross-fade with a slight blur and scale, so the swap doesn't jump.
+        ZStack {
+            HStack(spacing: 8) {
+                Image("check-circle").foregroundStyle(Color.boubaGreen)
+                Text("Completed").foregroundStyle(Color.onGreenTint)
+            }
+            .opacity(armed ? 0 : 1)
+            .blur(radius: armed ? 3 : 0)
+            .scaleEffect(armed ? 0.92 : 1)
+            Text("Hold to undo")
+                .foregroundStyle(Color.onRedTint)
+                .opacity(armed ? 1 : 0)
+                .blur(radius: armed ? 0 : 3)
+                .scaleEffect(armed ? 1 : 0.92)
+        }
+        .font(.bouba(.callout, .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .padding(.horizontal, 8)
+        .background {
+            ZStack {
+                // The paler track the fill runs down over.
+                Capsule().fill(tint.opacity(0.05))
+                Capsule().fill(tint.opacity(0.12))
+                    .mask(alignment: .leading) {
+                        Rectangle().scaleEffect(x: remaining, anchor: .leading)
+                            // Set here, inside the card's no-animation transaction, so it isn't wiped: draining runs
+                            // with the hold's time, refilling springs back.
+                            .animation(holding ? .linear(duration: Self.holdTime) : .boubaMove, value: remaining) // design-check: allow (a progress bar tracking the hold's time)
+                    }
+            }
+        }
+        // The labels and the tint ease between Completed and Hold to undo. Set here, inside the card's
+        // no-animation transaction, for the same reason as the fill's.
+        .animation(.boubaMove, value: armed)
+    }
+
+    private func pressing(_ isPressing: Bool) {
+        guard canUndo else { return }
+        if isPressing {
+            disarm?.cancel()
+            stopRumble?.cancel()
+            armed = true
+            holding = true
+            pressedAt = .now
+            Haptics.play(.boubaHold(Self.holdTime))
+            remaining = 0
+            hold = Task {
+                guard (try? await Task.sleep(for: .seconds(Self.holdTime))) != nil else { return }
+                finish()
+            }
+        } else if holding {
+            hold?.cancel()
+            holding = false
+            // A quick tap still gets a short rumble.
+            let held = pressedAt.map { Date.now.timeIntervalSince($0) } ?? Self.minRumble
+            stopRumble = Task {
+                if held < Self.minRumble { try? await Task.sleep(for: .seconds(Self.minRumble - held)) }
+                guard !Task.isCancelled else { return }
+                Haptics.stop()
+            }
+            remaining = 1
+            disarm = Task {
+                guard (try? await Task.sleep(for: .seconds(Self.disarmDelay))) != nil else { return }
+                armed = false
+            }
+        }
+    }
+
+    private func finish() {
+        reset()
+        Haptics.play(.boubaPrimary)
+        onUndo()
+    }
+
+    private func reset() {
+        hold?.cancel()
+        disarm?.cancel()
+        stopRumble?.cancel()
+        if holding || armed { Haptics.stop() }
+        holding = false
+        armed = false
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { remaining = 1 }
+    }
+}
+
+/// Shrinks while pressed, and reports each press and release as it happens.
+private struct HoldPressStyle: ButtonStyle {
+    var onPressChange: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            // Scoped to the scale, so it doesn't take over the fill's own animation, which changes in the same moment.
+            .animation(.boubaPress) { $0.scaleEffect(configuration.isPressed ? 0.96 : 1) }
+            .contentShape(Capsule())
+            .onChange(of: configuration.isPressed) { _, pressed in onPressChange(pressed) }
     }
 }
 
@@ -1127,12 +1262,12 @@ struct TaskRow: View {
             .padding(.leading, 16)
             .padding(.trailing, 6)
             .padding(.vertical, 12)
+            // The list card's own fill, repeated so the row isn't see-through when the long-press menu lifts it out.
+            .background(Color.cardFill)
             .contentShape(Rectangle())
         }
-        .buttonStyle(RowPressStyle())
-        .confirmationDialog("Mark \(task.title) as not done?", isPresented: $confirmUndo, titleVisibility: .visible) {
-            Button("Mark as not done", role: .destructive, action: onUndo)
-        }
+        .buttonStyle(CardPressStyle())
+        .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete)
     }
 
     private var showsLate: Bool { isLate && !isDone && !isClaimed }
@@ -1169,6 +1304,10 @@ struct TaskRow: View {
             .buttonStyle(PressableStyle())
             .disabled(!canUndo)
             .accessibilityLabel(canUndo ? "Completed. Tap to undo" : "Completed")
+            // On the checkbox itself: hung on the row, which is a button around this one, it never showed.
+            .confirmationDialog("Mark \(task.title) as not done?", isPresented: $confirmUndo, titleVisibility: .visible) {
+                Button("Mark as not done", role: .destructive, action: onUndo)
+            }
         } else if !isFuture {
             Button(action: tap(onComplete)) {
                 shape
@@ -1183,13 +1322,84 @@ struct TaskRow: View {
     }
 }
 
-/// A list row's press: a light gray wash across the row instead of a shrink.
-struct RowPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HeldPress(isPressed: configuration.isPressed) { shown in
-            configuration.label
-                .animation(.boubaPress) { $0.background(Color.fieldFill.opacity(shown ? 1 : 0)) }
-        }
+// MARK: - Quick actions
+
+extension View {
+    /// Long-press a task card or row for I'm on it and Mark as complete, whichever apply, with a sharp haptic as the menu opens.
+    func taskQuickActions(_ task: CareTask, pet: Pet, day: LocalDate, onComplete: @escaping () -> Void) -> some View {
+        modifier(TaskQuickActions(task: task, pet: pet, day: day, onComplete: onComplete))
+    }
+}
+
+private struct TaskQuickActions: ViewModifier {
+    let task: CareTask
+    let pet: Pet
+    let day: LocalDate
+    var onComplete: () -> Void
+
+    @Environment(AppStore.self) private var store
+
+    private var occurrence: TaskOccurrence? { store.occurrence(task.id, on: day) }
+    private var isDone: Bool { occurrence?.completedBy != nil }
+    /// Nobody's on it yet. Works for days ahead too, as in the detail sheet.
+    private var canClaim: Bool { !isDone && occurrence?.claimedBy == nil }
+    private var canComplete: Bool { !isDone && !store.isFuture(day, for: pet) }
+
+    func body(content: Content) -> some View {
+        content
+            // No actions, no menu: a done card's Completed button needs its long press for Hold to undo.
+            .contextMenu {
+                if canClaim {
+                    Button {
+                        Haptics.play(.boubaPrimary)
+                        Task { await store.claim(task.id, on: day) }
+                    } label: {
+                        Label("I'm on it", image: "hand")
+                    }
+                }
+                if canComplete {
+                    Button(action: onComplete) {
+                        Label("Mark as complete", image: "check-circle")
+                    }
+                }
+            }
+            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
+            // The haptic comes from a UIKit recognizer running alongside the menu's own: a SwiftUI long-press gesture
+            // here stopped the menu from opening at all.
+            .gesture(MenuPressHaptic(isEnabled: canClaim || canComplete))
+    }
+}
+
+/// Plays the sharp `boubaSnap` as a long press reaches the point where the context menu opens. It never claims the touch,
+/// so the menu, the card's tap and scrolling all carry on as if it weren't there.
+private struct MenuPressHaptic: UIGestureRecognizerRepresentable {
+    var isEnabled: Bool
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        // About when the system's own menu press commits.
+        press.minimumPressDuration = 0.4
+        press.cancelsTouchesInView = false
+        press.delaysTouchesBegan = false
+        press.delaysTouchesEnded = false
+        press.delegate = context.coordinator
+        press.isEnabled = isEnabled
+        return press
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        if recognizer.state == .began { Haptics.play(.boubaSnap) }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }
 

@@ -170,7 +170,7 @@ extension TaskKind {
         case .play: BoubaPalette.purple
         case .litter: BoubaPalette.teal
         case .treat: BoubaPalette.pink
-        case .grooming: BoubaPalette.indigo
+        case .grooming: BoubaPalette.periwinkle
         case .custom, .unknown: Color(.systemGray)
         }
     }
@@ -243,8 +243,7 @@ extension Person {
 
     /// An avatar color picked from their id, so it's the same everywhere.
     var color: Color {
-        let colors: [Color] = [BoubaPalette.purple, BoubaPalette.pink, BoubaPalette.teal, BoubaPalette.indigo,
-                               BoubaPalette.green, BoubaPalette.blue, .boubaOrange]
+        let colors: [Color] = [.purple, .pink, .teal, .indigo, .mint, .blue, .boubaOrange]
         return colors[Int(id.rawValue.uuid.0) % colors.count]
     }
 }

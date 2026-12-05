@@ -198,6 +198,8 @@ extension ShapeStyle where Self == Color {
     static var boubaGreenText: Color { adaptive(light: (27, 131, 69), dark: (48, 209, 88)) }
     /// Text on a pale green banner or capsule: 6:1 on the 10% green tint, where `boubaGreenText` only reaches 4.3:1.
     static var onGreenTint: Color { adaptive(light: (20, 105, 55), dark: (110, 220, 140)) }
+    /// Text on a pale red capsule, like Hold to undo.
+    static var onRedTint: Color { adaptive(light: (170, 25, 25), dark: (255, 130, 120)) }
     /// Red for errors and warnings.
     static var dangerText: Color { adaptive(light: (200, 30, 30), dark: (255, 105, 97)) }
     // Gray text steps evenly between ink and the background, so secondary and tertiary
@@ -220,8 +222,9 @@ extension ShapeStyle where Self == Color {
     static var fieldFill: Color { adaptive(light: (242, 242, 247), dark: (44, 44, 46)) }
     /// The gray behind the app while the pets drawer is out.
     static var drawerBackground: Color { adaptive(light: (242, 242, 242), dark: (20, 20, 23)) }
-    /// The ring round the welcome screen's orbit bubbles: white, or dark gray (#303034) in dark mode, where white glared.
-    static var bubbleRing: Color { adaptive(light: (255, 255, 255), dark: (48, 48, 52)) }
+    /// The welcome screen's orbit bubbles: white, or dark gray (#303034) in dark mode, where white glared.
+    /// Their icons are `textSecondary`.
+    static var bubbleFill: Color { adaptive(light: (255, 255, 255), dark: (48, 48, 52)) }
     /// Page background behind the white cards: a barely-there gray so the cards lift off it.
     /// Dark mode is a soft near-black (#121214) rather than pure black; cards sit a step lighter (`cardFill`).
     static var pageBackground: Color { adaptive(light: (250, 250, 251), dark: (18, 18, 20)) }
@@ -247,28 +250,27 @@ extension ShapeStyle where Self == Color {
 
 // MARK: - Category palette
 
-/// The colors for task kinds, pet and person avatars, the welcome orbit and confetti.
-/// Each sits at about the same OKLCH lightness (0.63; yellow 0.72 so it doesn't turn olive) and
-/// chroma (about 0.135), so no hue shouts over the others. Brand orange and food brown stay outside it.
-/// Use these, not system colors, anywhere a color stands for a kind of thing.
+/// The colors for task kinds, pet avatars and the note scanner: bright, near Apple's system colors.
+/// Brand orange and food brown stay outside it.
 enum BoubaPalette {
-    static let pink = rgb(211, 110, 152)    // #D36E98
-    static let purple = rgb(143, 121, 212)  // #8F79D4
-    static let blue = rgb(79, 141, 215)     // #4F8DD7
-    static let teal = rgb(0, 158, 163)      // #009EA3
-    static let green = rgb(56, 161, 104)    // #38A168
-    static let red = rgb(205, 96, 91)       // #CD605B
-    static let yellow = rgb(211, 152, 55)   // #D39837
-    static let indigo = rgb(104, 120, 208)  // #6878D0
-    /// Task kinds that keep their own hue at the palette's lightness and saturation:
-    /// medication a rosier red, bathroom a greener yellow than the palette's.
-    static let rose = rgb(207, 101, 110)    // #CF656E
-    static let mustard = rgb(206, 155, 52)  // #CE9B34
+    static let pink = unit(1.0, 0.42, 0.68)     // #FF6BAD
+    static let purple = unit(0.56, 0.40, 0.95)  // #8F66F2
+    static let blue = unit(0.20, 0.58, 1.0)     // #3394FF
+    static let teal = unit(0.10, 0.68, 0.70)    // #1AADB2
+    static let green = unit(0.20, 0.72, 0.45)   // #33B873
+    static let red = unit(0.93, 0.30, 0.30)     // #ED4C4C
+    static let yellow = unit(0.95, 0.66, 0.10)  // #F2A81A
+    static let indigo = unit(0.33, 0.38, 0.88)  // #5461E0
+    /// Task kinds with their own hue: medication a rosier red, bathroom a deeper yellow,
+    /// grooming a lighter indigo than the pet colors.
+    static let rose = unit(0.95, 0.30, 0.40)    // #F24C66
+    static let mustard = unit(0.90, 0.66, 0.10) // #E6A81A
+    static let periwinkle = unit(0.36, 0.42, 0.90) // #5C6BE6
     /// The tenth pet avatar color.
-    static let brown = rgb(158, 115, 84)    // #9E7354
+    static let brown = unit(0.62, 0.45, 0.33)   // #9E7354
 
-    private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color {
-        Color(red: r / 255, green: g / 255, blue: b / 255)
+    private static func unit(_ r: Double, _ g: Double, _ b: Double) -> Color {
+        Color(red: r, green: g, blue: b)
     }
 }
 

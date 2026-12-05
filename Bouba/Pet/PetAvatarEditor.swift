@@ -48,7 +48,11 @@ struct PetAvatarSheet: View {
     var onColor: (Int) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var path: [Page] = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Change color swaps in on the same screen rather than being pushed: a pushed page keeps the shorter
+    /// sheet's frame until the sheet has grown, which cut off the lower swatches on the way in.
+    @State private var showingColor = false
+    @State private var pickedColor: Int
     @State private var detent = PetAvatarSheet.optionsDetent
     @State private var showCamera = false
     @State private var showLibrary = false
@@ -57,38 +61,57 @@ struct PetAvatarSheet: View {
     /// (closing it while the picker is still on screen does nothing).
     @State private var pickedPhoto = false
 
-    private enum Page: Hashable { case color }
+    init(species: Species, color: Int, onPhoto: @escaping (UIImage) -> Void, onColor: @escaping (Int) -> Void) {
+        self.species = species
+        self.color = color
+        self.onPhoto = onPhoto
+        self.onColor = onColor
+        _pickedColor = State(initialValue: color)
+    }
 
     private static let optionsDetent = PresentationDetent.height(262)
     private static let colorDetent = PresentationDetent.height(336)
 
     var body: some View {
-        NavigationStack(path: $path) {
-            options
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .navigationTitle("Edit photo")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
+        NavigationStack {
+            ZStack(alignment: .top) {
+                if showingColor {
+                    PetColorPage(species: species, selected: $pickedColor)
+                        .transition(pageTransition(forward: true))
+                } else {
+                    options
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .transition(pageTransition(forward: false))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .navigationTitle(showingColor ? "Change color" : "Edit photo")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if showingColor {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Back", icon: "chevron-left") { setShowingColor(false) }
+                            .tint(Color.primary)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", icon: "check") {
+                            onColor(pickedColor)
+                            dismiss()
+                        }
+                        .tint(Color.boubaOrange)
+                    }
+                } else {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Close", icon: "cross") { dismiss() }
                             .tint(Color.primary)
                     }
                 }
-                .navigationDestination(for: Page.self) { _ in
-                    PetColorPage(species: species, initial: color) { picked in
-                        onColor(picked)
-                        dismiss()
-                    }
-                }
+            }
         }
         .presentationDetents([Self.optionsDetent, Self.colorDetent], selection: $detent)
         .presentationDragIndicator(.hidden)
         .solidSheet()
-        .onChange(of: path) { _, path in
-            withAnimation(.snappy) { detent = path.isEmpty ? Self.optionsDetent : Self.colorDetent }
-        }
         .fullScreenCover(isPresented: $showCamera, onDismiss: { if pickedPhoto { dismiss() } }) {
             CameraPicker { image in
                 pickedPhoto = true
@@ -123,9 +146,25 @@ struct PetAvatarSheet: View {
             row("Choose photo", icon: "photos") { showLibrary = true }
             Hairline()
             // MOCK DATA: a picked color is kept on this phone only (MockPetColors).
-            row("Change color", icon: "drop", opens: true) { path.append(.color) }
+            row("Change color", icon: "drop", opens: true) { setShowingColor(true) }
         }
         .rowCard(bottom: 10)
+    }
+
+    /// The page and the sheet's height change in one animation, so the swatches grow into view with the sheet.
+    private func setShowingColor(_ on: Bool) {
+        withAnimation(reduceMotion ? .boubaFade : .snappy) {
+            showingColor = on
+            detent = on ? Self.colorDetent : Self.optionsDetent
+        }
+    }
+
+    /// Slides in from the side it's going to, like a push, with a fade so the outgoing page doesn't linger.
+    private func pageTransition(forward: Bool) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(insertion: .move(edge: forward ? .trailing : .leading),
+                           removal: .move(edge: forward ? .trailing : .leading))
+            .combined(with: .opacity)
     }
 
     private func row(_ title: String, icon: String, opens: Bool = false, action: @escaping () -> Void) -> some View {
@@ -156,38 +195,11 @@ struct PetAvatarSheet: View {
 /// The avatar with the pet's icon on the color being tried, over the palette's swatches.
 private struct PetColorPage: View {
     let species: Species
-    var onDone: (Int) -> Void
-    @State private var selected: Int
-    /// The rows under the first fade in once the sheet has grown. The page keeps the shorter sheet's frame
-    /// until then, so they were cut off and popped in at the end.
-    @State private var lowerRowsShown = false
-
-    init(species: Species, initial: Int, onDone: @escaping (Int) -> Void) {
-        self.species = species
-        self.onDone = onDone
-        _selected = State(initialValue: initial)
-    }
+    @Binding var selected: Int
 
     private let columnCount = 5
 
     var body: some View {
-        // In a scroll view, which takes the header's inset from the moment it's pushed. Laid out plain, the page slid
-        // in tucked under the header and dropped into place once the push ended.
-        ScrollView {
-            content
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .navigationTitle("Change color")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done", icon: "check") { onDone(selected) }
-                    .tint(Color.boubaOrange)
-            }
-        }
-    }
-
-    private var content: some View {
         VStack(spacing: 28) {
             PetAvatar(photoPath: nil, species: species, color: Pet.palette[selected], size: 120)
                 .animation(.boubaMoveOrFade, value: selected)
@@ -195,7 +207,6 @@ private struct PetColorPage: View {
                 .changePop(on: selected)
                 .accessibilityHidden(true)
 
-            // Not lazy, so every swatch is drawn while the sheet grows.
             Grid(horizontalSpacing: 0, verticalSpacing: 14) {
                 ForEach(Array(stride(from: 0, to: Pet.paletteOrder.count, by: columnCount)), id: \.self) { start in
                     GridRow {
@@ -203,7 +214,6 @@ private struct PetColorPage: View {
                             swatch(i).frame(maxWidth: .infinity)
                         }
                     }
-                    .opacity(start == 0 || lowerRowsShown ? 1 : 0)
                 }
             }
             // One haptic for the grid; on each swatch it fired once per swatch.
@@ -211,10 +221,6 @@ private struct PetColorPage: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
-        .onAppear {
-            // Starts as the sheet finishes growing, about 0.45s after the push, so the row fades up from nothing.
-            withAnimation(.easeOut(duration: 0.3).delay(0.45)) { lowerRowsShown = true }
-        }
     }
 
     private func swatch(_ i: Int) -> some View {

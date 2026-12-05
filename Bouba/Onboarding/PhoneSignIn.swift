@@ -203,7 +203,13 @@ struct VerifyCodeView: View {
             }
             .disabled(code.count < length || verifying)
         }
-        .onAppear { focused = true }
+        .task {
+            // Swap to the code keyboard once the push has landed, as the phone and name screens do.
+            // Taking focus on appear swapped the keyboard from phone pad to number pad mid-push and stalled it.
+            // The phone screen's keyboard stays up through the push, so there's no gap.
+            try? await Task.sleep(for: .milliseconds(400))
+            focused = true
+        }
         .onReceive(timer) { _ in
             if secondsLeft > 0 { secondsLeft -= 1 }
         }
@@ -299,7 +305,6 @@ private struct OneTimeCodeField: UIViewRepresentable {
         context.coordinator.parent = self
         if field.text != code { field.text = code }
         if isFocused && !field.isFirstResponder {
-            // Once the push has landed; raising the keyboard mid-transition stalls it.
             DispatchQueue.main.async { field.becomeFirstResponder() }
         } else if !isFocused && field.isFirstResponder {
             field.resignFirstResponder()
