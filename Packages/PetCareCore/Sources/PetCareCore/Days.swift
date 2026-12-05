@@ -26,6 +26,13 @@ public struct LocalDate: Hashable, Comparable, Codable, Sendable, CustomStringCo
         return calendar.startOfDay(for: noon)
     }
 
+    /// The day of the week, ISO style like Postgres's `isodow`: 1 is Monday, 7 is Sunday.
+    public var isoWeekday: Int {
+        let calendar = Calendar.gregorian(in: .gmt)
+        let weekday = calendar.component(.weekday, from: start(in: .gmt))   // 1 is Sunday
+        return (weekday + 5) % 7 + 1
+    }
+
     public static func < (lhs: LocalDate, rhs: LocalDate) -> Bool {
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }

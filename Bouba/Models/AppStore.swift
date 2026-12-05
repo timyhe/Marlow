@@ -57,8 +57,8 @@ final class AppStore {
 
     /// MOCK DATA: quick answers and photos on completions, on this phone only.
     var mockCompletionDetails: [OccurrenceID: MockCompletionDetail] = [:]
-    /// MOCK DATA: tasks' amounts and "Time sensitive", on this phone only.
-    var mockTaskTiming: [TaskID: MockTaskTiming] = [:]
+    /// MOCK DATA: tasks' amounts ("1 cup"), on this phone only.
+    var mockTaskAmounts: [TaskID: String] = [:]
     /// MOCK DATA: each pet's emergency contacts, on this phone only. The creator is added first.
     var mockContacts: [PetID: [MockContact]] = [:]
     /// MOCK DATA: what an owner asks of each sitter, by pet and the sitter's number, on this phone only.
@@ -510,7 +510,9 @@ final class AppStore {
         let added = await write {
             tasks.append(CareTask(id: TaskID(), petID: pet, kind: task.kind, title: task.title,
                                   instructions: task.instructions, dueTime: task.dueTime,
-                                  createdAt: Date(), deletedAt: nil))
+                                  createdAt: Date(), deletedAt: nil, timeSensitive: task.timeSensitive,
+                                  repeats: task.repeats, weekday: task.repeats == .weekly ? task.weekday : nil,
+                                  onceOn: task.repeats == .once ? task.onceOn : nil))
         } _: {
             try await self.backend.createTask(on: pet, task)
         }
@@ -525,6 +527,10 @@ final class AppStore {
                 tasks[i].title = task.title
                 tasks[i].instructions = task.instructions
                 tasks[i].dueTime = task.dueTime
+                tasks[i].timeSensitive = task.timeSensitive
+                tasks[i].repeats = task.repeats
+                tasks[i].weekday = task.repeats == .weekly ? task.weekday : nil
+                tasks[i].onceOn = task.repeats == .once ? task.onceOn : nil
             }
         } _: {
             try await self.backend.updateTask(id, task)

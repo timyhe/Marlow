@@ -191,6 +191,43 @@ extension TimeOfDay {
 
 extension CareTask {
     var timeString: String { dueTime.timeString }
+
+    /// When it happens, as a heading: "Daily at 8:15 AM", "Every Wednesday at 8:15 AM", "Dec 10 at 8:15 AM".
+    var scheduleString: String {
+        switch repeats {
+        case .daily, .unknown: "Daily at \(timeString)"
+        case .weekly: "Every \(weekday.map(Repeats.weekdayName) ?? "week") at \(timeString)"
+        case .once: "\(onceOn.map { $0.date.relativeDay } ?? "Once") at \(timeString)"
+        }
+    }
+}
+
+extension Repeats {
+    static let choices: [Repeats] = [.daily, .weekly, .once]
+
+    var label: String {
+        switch self {
+        case .daily, .unknown: "Daily"
+        case .weekly: "Weekly"
+        case .once: "One time"
+        }
+    }
+
+    /// ISO weekdays (1 is Monday) in this phone's week order, so the week starts where the calendar does.
+    static var weekdaysInOrder: [Int] {
+        let first = Calendar.current.firstWeekday   // 1 is Sunday
+        return (0..<7).map { (first + $0 + 5) % 7 + 1 }
+    }
+
+    /// "Wednesday" for ISO weekday 3.
+    static func weekdayName(_ isoWeekday: Int) -> String {
+        Calendar.current.standaloneWeekdaySymbols[isoWeekday % 7]
+    }
+
+    /// "W" for ISO weekday 3.
+    static func weekdayLetter(_ isoWeekday: Int) -> String {
+        Calendar.current.veryShortStandaloneWeekdaySymbols[isoWeekday % 7]
+    }
 }
 
 extension LocalDate {

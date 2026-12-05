@@ -182,8 +182,8 @@ enum HiddenFeature {
     static var vetPermission: Bool { isOn(.vetPermission) }
     /// Reference photos on tasks, with the full-screen viewer. Needs photo paths on `care_tasks`.
     static var taskPhotos: Bool { isOn(.taskPhotos) }
-    /// A task's amount ("1 cup") and "Time sensitive" switch. Needs two columns on `care_tasks`.
-    static var taskTiming: Bool { isOn(.taskTiming) }
+    /// A task's amount ("1 cup"). Needs a column on `care_tasks`.
+    static var taskAmount: Bool { isOn(.taskAmount) }
     /// Emergency contacts besides the owners (a neighbor, a backup sitter), added from the pet's edit
     /// sheet and shown with call and text buttons on Emergency info. Needs a contacts table.
     static var emergencyContacts: Bool { isOn(.emergencyContacts) }
@@ -217,7 +217,7 @@ enum HiddenFeature {
     enum Key: String, CaseIterable, Identifiable {
         case vetPermission
         case taskPhotos
-        case taskTiming
+        case taskAmount
         case emergencyContacts
         case completionDetails
         case sitterStays
@@ -234,7 +234,7 @@ enum HiddenFeature {
             switch self {
             case .vetPermission: return "Vet permission"
             case .taskPhotos: return "Task photos"
-            case .taskTiming: return "Task amount & timing"
+            case .taskAmount: return "Task amount"
             case .emergencyContacts: return "Emergency contacts"
             case .completionDetails: return "Completion details"
             case .sitterStays: return "Sitter dates"
@@ -251,7 +251,7 @@ enum HiddenFeature {
             switch self {
             case .vetPermission: return "\"If [pet] seems unwell, a caretaker can…\""
             case .taskPhotos: return "Reference photos on tasks, with a full-screen viewer."
-            case .taskTiming: return "Amount and \"Time sensitive\" on saved tasks."
+            case .taskAmount: return "An amount (\"1 cup\") on saved tasks."
             case .emergencyContacts: return "Contacts besides the owners, from the pet's edit sheet."
             case .completionDetails: return "A quick answer and photo when completing a task."
             case .sitterStays: return "When inviting a sitter, and bands on the month calendar."
@@ -547,14 +547,6 @@ struct MockCompletionDetailView: View {
             .photoLightbox($lightbox)
         }
     }
-}
-
-// MARK: Task timing
-
-/// MOCK DATA: a task's amount and whether it has to happen on time. Kept in `AppStore.mockTaskTiming`.
-struct MockTaskTiming: Equatable {
-    var amount = ""
-    var isTimeSensitive = false
 }
 
 // MARK: Emergency contacts
