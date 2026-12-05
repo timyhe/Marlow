@@ -60,6 +60,10 @@ Run `scripts/design-check.sh` after UI changes. It flags violations that can be 
   Why: the value is what people come to read.
   <!-- 2026-12-01: "the titles should be a lighter gray and the content should be black" -->
 
+- **Side-by-side rows (label on the left, value or picker on the right, as in the Edit pet card, `MenuRow` and Me's setting rows): the label is ink, the value is `boubaSecondary` in `textSecondary`.**
+  Why: the label says what the row is; the value is a setting, read at a glance. The stacked `KeyValueRow` above is the exception: there the content is the point.
+  <!-- 2026-12-05: "the content on the right should be secondary, not the title/label" · "this should be the pattern for all instances of this" -->
+
 ## Motion
 
 - **When a selection or content changes, the new state appears instantly (`InstantSelectStyle`, `.selectionPop`, `.changePop`). Never use a plain opacity fade-in, `.easeInOut` or `.linear` for a state change.** Scale combined with opacity (a pop) is fine. Dim scrims, the launch screen dissolving away and the blinking text cursor may fade.

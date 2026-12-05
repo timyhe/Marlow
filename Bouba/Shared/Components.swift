@@ -897,7 +897,7 @@ struct SheetForm<Content: View>: View {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
-/// A picker as a card row: label on the left, menu on the right.
+/// A picker as a card row: label on the left in ink, the chosen value on the right in secondary gray.
 struct MenuRow<Value: Hashable, Options: View>: View {
     let label: String
     @Binding var selection: Value
@@ -914,6 +914,8 @@ struct MenuRow<Value: Hashable, Options: View>: View {
             Picker(label, selection: $selection) { options }
                 .labelsHidden()
                 .pickerStyle(.menu)
+                // The menu's label takes the tint: the value reads secondary, like every value on the right of a row.
+                .tint(Color.textSecondary)
         }
         .formRow()
     }

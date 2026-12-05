@@ -42,7 +42,7 @@ struct PetProfileView: View {
                                         .font(.bouba(.callout, .semibold))  // Same as the Vet / Vet phone labels.
                                         .foregroundStyle(Color.textSecondary)
                                     FlowLayout {
-                                        ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText) }
+                                        ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, fillOpacity: 1, fill: .redTintFill) }
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -638,10 +638,11 @@ struct EditPetSheet: View {
     private var breedRow: some View {
         Button { showBreedSheet = true } label: {
             HStack(spacing: 10) {
-                Text("Breed").foregroundStyle(Color.primary)
+                Text("Breed")
                 Spacer(minLength: 8)
                 Text(draft.breed.isEmpty ? "None" : draft.breed)
-                    .foregroundStyle(draft.breed.isEmpty ? Color.textSecondary : Color.primary)
+                    .font(.boubaSecondary(.body))
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
                 Image("chevron-right")
                     .font(.system(size: 13, weight: .semibold))
@@ -667,7 +668,10 @@ struct EditPetSheet: View {
             } label: {
                 HStack(spacing: 10) {
                     Image(draft.species.symbol)
+                        .foregroundStyle(Color.textSecondary)
                     Text(draft.species.label)
+                        .font(.boubaSecondary(.body))
+                        .foregroundStyle(Color.textSecondary)
                     Image("chevron-up-down").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
                 }
                 .frame(minHeight: 28)
@@ -691,6 +695,8 @@ struct EditPetSheet: View {
             } label: {
                 HStack(spacing: 10) {
                     Text(draft.size.label)
+                        .font(.boubaSecondary(.body))
+                        .foregroundStyle(Color.textSecondary)
                     Image("chevron-up-down").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
                 }
                 .frame(minHeight: 28)

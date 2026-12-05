@@ -338,7 +338,7 @@ struct MeetThePetView: View {
             if !pet.mustNotEat.isEmpty {
                 Text("Never feed me").font(.bouba(.subhead, .semibold))
                 FlowLayout {
-                    ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
+                    ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle", fillOpacity: 1, fill: .redTintFill) }
                 }
             }
             if !pet.medical.isEmpty {
