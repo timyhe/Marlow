@@ -438,12 +438,13 @@ struct TaskEditorSheet: View {
                     .boubaFeedback(.boubaSelect, trigger: kind)
                 }
 
-                if HiddenFeature.taskSchedule {
-                    // MOCK DATA: kept on this phone only (AppStore.mockTaskSchedules).
-                    FormCard("Repeats") {
-                        SegmentedPicker(selection: $repeats, options: Repeats.choices.map { ($0.label, $0) })
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
+                FormCard("Time") {
+                    // MOCK DATA: the schedule and Time sensitive are kept on this phone only
+                    // (AppStore.mockTaskSchedules).
+                    if HiddenFeature.taskSchedule {
+                        MenuRow("Repeats", selection: $repeats) {
+                            ForEach(Repeats.choices, id: \.self) { Text($0.label).tag($0) }
+                        }
                         switch repeats {
                         case .weekly:
                             FormDivider()
@@ -455,11 +456,9 @@ struct TaskEditorSheet: View {
                         case .daily:
                             EmptyView()
                         }
+                        FormDivider()
                     }
-                }
-
-                FormCard("Time") {
-                    DatePicker(HiddenFeature.taskSchedule ? "At" : "Daily at", selection: $time,
+                    DatePicker(HiddenFeature.taskSchedule ? "Complete at" : "Daily at", selection: $time,
                                displayedComponents: .hourAndMinute)
                         .formRow()
                     if HiddenFeature.taskSchedule {
