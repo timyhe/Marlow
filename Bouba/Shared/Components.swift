@@ -223,6 +223,8 @@ struct CardPressStyle: ButtonStyle {
 /// A quick scale bump when something becomes selected; deselected items just snap off.
 struct SelectionPop: ViewModifier {
     let isSelected: Bool
+    /// How far it grows at the top of the bump.
+    var peak: CGFloat = 1.07
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -231,8 +233,8 @@ struct SelectionPop: ViewModifier {
             view.scaleEffect(pops ? scale : 1)
         } keyframes: { _ in
             // Cubic keyframes end exactly on their value; a spring's last keyframe can stop short of 1.0.
-            CubicKeyframe(1.07, duration: 0.08)
-            CubicKeyframe(0.99, duration: 0.08)
+            CubicKeyframe(peak, duration: 0.08)
+            CubicKeyframe(1 - (peak - 1) / 7, duration: 0.08)
             CubicKeyframe(1.0, duration: 0.08)
         }
     }
@@ -255,7 +257,9 @@ struct ChangePop<Value: Equatable>: ViewModifier {
 }
 
 extension View {
-    func selectionPop(_ isSelected: Bool) -> some View { modifier(SelectionPop(isSelected: isSelected)) }
+    func selectionPop(_ isSelected: Bool, peak: CGFloat = 1.07) -> some View {
+        modifier(SelectionPop(isSelected: isSelected, peak: peak))
+    }
 
     /// Shrinks and pops back whenever `value` changes.
     func changePop<Value: Equatable>(on value: Value) -> some View { modifier(ChangePop(value: value)) }
