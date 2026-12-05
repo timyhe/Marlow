@@ -440,10 +440,10 @@ struct TaskEditorSheet: View {
                     .boubaFeedback(.boubaSelect, trigger: kind)
                 }
 
-                FormCard("Repeats") {
-                    SegmentedPicker(selection: $repeats, options: Repeats.choices.map { ($0.label, $0) })
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
+                FormCard("Time") {
+                    MenuRow("Repeats", selection: $repeats) {
+                        ForEach(Repeats.choices, id: \.self) { Text($0.label).tag($0) }
+                    }
                     switch repeats {
                     case .weekly:
                         FormDivider()
@@ -455,10 +455,8 @@ struct TaskEditorSheet: View {
                     case .daily, .unknown:
                         EmptyView()
                     }
-                }
-
-                FormCard("Time") {
-                    DatePicker("At", selection: $time, displayedComponents: .hourAndMinute)
+                    FormDivider()
+                    DatePicker("Complete at", selection: $time, displayedComponents: .hourAndMinute)
                         .formRow()
                     FormDivider()
                     Toggle(isOn: $timeSensitive) {
