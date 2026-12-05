@@ -229,7 +229,7 @@ struct InviteReadyView: View {
         .padding(24)
     }
 
-    /// The pet's photo with a green mail badge on its bottom right, sitting on the circle's edge.
+    /// The pet's photo with a gray mail badge on its bottom right, sitting on the circle's edge.
     private var hero: some View {
         PetAvatar(pet: pet, size: Self.photoSize)
             // The ring is a gap cut out of the photo, like the claimer badge on task icons, so the
@@ -247,9 +247,9 @@ struct InviteReadyView: View {
             .overlay(alignment: .bottomTrailing) {
                 Image("envelope-open")
                     .font(.system(size: 20))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.controlInk)
                     .frame(width: Self.badgeSize, height: Self.badgeSize)
-                    .background(Color.boubaGreen, in: Circle())
+                    .background(Color.fieldFill, in: Circle())
                     .symbolEffect(.bounce, options: .nonRepeating)
             }
             .accessibilityHidden(true)
