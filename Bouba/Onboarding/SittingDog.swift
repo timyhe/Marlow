@@ -77,9 +77,9 @@ struct SittingDog: View {
     private static let eyeCenters = [CGPoint(x: 9.3, y: 11.85), CGPoint(x: 14.7, y: 11.85)].map { $0.applying(headTransform) }
     private static let eyeRadius = 0.8 * headScale
 
-    /// The chest, about as wide as the face, flaring a little toward the floor and ending in two round front paws.
-    /// Its top tucks up under the chin.
-    private static let body = Path(svg: "M51.5 45C49 55 45.5 66 45 76C44.6 84 44.8 89 45.3 91.8C45.8 95 47.6 96.8 50.3 96.8C53 96.8 54.8 95.6 55.4 94.2H64.6C65.2 95.6 67 96.8 69.7 96.8C72.4 96.8 74.2 95 74.7 91.8C75.2 89 75.4 84 75 76C74.5 66 71 55 68.5 45Z")
+    /// The chest and front legs: the shoulders swell out below the neck, the forearms taper in to the wrists,
+    /// and the legs flare again into two round front paws. Its top tucks up under the chin.
+    private static let body = Path(svg: "M51.5 45C48.2 52 44.6 60 44.3 69C44.1 75 45.6 81 46 86.5C46.2 88.5 44.9 90.5 44.9 92.8C44.9 95.3 47.2 96.8 50.3 96.8C53 96.8 54.8 95.6 55.4 94.2H64.6C65.2 95.6 67 96.8 69.7 96.8C72.8 96.8 75.1 95.3 75.1 92.8C75.1 90.5 73.8 88.5 74 86.5C74.4 81 75.9 75 75.7 69C75.4 60 71.8 52 68.5 45Z")
     /// The white chest, down between the front legs to the floor; drawn clipped to the body.
     /// The white chest and belly, from under the chin to a rounded bottom above the floor, with orange fur under the belly.
     private static let bib = Path(svg: "M52 46C54 58 54.8 66 55 74V86.5C55 89.4 57.2 90.8 60 90.8C62.8 90.8 65 89.4 65 86.5V74C65.2 66 66 58 68 46Z")
@@ -100,6 +100,8 @@ struct SittingDog: View {
     private static let frontToes = Path(svg: "M48.7 95.4V93.6M52 95.4V93.6M68 95.4V93.6M71.3 95.4V93.6")
     private static let backToes = Path(svg: "M38.6 95.5V93.4M41.9 95.5V93.2M81.4 95.5V93.4M78.1 95.5V93.2")
     private static let backPaws = Path(svg: "M36.6 96.8C35 96.8 34.1 95.6 34.3 94C34.7 91.2 37.5 89.4 41 89.4C44.6 89.4 47.6 91.5 47.6 94.6C47.6 96 46.8 96.8 45.4 96.8ZM83.4 96.8C85 96.8 85.9 95.6 85.7 94C85.3 91.2 82.5 89.4 79 89.4C75.4 89.4 72.4 91.5 72.4 94.6C72.4 96 73.2 96.8 74.6 96.8Z")
+    /// How thick the tail is at its root; it tapers from there to a point.
+    private static let tailRootWidth = 7.2
     /// The tail at rest, as a cubic from its base: base, two control points, tip.
     private static let tailRest = [CGPoint(x: 78.5, y: 84), CGPoint(x: 87.5, y: 83.5), CGPoint(x: 93.5, y: 77), CGPoint(x: 94, y: 67.5)]
 
@@ -183,9 +185,36 @@ struct SittingDog: View {
             let dx = point.x - base.x, dy = point.y - base.y
             return CGPoint(x: base.x + dx * cos(a) - dy * sin(a), y: base.y + dx * sin(a) + dy * cos(a))
         }
+        // A tapering shape round that centreline: thick at the root, narrowing to a soft point at the tip.
+        let c = [base, p[0], p[1], p[2]]
+        func point(_ s: Double) -> CGPoint {
+            let u = 1 - s
+            let w = [u * u * u, 3 * u * u * s, 3 * u * s * s, s * s * s]
+            return CGPoint(x: zip(w, c).reduce(0) { $0 + $1.0 * $1.1.x }, y: zip(w, c).reduce(0) { $0 + $1.0 * $1.1.y })
+        }
+        func direction(_ s: Double) -> CGVector {
+            let u = 1 - s
+            let dx = 3 * u * u * (c[1].x - c[0].x) + 6 * u * s * (c[2].x - c[1].x) + 3 * s * s * (c[3].x - c[2].x)
+            let dy = 3 * u * u * (c[1].y - c[0].y) + 6 * u * s * (c[2].y - c[1].y) + 3 * s * s * (c[3].y - c[2].y)
+            let l = max(hypot(dx, dy), 0.0001)
+            return CGVector(dx: dx / l, dy: dy / l)
+        }
+        let steps = 24
+        var left: [CGPoint] = [], right: [CGPoint] = []
+        for i in 0...steps {
+            let s = Double(i) / Double(steps)
+            let half = tailRootWidth / 2 * pow(1 - s, 0.8) + 0.35
+            let q = point(s), d = direction(s)
+            left.append(CGPoint(x: q.x - d.dy * half, y: q.y + d.dx * half))
+            right.append(CGPoint(x: q.x + d.dy * half, y: q.y - d.dx * half))
+        }
+        let tip = point(1), d = direction(1)
         var path = Path()
-        path.move(to: base)
-        path.addCurve(to: p[2], control1: p[0], control2: p[1])
+        path.addLines(left)
+        // Round off the point just slightly.
+        path.addQuadCurve(to: right[steps], control: CGPoint(x: tip.x + d.dx * 0.9, y: tip.y + d.dy * 0.9))
+        path.addLines(right.reversed())
+        path.closeSubpath()
         return path
     }
 
@@ -213,7 +242,7 @@ struct SittingDog: View {
         let round = { (w: CGFloat) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
 
         // Back to front: tail, haunches and back paws, chest and front legs, then the head.
-        g.stroke(tailPath(at: t), with: .color(furShade), style: round(6.5))
+        g.fill(tailPath(at: t), with: .color(furShade))
 
         g.fill(haunches, with: .color(furShade))
         g.fill(backPaws, with: .color(cream))
