@@ -139,8 +139,8 @@ struct RootView: View {
     }
 }
 
-/// "Signed in", once the code checks out, then gone on its own. The root shows it during onboarding and
-/// Activity in the app; each places it.
+/// "Signed in" once the code checks out, or "Signed out" after signing out, then gone on its own. The root
+/// shows it during onboarding and Activity in the app; each places it.
 struct SignedInToast: View {
     /// How long to wait before showing it, so it isn't spent under onboarding sliding away.
     var delay: Duration = .zero
@@ -156,19 +156,21 @@ struct SignedInToast: View {
                     Image("check-circle-line")
                         .font(.system(size: 22))
                         .foregroundStyle(Color.boubaGreen)
-                    Text("Signed in")
+                    Text(store.accountToastKind.label)
                         .font(.bouba(.callout, .semibold))
                         .lineLimit(1)
                 }
-                .padding(.horizontal, 18)
+                // The check sits centered in the capsule's round end: as far from the left as from the top.
+                .padding(.leading, 12)
+                .padding(.trailing, 18)
                 .padding(.vertical, 12)
                 .glassEffect(.regular, in: .capsule)
                 .accessibilityElement(children: .combine)
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
             }
         }
-        .task(id: store.signedInToast) {
-            guard store.signedInToast > 0 else { shown = false; return }
+        .task(id: store.accountToast) {
+            guard store.accountToast > 0 else { shown = false; return }
             if delay > .zero {
                 guard (try? await Task.sleep(for: delay)) != nil else { return }
             }
@@ -176,7 +178,7 @@ struct SignedInToast: View {
             guard (try? await Task.sleep(for: .seconds(2.5))) != nil else { return }
             withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) {
                 shown = false
-                store.signedInToast = 0
+                store.accountToast = 0
             }
         }
     }
@@ -210,7 +212,7 @@ private struct LoadFailedView: View {
                 .font(.bouba(.callout, .semibold))
                 .foregroundStyle(Color.controlInk)
                 .buttonStyle(.glass)
-            Button("Sign out") { Task { await store.signOut() } }
+            Button("Sign out") { Task { await store.signOut(announce: true) } }
                 .font(.bouba(.callout, .semibold))
                 .foregroundStyle(Color.textSecondary)
         }

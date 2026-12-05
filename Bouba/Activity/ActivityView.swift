@@ -258,7 +258,7 @@ struct ActivityView: View {
                     // After onboarding has slid away, like the welcome toast.
                     SignedInToast(delay: .seconds(0.6))
                         // Empty, it still drew the stack's spacing and lifted Back to today 10pt.
-                        .padding(.top, store.signedInToast > 0 ? 0 : -10)
+                        .padding(.top, store.accountToast > 0 ? 0 : -10)
                 }
                 .padding(.bottom, 10)
                 // Out of the way under the calendar's dim.
@@ -860,7 +860,9 @@ struct ActivityView: View {
                 }
                 .accessibilityLabel("Dismiss")
             }
-            .padding(.leading, 16)
+            // The check sits centered in the capsule's round end: the toast is 60pt tall (the 44pt close
+            // button plus 8pt above and below), so the 22pt check is 19pt from the left, as from the top.
+            .padding(.leading, 19)
             .padding(.trailing, 2)
             .padding(.vertical, 8)
             .glassEffect(.regular, in: .capsule)

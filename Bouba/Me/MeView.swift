@@ -132,7 +132,7 @@ struct MeView: View {
             .petRemovalConfirmation($removal)
             .alert("Sign out of Bouba?", isPresented: $confirmSignOut) {
                 Button("Cancel", role: .cancel) {}
-                Button("Sign out", role: .destructive) { Task { await store.signOut() } }
+                Button("Sign out", role: .destructive) { Task { await store.signOut(announce: true) } }
             }
             .sheet(isPresented: $showEditProfile) {
                 NavigationStack { EditProfileView() }
