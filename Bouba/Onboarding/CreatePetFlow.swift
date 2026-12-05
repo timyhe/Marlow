@@ -139,20 +139,27 @@ struct CreatePetFlow: View {
 
             ScrollViewReader { proxy in
             ZStack {
-                // Each step gets its own scroll view, so a new page always starts at the top
-                // while the outgoing one leaves from wherever it was scrolled.
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        stepContent
+                Group {
+                    if let sharePet {
+                        // The same screen as inviting from the pet's profile, with its own buttons.
+                        InviteReadyView(name: invite.trimmedName, phone: sharePet.phone, pet: sharePet.pet) { finish() }
+                    } else {
+                        // Each step gets its own scroll view, so a new page always starts at the top
+                        // while the outgoing one leaves from wherever it was scrolled.
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 24) {
+                                stepContent
+                            }
+                            .padding(24)
+                            // A clearer gap under the progress bar.
+                            .padding(.top, 12)
+                            // Room to scroll the last field above the floating button while the keyboard is up.
+                            .padding(.bottom, 72)
+                        }
+                        .scrollDismissesKeyboard(.interactively)
+                        .scrollEdgeEffectHidden(true, for: .bottom)
                     }
-                    .padding(24)
-                    // A clearer gap under the progress bar.
-                    .padding(.top, 12)
-                    // Room to scroll the last field above the floating button while the keyboard is up.
-                    .padding(.bottom, 72)
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .scrollEdgeEffectHidden(true, for: .bottom)
                 .offset(x: backDrag)
                 .id(step)
                 .transition(reduceMotion ? .opacity
@@ -173,8 +180,11 @@ struct CreatePetFlow: View {
         // The button floats over the content, so fields scroll beneath it instead of being cut off by a band,
         // and rides on top of the keyboard. On the whole screen, as on OnboardingPage, so it measures the same.
         .onboardingFooter {
-            PrimaryButton(title: primaryTitle, isLoading: saving) { advance() }
-                .disabled(primaryDisabled)
+            // The share step brings its own buttons.
+            if sharePet == nil {
+                PrimaryButton(title: primaryTitle, isLoading: saving) { advance() }
+                    .disabled(primaryDisabled)
+            }
         }
         .background(OnboardingBackground())
         .simultaneousGesture(edgeSwipeBack)
@@ -280,11 +290,17 @@ struct CreatePetFlow: View {
         go(to: StepID.routine)
     }
 
+    /// The new pet and the invited number, once the invite is sent and the share step is showing.
+    private var sharePet: (pet: Pet, phone: PhoneNumber)? {
+        guard step == StepID.share, let createdPetID, let phone = invite.phone,
+              let pet = store.pets.first(where: { $0.id == createdPetID }) else { return nil }
+        return (pet, phone)
+    }
+
     private var primaryTitle: String {
         switch step {
         case StepID.routine where scan?.species == species: return "Looks right"
         case StepID.invite: return "Send invite"
-        case StepID.share: return "Done"
         default: return "Continue"
         }
     }
@@ -503,7 +519,7 @@ struct CreatePetFlow: View {
         case StepID.routine: routineStep
         case StepID.emergency: emergencyStep
         case StepID.invite: inviteStep
-        default: shareStep
+        default: EmptyView()
         }
     }
 
@@ -899,20 +915,6 @@ struct CreatePetFlow: View {
                     }
                 }
                 .boubaFeedback(.boubaSelect, trigger: invite.role)
-            }
-        }
-    }
-
-    // MARK: Share
-
-    private var shareStep: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            title("\(invite.trimmedName) is invited!",
-                  "When they sign in to Bouba with \(invite.phone?.formatted ?? "their number"), they'll meet \(displayName) and see everything you've set up. Send them a text so they know.")
-
-            if let phone = invite.phone {
-                // Done below is the step's main action, so this one is glass.
-                TextInviteButton(name: invite.trimmedName, phone: phone, petName: displayName, isPrimary: false)
             }
         }
     }

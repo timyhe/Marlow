@@ -213,8 +213,8 @@ struct InviteReadyView: View {
             Spacer()
 
             VStack(spacing: 12) {
-                TextInviteButton(name: name, phone: phone, petName: petName)
-                // Sized like Send text above, so the two read as a pair.
+                TextInviteButton(name: name, phone: phone, petName: petName, title: "Share invite")
+                // Sized like Share invite above, so the two read as a pair.
                 Button(action: onDone) {
                     Text("Done")
                         .font(.bouba(.title3))
@@ -264,6 +264,8 @@ struct TextInviteButton: View {
     let petName: String
     /// Orange when it's the screen's main action; glass when another button is.
     var isPrimary = true
+    /// The button's words; by default it names who the text goes to.
+    var title: String?
 
     @State private var composing = false
 
@@ -283,7 +285,7 @@ struct TextInviteButton: View {
     }
 
     private var label: some View {
-        Text("Send text to \(name)")
+        Text(title ?? "Send text to \(name)")
             .font(.bouba(.title3))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
