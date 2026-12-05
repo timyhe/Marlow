@@ -174,10 +174,6 @@ struct MeView: View {
                 }
             }
             .rowCard(top: store.mockSharedHome.isEmpty ? 10 : 18, bottom: 10)
-            Text("Shared by all your pets. To change something for one pet, edit it from that pet's profile.")
-                .font(.boubaSecondary(.footnote))
-                .foregroundStyle(Color.textSecondary)
-                .padding(.horizontal, 4)
         }
     }
 
