@@ -81,7 +81,8 @@ extension AppStore {
             } else {
                 id = try await createPet(sample.pet, routine: sample.tasks.map {
                     Backend.NewTask(kind: $0.kind, title: $0.title, instructions: $0.instructions,
-                                    dueTime: TimeOfDay(hour: $0.hour, minute: $0.minute))
+                                    dueTime: TimeOfDay(hour: $0.hour, minute: $0.minute),
+                                    timeSensitive: $0.isTimeSensitive)
                 }, photo: nil)
             }
             // MOCK DATA: the parts the backend can't store yet.
@@ -92,8 +93,8 @@ extension AppStore {
             addSampleHistory(sample, to: id)
             for task in tasks where task.petID == id {
                 guard let match = sample.tasks.first(where: { $0.title == task.title }),
-                      !match.amount.isEmpty || match.isTimeSensitive else { continue }
-                mockTaskTiming[task.id] = MockTaskTiming(amount: match.amount, isTimeSensitive: match.isTimeSensitive)
+                      !match.amount.isEmpty else { continue }
+                mockTaskAmounts[task.id] = match.amount
             }
         }
     }
