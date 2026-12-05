@@ -94,7 +94,8 @@ struct PetProfileView: View {
                         .buttonStyle(CardButtonStyle(minHeight: 56))
                     }
 
-                    removeButton(pet)
+                    // Owners can delete here; a sitter leaves from the pet's menu on Me, not from the profile.
+                    if store.isOwner(of: pet.id) { removeButton(pet) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
@@ -165,7 +166,7 @@ struct PetProfileView: View {
         .card(padding: 18)
     }
 
-    /// Delete for an owner, Leave for a sitter.
+    /// Delete, for an owner.
     private func removeButton(_ pet: Pet) -> some View {
         let removal = PetRemoval.for(pet, in: store)
         return Button { self.removal = removal } label: {

@@ -274,9 +274,10 @@ struct VerifyCodeView: View {
             do {
                 try await store.verify(phone, code: code)
                 Haptics.play(.boubaPrimary)
-                store.signedInToast += 1
                 // Someone with pets goes straight in; everyone else confirms their name first.
                 if store.canSkipOnboarding {
+                    // "Signed in" only for someone returning to their pets; a new account carries on into setup without it.
+                    store.signedInToast += 1
                     // Let go of the keyboard before the whole onboarding stack slides away. Swapping the
                     // root out while the code field was still first responder froze the slide halfway,
                     // with the number pad stuck over the app.
