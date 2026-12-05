@@ -37,9 +37,10 @@ struct BreedSheet: View {
                 }
             }
             .background(Color.pageBackground)
-            .navigationTitle("Breed")
+            .navigationTitle("Select breed")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search breeds")
+            // In the bottom toolbar on iPhone, by the thumb, under the list.
+            .searchable(text: $query, placement: .toolbar, prompt: "Search breeds")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Close", icon: "cross") { dismiss() }
@@ -48,7 +49,7 @@ struct BreedSheet: View {
             }
         }
         .presentationDetents([.large])
-        // The light gray of other sheets with forms, behind the header and search bar too.
+        // The light gray of other sheets with forms, behind the header too.
         .presentationBackground(Color.pageBackground)
     }
 
@@ -63,8 +64,9 @@ struct BreedSheet: View {
                 pick(breed)
             }
         }
-        // The search bar's width, close under it.
+        // The search bar's width, under the title.
         .padding(.horizontal, 16)
+        .padding(.top, 8)
         .padding(.bottom, 12)
     }
 
