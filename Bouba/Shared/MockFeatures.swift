@@ -506,8 +506,8 @@ struct StayDatesCard: View {
                     RangeCalendar(start: Binding(get: { stay?.start ?? Date() }, set: { stay?.start = $0 }),
                                   end: Binding(get: { stay?.end ?? Date() }, set: { stay?.end = $0 }),
                                   filled: false)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
+                        // RangeCalendar insets itself 16pt; only the gap under the divider is added here.
+                        .padding(.top, 12)
                 }
             }
         }

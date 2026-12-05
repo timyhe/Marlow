@@ -29,7 +29,7 @@ struct InviteCaretakerSheet: View {
                     .transition(.push(from: .trailing))
                 }
             }
-            .navigationTitle(sent == nil ? "Invite to \(pet.name)'s team" : "")
+            .navigationTitle(sent == nil ? "Invite to team" : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if sent != nil {
@@ -44,7 +44,7 @@ struct InviteCaretakerSheet: View {
                         if sending {
                             ProgressView()
                         } else {
-                            Button("Invite", action: send)
+                            Button("Invite", icon: "paper-plane", action: send)
                                 .disabled(!form.isComplete)
                                 .tint(Color.boubaOrange)
                         }
@@ -99,7 +99,7 @@ struct InviteFormSections: View {
     var error: String?
 
     var body: some View {
-        FormGroup("Who's helping?", footer: footer) {
+        FormGroup("", footer: footer) {
             TextField("Their name", text: $form.name)
                 .textContentType(.name)
                 .textInputAutocapitalization(.words)
