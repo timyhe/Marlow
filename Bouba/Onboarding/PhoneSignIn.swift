@@ -307,8 +307,9 @@ private struct OneTimeCodeField: UIViewRepresentable {
     @Binding var isFocused: Bool
     var onComplete: (String) -> Void
 
-    func makeUIView(context: Context) -> UITextField {
-        let field = UITextField()
+    func makeUIView(context: Context) -> CodeTextField {
+        let field = CodeTextField()
+        field.wantsFocus = isFocused
         field.keyboardType = .numberPad
         field.textContentType = .oneTimeCode
         field.delegate = context.coordinator
@@ -317,17 +318,28 @@ private struct OneTimeCodeField: UIViewRepresentable {
         return field
     }
 
-    func updateUIView(_ field: UITextField, context: Context) {
+    func updateUIView(_ field: CodeTextField, context: Context) {
         context.coordinator.parent = self
         if field.text != code { field.text = code }
+        field.wantsFocus = isFocused
         if isFocused && !field.isFirstResponder {
-            DispatchQueue.main.async { field.becomeFirstResponder() }
+            if field.window != nil { field.becomeFirstResponder() }
         } else if !isFocused && field.isFirstResponder {
             field.resignFirstResponder()
         }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    /// Takes the keyboard the moment it joins the window, as the push starts. The phone field's
+    /// number pad then passes straight to this one. Waiting a run loop let it drop and rise again mid-push.
+    final class CodeTextField: UITextField {
+        var wantsFocus = false
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if wantsFocus, window != nil, !isFirstResponder { becomeFirstResponder() }
+        }
+    }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: OneTimeCodeField
