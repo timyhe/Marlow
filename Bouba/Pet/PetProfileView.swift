@@ -10,9 +10,6 @@ struct PetProfileView: View {
     @State private var selectedMember: Member?
     @State private var showMeet = false
     @State private var removal: PetRemoval?
-    /// Counts Share invite taps, so each tap restarts the toast's timer. Zero hides the toast.
-    @State private var inviteCopied = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let pet = store.pet
@@ -106,7 +103,6 @@ struct PetProfileView: View {
             .scrollsToTopOnTabReselect(1)
             .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
-            .overlay(alignment: .bottom) { inviteToast }
             .tabBarInset()
             .petRemovalConfirmation($removal)
             .sheet(isPresented: $showEdit) { EditPetSheet(pet: pet).solidSheet() }
@@ -213,7 +209,7 @@ struct PetProfileView: View {
             if store.isOwner {
                 HStack(spacing: 10) {
                     headerButton("Edit pet", icon: "pencil") { showEdit = true }
-                    headerButton("Share invite", icon: "link") { showInviteCopied() }
+                    headerButton("Share invite", icon: "envelope-open") { showInvite = true }
                 }
             }
         }
@@ -250,37 +246,6 @@ struct PetProfileView: View {
         }
         .buttonStyle(PressableStyle())
     }
-
-    /// MOCK: invite links wait for the backend, so Share invite only shows the toast for now.
-    private func showInviteCopied() {
-        Haptics.play(.boubaTick)
-        withAnimation(reduceMotion ? .boubaFade : .boubaToast) { inviteCopied += 1 }
-    }
-
-    /// "Copied invite link", which leaves on its own after a moment.
-    @ViewBuilder private var inviteToast: some View {
-        if inviteCopied > 0 {
-            HStack(spacing: 10) {
-                Image("check-circle-line")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Color.boubaGreen)
-                Text("Copied invite link")
-                    .font(.bouba(.callout, .semibold))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .glassEffect(.regular, in: .capsule)
-            .padding(.bottom, 10)
-            .accessibilityElement(children: .combine)
-            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-            .task(id: inviteCopied) {
-                guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
-                withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) { inviteCopied = 0 }
-            }
-        }
-    }
-
 
     /// Everyone on the team. Owners can open anyone to change their role or remove them; anyone
     /// can open themselves to leave.

@@ -846,11 +846,12 @@ struct FormGroup<Content: View>: View {
 /// Rows of controls (pickers, toggles, choices) in one white outlined card, split by `FormDivider`s.
 struct CardRows<Content: View>: View {
     @ViewBuilder let content: Content
+    @Environment(\.flatCards) private var flat
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         VStack(spacing: 0) { content }
             .background(Color.cardFill, in: shape)
-            .layeredShadow(shape)
+            .cardSurface(shape, flat: flat)
     }
 }
 

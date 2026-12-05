@@ -18,7 +18,7 @@ struct InviteCaretakerSheet: View {
         NavigationStack {
             Group {
                 if let sent, let phone = sent.phone {
-                    InviteReadyView(name: sent.trimmedName, phone: phone, petName: pet.name) { dismiss() }
+                    InviteReadyView(name: sent.trimmedName, phone: phone, pet: pet) { dismiss() }
                         .transition(.push(from: .trailing))
                 } else {
                     // The app's own cards on the page background instead of a system Form,
@@ -32,7 +32,11 @@ struct InviteCaretakerSheet: View {
             .navigationTitle(sent == nil ? "Invite to \(pet.name)'s team" : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if sent == nil {
+                if sent != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", icon: "cross") { dismiss() }
+                    }
+                } else {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", icon: "cross") { dismiss() }
                     }
@@ -178,19 +182,18 @@ func inviteMessage(name: String, petName: String) -> String {
 struct InviteReadyView: View {
     let name: String
     let phone: PhoneNumber
-    let petName: String
+    let pet: Pet
     var onDone: () -> Void
+
+    private var petName: String { pet.name }
+    private static let photoSize: CGFloat = 140
+    private static let badgeSize: CGFloat = 44
+    private static let ringWidth: CGFloat = 4
 
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            ZStack {
-                Circle().fill(Color.boubaOrange.opacity(0.15)).frame(width: 140, height: 140)
-                Image("envelope-open")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Color.boubaOrange)
-                    .symbolEffect(.bounce, options: .nonRepeating)
-            }
+            hero
             VStack(spacing: 8) {
                 Text("\(name) is invited!").boubaFont(.largeTitle)
                     .multilineTextAlignment(.center)
@@ -204,13 +207,45 @@ struct InviteReadyView: View {
 
             VStack(spacing: 12) {
                 TextInviteButton(name: name, phone: phone, petName: petName)
-                Button("Done", action: onDone)
-                    .font(.bouba(.callout, .semibold))
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
+                // Sized like Send text above, so the two read as a pair.
+                Button(action: onDone) {
+                    Text("Done")
+                        .font(.bouba(.title3))
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
             }
         }
         .padding(24)
+    }
+
+    /// The pet's photo with a green mail badge on its bottom right, sitting on the circle's edge.
+    private var hero: some View {
+        PetAvatar(pet: pet, size: Self.photoSize)
+            // The ring is a gap cut out of the photo, like the claimer badge on task icons, so the
+            // sheet behind shows through instead of a painted ring.
+            .mask {
+                Rectangle()
+                    .overlay(alignment: .bottomTrailing) {
+                        Circle()
+                            .frame(width: Self.badgeSize + Self.ringWidth * 2, height: Self.badgeSize + Self.ringWidth * 2)
+                            .offset(x: Self.ringWidth, y: Self.ringWidth)
+                            .blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Image("envelope-open")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.white)
+                    .frame(width: Self.badgeSize, height: Self.badgeSize)
+                    .background(Color.boubaGreen, in: Circle())
+                    .symbolEffect(.bounce, options: .nonRepeating)
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -241,8 +276,10 @@ struct TextInviteButton: View {
     }
 
     private var label: some View {
-        Label("Text \(name)", image: "message-line")
+        Text("Send text to \(name)")
             .font(.bouba(.title3))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(isPrimary ? Color.white : Color.primary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)

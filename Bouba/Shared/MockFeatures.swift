@@ -36,31 +36,53 @@ enum VetPermission: String, CaseIterable, Identifiable {
     }
 }
 
-/// Every vet permission as its own selectable card, in onboarding and the pet's edit sheet.
+/// Every vet permission as a row in one card, in onboarding and the pet's edit sheet.
 struct VetPermissionPicker: View {
     @Binding var selection: VetPermission
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        CardRows {
             ForEach(VetPermission.allCases) { p in
-                SelectionCard(isSelected: selection == p, radius: 18, padding: 14) {
-                    selection = p
-                } content: {
-                    HStack(spacing: 14) {
-                        Image(p.symbol)
-                            .font(.system(size: 20))
-                            .foregroundStyle(Color.boubaOrange)
-                            .frame(width: 30)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(p.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                            Text(p.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
-                                .multilineTextAlignment(.leading)
-                        }
-                    }
+                if p != VetPermission.allCases.first { FormDivider() }
+                VetPermissionRow(permission: p, isSelected: selection == p) {
+                    withAnimation(.boubaMoveOrFade) { selection = p }
                 }
             }
-            .boubaFeedback(.boubaSelect, trigger: selection)
         }
+    }
+}
+
+/// One vet permission in the picker card: empty circle when off, filled check when on.
+private struct VetPermissionRow: View {
+    let permission: VetPermission
+    let isSelected: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(permission.symbol)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color.boubaOrange)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(permission.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
+                    Text(permission.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(isSelected ? "check-circle" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(isSelected ? Color.boubaOrange : Color(.systemGray3))
+                    .instantSelection()
+            }
+            .formRow()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(InstantSelectStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        // Only the row that becomes selected plays it, so a change gives one haptic.
+        .boubaFeedback(trigger: isSelected) { _, new in new ? .boubaSelect : nil }
     }
 }
 
