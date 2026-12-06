@@ -33,6 +33,7 @@ public struct ID<Entity>: Hashable, Comparable, Codable, Sendable, CustomStringC
 public typealias PersonID = ID<Person>
 public typealias PetID = ID<Pet>
 public typealias TaskID = ID<CareTask>
+public typealias UpdateID = ID<PetUpdate>
 
 /// A task occurrence is keyed by its task and day, matching the table's primary key.
 public struct OccurrenceID: Hashable, Sendable {
