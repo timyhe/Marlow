@@ -194,6 +194,42 @@ struct SignedInToast: View {
     }
 }
 
+/// "Update sent" after posting an update, then gone on its own. Drawn like the sign-in toast.
+struct UpdateSentToast: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    var body: some View {
+        ZStack {
+            if shown {
+                HStack(spacing: 10) {
+                    Image("check-circle-line")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color.boubaGreen)
+                    Text("Update sent")
+                        .font(.bouba(.callout, .semibold))
+                        .lineLimit(1)
+                }
+                .padding(.leading, 12)
+                .padding(.trailing, 18)
+                .padding(.vertical, 12)
+                .glassEffect(.regular, in: .capsule)
+                .accessibilityElement(children: .combine)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
+            }
+        }
+        .task(id: store.updateSentToast) {
+            guard store.updateSentToast > 0 else { return }
+            // Let the sheet slide away first, so the toast isn't spent behind it.
+            guard (try? await Task.sleep(for: .seconds(0.4))) != nil else { return }
+            withAnimation(reduceMotion ? .boubaFade : .boubaToast) { shown = true }
+            guard (try? await Task.sleep(for: .seconds(2.5))) != nil else { return }
+            withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) { shown = false }
+        }
+    }
+}
+
 /// Shown for the moment it takes to find a stored session and load it: the orange dog in the middle of the page,
 /// drawn exactly as the system launch screen draws it (same image, same size, centered), so the two meet without a jump.
 private struct LaunchView: View {
@@ -309,6 +345,11 @@ struct MainTabView: View {
         .ignoresSafeArea(.container, edges: .bottom)
         .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: store.pet.id).solidSheet() }
         .sheet(isPresented: $showPostUpdate) { PostUpdateSheet().solidSheet() }
+        // Just above the tab bar, where Activity's completion toasts appear, on whichever tab it was posted from.
+        .overlay(alignment: .bottom) {
+            UpdateSentToast()
+                .padding(.bottom, TabBarMetrics.height + TabBarMetrics.inset + 10)
+        }
     }
 
     /// A tab's page. Under the custom bar, the system bar is hidden and the page keeps clear of the custom one.

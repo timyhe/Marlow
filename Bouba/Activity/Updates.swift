@@ -97,6 +97,7 @@ struct PostUpdateSheet: View {
         Task {
             do {
                 try await store.postUpdate(on: store.pet.id, text: text, mood: mood ?? "", photos: photos)
+                store.updateSentToast += 1
                 dismiss()
             } catch {
                 self.error = error.localizedDescription

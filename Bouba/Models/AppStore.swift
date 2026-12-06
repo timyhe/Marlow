@@ -54,6 +54,8 @@ final class AppStore {
     var accountToast = 0
     /// What the toast says: "Signed in" or "Signed out".
     var accountToastKind: AccountToastKind = .signedIn
+    /// Counts updates posted this session, so "Update sent" shows once each time. Zero hides it.
+    var updateSentToast = 0
 
     /// Light, dark or follow the system; set on the Me tab. Saved, so it survives relaunch.
     var appearance: AppAppearance = AppAppearance(rawValue: UserDefaults.standard.string(forKey: AppAppearance.storageKey) ?? "") ?? .system {
