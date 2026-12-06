@@ -10,3 +10,6 @@ xcuserdata/
 
 # Icon pipeline dependencies
 node_modules
+
+# Screenshots from BoubaUITests (attached to PRs, not committed)
+screenshots/

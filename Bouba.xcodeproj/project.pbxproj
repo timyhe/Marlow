@@ -11,11 +11,27 @@
 		B0BA00000000000000000102 /* PetCareCore in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA00000000000000000104 /* PetCareCore */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		B0BA00000000000000000207 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B0BA00000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B0BA00000000000000000006;
+			remoteInfo = Bouba;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		B0BA00000000000000000001 /* Bouba.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bouba.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0BA00000000000000000201 /* BoubaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BoubaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		B0BA00000000000000000202 /* BoubaUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BoubaUITests;
+			sourceTree = "<group>";
+		};
 		B0BA00000000000000000002 /* Bouba */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Bouba;
@@ -24,6 +40,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		B0BA00000000000000000203 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B0BA00000000000000000003 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -40,6 +63,7 @@
 			isa = PBXGroup;
 			children = (
 				B0BA00000000000000000002 /* Bouba */,
+				B0BA00000000000000000202 /* BoubaUITests */,
 				B0BA00000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -48,6 +72,7 @@
 			isa = PBXGroup;
 			children = (
 				B0BA00000000000000000001 /* Bouba.app */,
+				B0BA00000000000000000201 /* BoubaUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -55,6 +80,27 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		B0BA00000000000000000206 /* BoubaUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0BA0000000000000000020B /* Build configuration list for PBXNativeTarget "BoubaUITests" */;
+			buildPhases = (
+				B0BA00000000000000000205 /* Sources */,
+				B0BA00000000000000000203 /* Frameworks */,
+				B0BA00000000000000000204 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B0BA00000000000000000208 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B0BA00000000000000000202 /* BoubaUITests */,
+			);
+			name = BoubaUITests;
+			productName = BoubaUITests;
+			productReference = B0BA00000000000000000201 /* BoubaUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		B0BA00000000000000000006 /* Bouba */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = B0BA0000000000000000000B /* Build configuration list for PBXNativeTarget "Bouba" */;
@@ -92,6 +138,10 @@
 					B0BA00000000000000000006 = {
 						CreatedOnToolsVersion = 26.0;
 					};
+					B0BA00000000000000000206 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = B0BA00000000000000000006;
+					};
 				};
 			};
 			buildConfigurationList = B0BA0000000000000000000A /* Build configuration list for PBXProject "Bouba" */;
@@ -113,11 +163,19 @@
 			projectRoot = "";
 			targets = (
 				B0BA00000000000000000006 /* Bouba */,
+				B0BA00000000000000000206 /* BoubaUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		B0BA00000000000000000204 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B0BA00000000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -128,6 +186,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		B0BA00000000000000000205 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B0BA00000000000000000007 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -137,7 +202,47 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		B0BA00000000000000000208 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B0BA00000000000000000006 /* Bouba */;
+			targetProxy = B0BA00000000000000000207 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		B0BA00000000000000000209 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.bouba.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Bouba;
+			};
+			name = Debug;
+		};
+		B0BA0000000000000000020A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.bouba.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Bouba;
+			};
+			name = Release;
+		};
 		B0BA0000000000000000000C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -270,6 +375,15 @@
 			buildConfigurations = (
 				B0BA0000000000000000000E /* Debug */,
 				B0BA0000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B0BA0000000000000000020B /* Build configuration list for PBXNativeTarget "BoubaUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0BA00000000000000000209 /* Debug */,
+				B0BA0000000000000000020A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

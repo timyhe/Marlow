@@ -1,0 +1,144 @@
+import XCTest
+
+/// Walks the app and screenshots the screens PRs usually change, so reviewers can see a change without
+/// building it. Run with Product › Test (⌘U) on an iPhone simulator.
+///
+/// Each shot is saved as `screenshots/<name>.png` at the repo root (git-ignored) and attached to the test
+/// report. The tests run in name order and share one signed-in session (test owner +1 555-555-0103).
+/// Nothing is saved: editors are cancelled and no updates are posted.
+///
+/// To cover a new screen in a PR, add a `testNN_…` method that gets there and calls `snap(_:)`.
+final class ScreenshotTour: XCTestCase {
+    private let app = XCUIApplication()
+
+    /// The test owner. See CLAUDE.md for the test numbers; the code is always 111111.
+    private static let ownerNumber = "5555550103"
+
+    /// `screenshots/` next to this folder, on the Mac: the simulator can write there directly.
+    private static let outputDir: URL = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appendingPathComponent("screenshots", isDirectory: true)
+
+    override func setUp() {
+        continueAfterFailure = false
+        app.launch()
+    }
+
+    // MARK: - Tour
+
+    func test01_Welcome() {
+        signOutIfNeeded()
+        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10))
+        snap("01-welcome")
+    }
+
+    func test02_PhoneEntry() {
+        signOutIfNeeded()
+        app.buttons["Continue"].tapWhenReady()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText(Self.ownerNumber)
+        snap("02-phone-entry")
+        // Double-tap selects part of the number, to show the highlight lines up with the digits.
+        field.doubleTap()
+        snap("03-phone-selection")
+        signIn(fromPhoneScreen: true)
+    }
+
+    func test10_Activity() {
+        signInIfNeeded()
+        snap("10-activity")
+    }
+
+    func test11_UpdatesSheet() {
+        signInIfNeeded()
+        // The bell: "Updates" once #46 is in, "Notifications" before.
+        let bell = app.buttons["Updates"].exists ? app.buttons["Updates"] : app.buttons["Notifications"]
+        bell.tapWhenReady()
+        snap("11-updates-sheet")
+        app.swipeDown(velocity: .fast)
+    }
+
+    func test12_TaskDetail() {
+        signInIfNeeded()
+        let task = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' details'")).firstMatch
+        task.tapWhenReady()
+        snap("12-task-detail")
+        app.swipeDown(velocity: .fast)
+    }
+
+    func test13_NewTaskEditor() {
+        signInIfNeeded()
+        app.buttons["Add"].tapWhenReady()
+        app.buttons["Add a task"].tapWhenReady()
+        // A new task starts as food: its time card (Time sensitive) and amount (number + unit).
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 10))
+        snap("13-new-task-editor")
+        let unit = app.buttons["Unit"]
+        if unit.waitForExistence(timeout: 3) {
+            unit.tap()
+            snap("14-amount-units")
+            // Closes the menu without picking.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        }
+        app.buttons["Cancel"].tapWhenReady()
+    }
+
+    // MARK: - Helpers
+
+    /// Saves what's on screen as `screenshots/<name>.png` and attaches it to the report.
+    private func snap(_ name: String) {
+        // Let springs and sheets settle.
+        Thread.sleep(forTimeInterval: 1.2)
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        do {
+            try FileManager.default.createDirectory(at: Self.outputDir, withIntermediateDirectories: true)
+            try shot.pngRepresentation.write(to: Self.outputDir.appendingPathComponent("\(name).png"))
+        } catch {
+            // The attachment in the test report still has it.
+            print("ScreenshotTour: couldn't write \(name).png: \(error)")
+        }
+    }
+
+    private var isSignedIn: Bool { app.buttons["Me"].waitForExistence(timeout: 5) }
+
+    private func signOutIfNeeded() {
+        guard isSignedIn else { return }
+        app.buttons["Me"].tap()
+        app.buttons["Sign out"].tapWhenReady()
+        app.alerts.buttons["Sign out"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10))
+    }
+
+    private func signInIfNeeded() {
+        guard !isSignedIn else { return }
+        app.buttons["Continue"].tapWhenReady()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText(Self.ownerNumber)
+        signIn(fromPhoneScreen: true)
+    }
+
+    /// From the phone screen with the number typed: sends the code, enters it, and waits for the app.
+    private func signIn(fromPhoneScreen: Bool) {
+        app.buttons["Send code"].tapWhenReady()
+        // The code field is hidden and takes the keyboard on its own.
+        Thread.sleep(forTimeInterval: 1.5)
+        app.typeText("111111")
+        XCTAssertTrue(app.buttons["Me"].waitForExistence(timeout: 20), "Didn't reach the app after the code")
+    }
+}
+
+private extension XCUIElement {
+    func tapWhenReady(timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(waitForExistence(timeout: timeout), "\(self) never appeared", file: file, line: line)
+        tap()
+    }
+}
