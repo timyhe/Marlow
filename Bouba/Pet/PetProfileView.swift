@@ -209,8 +209,8 @@ struct PetProfileView: View {
             }
             if store.isOwner {
                 HStack(spacing: 10) {
-                    headerButton("Edit pet", icon: "pencil") { showEdit = true }
                     headerButton("Share invite", icon: "envelope-open") { showInvite = true }
+                    headerButton("Edit pet", icon: "pencil") { showEdit = true }
                 }
             }
         }

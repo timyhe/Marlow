@@ -160,7 +160,7 @@ struct MeView: View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 14) {
                 if store.mockSharedHome.isEmpty {
-                    row("Add address, entry and Wi-Fi", icon: "house", badge: "plus-circle") { showEditHome = true }
+                    row("Add address, entry and Wi-Fi", icon: "door-open") { showEditHome = true }
                 } else {
                     HomeAccessRows(home: store.mockSharedHome)
                     Hairline()
