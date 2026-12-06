@@ -108,6 +108,11 @@ struct TaskDetailSheet: View {
                 CompletionNoteSheet(taskID: taskID, day: day).solidSheet()
             }
         }
+        // A schedule change (here or by someone else) that takes the task off this day drops its
+        // card from the routine, so the sheet goes with it rather than offering work the server refuses.
+        .onChange(of: store.task(taskID)?.isScheduled(on: day)) { _, scheduled in
+            if scheduled == false { dismiss() }
+        }
         .presentationDetents(detents)
         .presentationDragIndicator(.visible)
     }
