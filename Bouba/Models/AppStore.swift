@@ -215,6 +215,10 @@ final class AppStore {
     private var changesTask: Task<Void, Never>?
 
     private func followAccount() async {
+        #if DEBUG
+        // UI tests (BoubaUITests) start some runs signed out, for the welcome and sign-in screens.
+        if ProcessInfo.processInfo.arguments.contains("-uiTestSignedOut") { await backend.signOut() }
+        #endif
         for await phone in backend.accountChanges() {
             if let phone {
                 guard phone != accountPhone else { continue }   // a token refresh
