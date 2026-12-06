@@ -152,6 +152,9 @@ private struct TaskDetailBody: View {
     var onWriteNote: () -> Void = {}
     @State private var confirmUndo = false
     @State private var lightbox: LightboxItem?
+    /// Sheets for the manual time action and its audit details.
+    @State private var showTimeInfo = false
+    @State private var editingTime = false
     /// "I'll do it" and the "on it" banner share one frame, so claiming grows the button into the banner.
     /// Mark complete and the green "Done" banner do the same.
     @Namespace private var claimMorph
@@ -261,9 +264,26 @@ private struct TaskDetailBody: View {
                         Image("check-circle")
                             .foregroundStyle(Color.boubaGreen)
                             .symbolEffect(.bounce, options: .nonRepeating, value: completedPop)
-                        Text("Done by \(by == me ? "you" : store.person(by)?.displayName ?? "someone")\(occurrence.completedAt.map { " at \($0.timeString)" } ?? "")")
-                            .font(.bouba(.subhead, .semibold))
-                            .foregroundStyle(Color.onGreenTint)
+                        HStack(spacing: 6) {
+                            Text("Done by \(by == me ? "you" : store.person(by)?.displayName ?? "someone")\(occurrence.completedAt.map { " at \($0.timeString)" } ?? "")")
+                                .font(.bouba(.subhead, .semibold))
+                                .foregroundStyle(Color.onGreenTint)
+                            if occurrence.isTimeEdited {
+                            Button {
+                                showTimeInfo = true
+                            } label: {
+                                Image("info")
+                                    .font(.system(size: 12, weight: .regular))
+                                    .foregroundStyle(Color.onGreenTint.opacity(0.72))
+                                    .frame(width: 22, height: 22)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityLabel("Time set by hand")
+                            }
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         Spacer(minLength: 0)
                     }
                     if !occurrence.note.isEmpty {
@@ -272,12 +292,24 @@ private struct TaskDetailBody: View {
                             .foregroundStyle(Color.onGreenTint)
                     }
                     CompletionDetailView(occurrence: occurrence)
-                    HStack(spacing: 8) {
+                    FlowLayout(spacing: 4, verticalSpacing: 6) {
                         if by == me {
-                            Button(occurrence.hasDetails ? "Edit photo or note" : "Add photo or note") { onWriteNote() }
+                            Button { onWriteNote() } label: {
+                                Text(occurrence.hasDetails ? "Edit details" : "Add details")
+                                    .fixedSize(horizontal: true, vertical: false)
+                            }
+                        }
+                        if by == me && !occurrence.isTimeEdited {
+                            Button { editingTime = true } label: {
+                                Text("Edit time")
+                                    .fixedSize(horizontal: true, vertical: false)
+                            }
                         }
                         if store.canUndo(occurrence, petID: pet.id) {
-                            Button("Mark as not done") { confirmUndo = true }
+                            Button { confirmUndo = true } label: {
+                                Text("Not done")
+                                    .fixedSize(horizontal: true, vertical: false)
+                            }
                                 // On the button, so the confirmation points at it rather than at the sheet.
                                 .confirmationDialog("Mark \(task.title) as not done?", isPresented: $confirmUndo,
                                                     titleVisibility: .visible) {
@@ -293,6 +325,14 @@ private struct TaskDetailBody: View {
                 }
                 .padding(14)
                 .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .sheet(isPresented: $editingTime) {
+                    CompletionTimeSheet(task: task, day: day, pet: pet, current: occurrence.completedAt ?? Date())
+                        .solidSheet()
+                }
+                .sheet(isPresented: $showTimeInfo) {
+                    CompletionTimeInfoSheet(task: task, day: day, occurrence: occurrence, by: by, me: me)
+                        .solidSheet()
+                }
                 .matchedGeometryEffect(id: "complete", in: claimMorph)
                 .transition(claimTransition)
             } else {
@@ -829,5 +869,141 @@ struct CompletionNoteSheet: View {
         // with no Add button, which felt abrupt next to the update sheet's picker.
         EditablePhotoGrid(photos: $photos, emptyTitle: "Add photos")
             .padding(.vertical, 6)
+    }
+}
+
+extension TaskDetailBody {
+    /// "Andrew changed the done time at 9:14 PM." Said for owners and the team, so a time that was
+    /// fixed later reads as a correction rather than when the box was ticked.
+    fileprivate func timeEditedMessage(_ occurrence: TaskOccurrence, by: PersonID, me: PersonID?) -> String {
+        let who = by == me ? "You" : store.person(by)?.displayName ?? "Someone"
+        guard let edited = occurrence.completedTimeEditedAt else { return "" }
+        let when = Calendar.current.isDateInToday(edited) ? edited.timeString : "\(edited.relativeDay) at \(edited.timeString)"
+        return "\(who) changed the done time at \(when). It was ticked off later than it was done."
+    }
+}
+
+// MARK: - Completion time sheets
+
+/// For a task ticked off late: when it was actually done, on the task's day and not in the future.
+/// Saved as set by hand, so the team can see the time was changed.
+private struct CompletionTimeSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let task: CareTask
+    let day: LocalDate
+    let pet: Pet
+    @State private var time: Date
+    @State private var isSaving = false
+
+    init(task: CareTask, day: LocalDate, pet: Pet, current: Date) {
+        self.task = task
+        self.day = day
+        self.pet = pet
+        _time = State(initialValue: current)
+    }
+
+    /// The task's day in the pet's time zone, up to now if that's today.
+    private var range: ClosedRange<Date> {
+        let start = day.start(in: pet.zone)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = pet.zone
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        let end = min(Date(), nextDay.addingTimeInterval(-60))
+        return start...max(start, end)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 4) {
+                DatePicker("Done at", selection: $time, in: range, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .environment(\.timeZone, pet.zone)
+                Text("Everyone on \(pet.name)'s team will see that the time was changed.")
+                    .font(.boubaSecondary(.footnote))
+                    .foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+            }
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+            .navigationTitle("When was it done?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", icon: "cross") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", icon: "check") {
+                        guard !isSaving else { return }
+                        let boundedTime = min(max(time, range.lowerBound), range.upperBound)
+                        Task {
+                            isSaving = true
+                            let saved = await store.setCompletionTime(boundedTime, task: task.id, on: day)
+                            isSaving = false
+                            if saved { dismiss() }
+                        }
+                    }
+                    .tint(Color.boubaOrange)
+                    .disabled(isSaving)
+                }
+            }
+        }
+        .presentationDetents([.height(340)])
+    }
+}
+
+private struct CompletionTimeInfoSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let task: CareTask
+    let day: LocalDate
+    let occurrence: TaskOccurrence
+    let by: PersonID
+    let me: PersonID?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                Text("\(by == me ? "You" : store.person(by)?.displayName ?? "Someone") set the time manually.")
+                    .font(.bouba(.body, .semibold))
+                    .multilineTextAlignment(.center)
+                if let actual = occurrence.actualCompletedAt {
+                    Text("It was actually marked as complete at \(actual.formatted(date: .omitted, time: .shortened)).")
+                        .font(.boubaSecondary(.callout))
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                } else {
+                    Text("The original completion time isn't available for this older time change.")
+                        .font(.boubaSecondary(.callout))
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    Task {
+                        await store.resetCompletionTime(task.id, on: day)
+                        dismiss()
+                    }
+                } label: {
+                    Text("Reset to actual time")
+                        .font(.bouba(.body, .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                }
+                .buttonStyle(.glass)
+                .disabled(occurrence.actualCompletedAt == nil)
+            }
+            .padding(24)
+            .navigationTitle("Time set manually")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", icon: "cross") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.height(280)])
     }
 }

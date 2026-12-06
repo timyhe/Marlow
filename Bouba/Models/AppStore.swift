@@ -434,6 +434,35 @@ final class AppStore {
         }
     }
 
+    /// Changes when a task you completed was done, for when it was ticked off late. Marked as edited,
+    /// so the team can see the time was set by hand.
+    @discardableResult
+    func setCompletionTime(_ time: Date, task: TaskID, on day: LocalDate) async -> Bool {
+        let id = OccurrenceID(taskID: task, day: day)
+        return await write {
+            setOccurrence(id) {
+                if $0.actualCompletedAt == nil { $0.actualCompletedAt = $0.completedAt }
+                $0.completedAt = time
+                $0.completedTimeEditedAt = Date()
+            }
+        } _: {
+            try await self.backend.setCompletionTime(time, on: id)
+        }
+    }
+
+    func resetCompletionTime(_ task: TaskID, on day: LocalDate) async {
+        let id = OccurrenceID(taskID: task, day: day)
+        await write {
+            setOccurrence(id) {
+                if let actual = $0.actualCompletedAt { $0.completedAt = actual }
+                $0.completedTimeEditedAt = nil
+                $0.actualCompletedAt = nil
+            }
+        } _: {
+            try await self.backend.resetCompletionTime(on: id)
+        }
+    }
+
     func undoCompletion(_ task: TaskID, on day: LocalDate) async {
         let id = OccurrenceID(taskID: task, day: day)
         let photos = occurrences[id]?.photoPaths ?? []

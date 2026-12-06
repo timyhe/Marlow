@@ -277,6 +277,17 @@ final class Backend: Sendable {
         try await call("set_completion_details", params)
     }
 
+    /// Changes when a task you completed was done (set_completion_time, migration 0006).
+    func setCompletionTime(_ time: Date, on occurrence: OccurrenceID) async throws {
+        var params = Self.occurrenceParams(occurrence)
+        params["completed_at"] = .string(ISO8601DateFormatter().string(from: time))
+        try await call("set_completion_time", params)
+    }
+
+    func resetCompletionTime(on occurrence: OccurrenceID) async throws {
+        try await call("reset_completion_time", Self.occurrenceParams(occurrence))
+    }
+
     func undoCompletion(_ occurrence: OccurrenceID) async throws {
         try await call("undo_completion", Self.occurrenceParams(occurrence))
     }
@@ -437,6 +448,8 @@ struct BackendError: LocalizedError, Equatable {
         case "already_claimed": "Someone else is already on it."
         case "not_claimed": "Nobody is on that task anymore."
         case "not_completed": "That task isn't completed anymore."
+        case "future_time": "That time hasn't happened yet."
+        case "wrong_day": "Pick a time on the day the task was for."
         case "not_allowed": "Only the person who did it, or an owner, can change that."
         case "invalid_time_zone", "invalid_notes", "invalid_routine", "invalid_photo_path", "invalid_contacts":
             "Something about that didn't save. Try again."
