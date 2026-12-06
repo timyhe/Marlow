@@ -257,6 +257,7 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
 /// Picked photos in a grid: tap one to open it in the lightbox, tap its × to remove it, and a
 /// last tile to add more. Photos load as spinner tiles once the picker's Add button closes it.
 struct EditablePhotoGrid: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Binding var photos: [Photo]
     var maxCount: Int = 3
     var emptyTitle: String = "Add photos"
@@ -266,6 +267,9 @@ struct EditablePhotoGrid: View {
     @State private var showingPicker = false
     /// The picker's own selection, kept in step with `photos`.
     @State private var items: [PhotosPickerItem] = []
+    /// Apply picker results after its native confirmation sheet has finished dismissing. Updating
+    /// the empty tile to the photo grid during that transition makes Photos' first dismissal jump.
+    @State private var appliedItems: [PhotosPickerItem] = []
     /// Which photo each picker item became.
     @State private var photoForItem: [PhotosPickerItem: String] = [:]
     /// Items still loading, shown as spinner tiles.
@@ -280,26 +284,26 @@ struct EditablePhotoGrid: View {
         return max(1, maxCount - (photos.count - fromPicker))
     }
 
+    private var isEmpty: Bool { photos.isEmpty && loading.isEmpty }
+
     var body: some View {
-        Group {
-            if photos.isEmpty && loading.isEmpty {
+        LazyVGrid(columns: isEmpty ? [GridItem(.flexible())] : grid, spacing: 8) {
+            if isEmpty {
                 Button { showingPicker = true } label: { emptyTile }
                     .buttonStyle(PressableStyle())
             } else {
-                LazyVGrid(columns: grid, spacing: 8) {
-                    ForEach(Array(photos.enumerated()), id: \.element.id) { i, photo in
-                        photoCell(photo, index: i)
-                    }
-                    ForEach(loading, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color.fieldFill)
-                            .frame(height: cellHeight)
-                            .overlay { ProgressView() }
-                    }
-                    if photos.count + loading.count < maxCount {
-                        Button { showingPicker = true } label: { addTile }
-                            .buttonStyle(PressableStyle())
-                    }
+                ForEach(Array(photos.enumerated()), id: \.element.id) { i, photo in
+                    photoCell(photo, index: i)
+                }
+                ForEach(loading, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.fieldFill)
+                        .frame(height: cellHeight)
+                        .overlay { ProgressView() }
+                }
+                if photos.count + loading.count < maxCount {
+                    Button { showingPicker = true } label: { addTile }
+                        .buttonStyle(PressableStyle())
                 }
             }
         }
@@ -308,8 +312,18 @@ struct EditablePhotoGrid: View {
         // and a picker attached to a tile that goes away is closed at once, with no animation.
         .photosPicker(isPresented: $showingPicker, selection: $items, maxSelectionCount: pickerLimit,
                       selectionBehavior: .ordered, matching: .images, photoLibrary: .shared())
+        // The Photos picker uses the view's tint for its numbered selection marks.
+        .tint(colorScheme == .dark ? Color.black : Color.boubaOrange)
         .photoLightbox($lightbox)
-        .onChange(of: items) { old, new in sync(from: old, to: new) }
+        .onChange(of: showingPicker) { _, showing in
+            guard !showing else { return }
+            let old = appliedItems
+            let new = items
+            appliedItems = new
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                sync(from: old, to: new)
+            }
+        }
     }
 
     private func photoCell(_ photo: Photo, index: Int) -> some View {
@@ -329,11 +343,11 @@ struct EditablePhotoGrid: View {
         .overlay(alignment: .topTrailing) {
             Button { remove(photo) } label: {
                 Image("cross")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(width: 24, height: 24)
-                    .background(.white, in: Circle())
-                    // Lifts the white circle off light photos.
+                    .font(.system(size: 14, weight: .heavy))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 28, height: 28)
+                    .background(Color.black, in: Circle())
+                    // design-check: allow (user requested white X on black remove control)
                     .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
                     .padding(6)
                     // A bigger hit area than the 24pt circle.
