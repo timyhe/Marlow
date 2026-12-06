@@ -18,7 +18,7 @@ struct InviteCaretakerSheet: View {
         NavigationStack {
             Group {
                 if let sent, let phone = sent.phone {
-                    InviteReadyView(name: sent.trimmedName, phone: phone, pet: pet) { dismiss() }
+                    InviteReadyView(name: sent.trimmedName, phone: phone, role: sent.role, pet: pet) { dismiss() }
                         .transition(.push(from: .trailing))
                 } else {
                     // The app's own cards on the page background instead of a system Form,
@@ -118,7 +118,11 @@ struct InviteFormSections: View {
         FormCard("Role") {
             ForEach(Role.choices, id: \.self) { role in
                 if role != Role.choices.first { FormDivider() }
-                RoleRow(role: role, isSelected: form.role == role) {
+                RoleRow(role: role, petName: petName, isSelected: form.role == role) {
+                    // Picking a role is done with the fields, so the keyboard goes away.
+                    nameFocused = false
+                    phoneFocused = false
+                    dismissKeyboard()
                     withAnimation(.boubaMoveOrFade) { form.role = role }
                 }
             }
@@ -147,6 +151,7 @@ struct InviteFormSections: View {
 /// One role in a Role card: empty circle when off, filled check when on.
 struct RoleRow: View {
     let role: Role
+    let petName: String
     let isSelected: Bool
     var action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
@@ -160,7 +165,7 @@ struct RoleRow: View {
                     .frame(width: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(role.inviteLabel).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                    Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                    Text(role.inviteDetail(petName: petName)).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
@@ -189,6 +194,7 @@ func inviteMessage(name: String, petName: String) -> String {
 struct InviteReadyView: View {
     let name: String
     let phone: PhoneNumber
+    let role: Role
     let pet: Pet
     var onDone: () -> Void
 
@@ -202,9 +208,9 @@ struct InviteReadyView: View {
             Spacer()
             hero
             VStack(spacing: 8) {
-                Text("\(name) is invited!").boubaFont(.largeTitle)
+                Text("\(name) has been invited to be a \(role.inviteLabel.lowercased())!").boubaFont(.largeTitle)
                     .multilineTextAlignment(.center)
-                Text("When they sign in to Bouba with \(phone.formatted), they'll meet \(petName) and see everything you've set up.")
+                Text("When they sign in or sign up with \(phone.formatted), they'll be added to \(petName)'s profile and see everything you've set up.")
                     .font(.boubaSecondary(.body))
                     .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
@@ -213,8 +219,8 @@ struct InviteReadyView: View {
             Spacer()
 
             VStack(spacing: 12) {
-                TextInviteButton(name: name, phone: phone, petName: petName, title: "Share invite")
-                // Sized like Share invite above, so the two read as a pair.
+                TextInviteButton(name: name, phone: phone, petName: petName, title: "Send them a text")
+                // Sized like the text button above, so the two read as a pair.
                 Button(action: onDone) {
                     Text("Done")
                         .font(.bouba(.title3))
@@ -394,7 +400,7 @@ struct MemberSheet: View {
                          ? Text("\(pet.name) always needs an owner. Make someone else an owner first.") : nil) {
                     ForEach(Role.choices, id: \.self) { role in
                         if role != Role.choices.first { FormDivider() }
-                        RoleRow(role: role, isSelected: member.role == role) {
+                        RoleRow(role: role, petName: pet.name, isSelected: member.role == role) {
                             guard role != member.role else { return }
                             Task { await store.setRole(role, of: member.id, on: petID) }
                         }
@@ -488,7 +494,7 @@ struct PhoneNumberField: UIViewRepresentable {
     @Binding var text: String
     /// Optional: follows the field's focus, and setting it true gives the field the keyboard.
     var isFocused: Binding<Bool>? = nil
-    var placeholder = "Phone, like \(PhoneFormat.example)"
+    var placeholder = "Phone number"
 
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
