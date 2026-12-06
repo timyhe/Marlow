@@ -1346,7 +1346,7 @@ struct TaskRow: View {
     var body: some View {
         // The whole row opens the task; the checkbox takes its own tap.
         Button(action: tap(onOpen)) {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 IconTile(kind: task.kind, size: Self.iconSize, claimer: claimer)
                 VStack(alignment: .leading, spacing: 0) {
                     // A step above the time line below it, so the title leads the row.
@@ -1380,8 +1380,8 @@ struct TaskRow: View {
                     .geometryGroup()
             }
             .padding(.leading, 16)
-            .padding(.trailing, 6)
-            .padding(.vertical, 12)
+            .padding(.trailing, 8)
+            .padding(.vertical, 16)
             // The list card's own fill, repeated so the row isn't see-through when the long-press menu lifts it out.
             .background(Color.cardFill)
             .contentShape(Rectangle())
