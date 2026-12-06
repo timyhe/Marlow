@@ -385,14 +385,14 @@ struct NameEntryView: View {
     var body: some View {
         OnboardingPage("What's your name?", subtitle: "It's how owners and sitters will see you.",
                        back: .action { focused = false; onBack() }, error: error) {
-            TextField("Your name", text: $name)
+            TextField("", text: $name)
                 .textContentType(.givenName)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
                 .focused($focused)
                 .submitLabel(.continue)
                 .onSubmit(save)
-                .font(.bouba(.title3))
+                .steadyField("Your name", isEmpty: name.isEmpty, style: .title3)
                 .fieldStyle()
         } footer: {
             PrimaryButton(title: "Continue", isLoading: saving, action: save)

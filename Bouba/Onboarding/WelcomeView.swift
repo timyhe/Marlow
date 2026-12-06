@@ -225,9 +225,10 @@ struct OrbitHero<Center: View>: View {
         TimelineView(.animation(paused: reduceMotion || clock.isPaused)) { context in
             let t = clock.time(at: context.date)
             ZStack {
-                ForEach([Self.innerRadius, Self.outerRadius], id: \.self) { r in
+                // 2pt rings: the inner one a shade darker, the outer one a shade lighter.
+                ForEach([(Self.innerRadius, 0.09), (Self.outerRadius, 0.045)], id: \.0) { r, opacity in
                     Circle()
-                        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                        .stroke(Color.primary.opacity(opacity), lineWidth: 2)
                         .frame(width: r * 2, height: r * 2)
                 }
 

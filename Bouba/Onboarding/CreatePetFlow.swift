@@ -629,13 +629,13 @@ struct CreatePetFlow: View {
         VStack(alignment: .leading, spacing: 24) {
             title("What's their name?")
 
-            TextField("Name", text: $name)
+            TextField("", text: $name)
                 .textInputAutocapitalization(.words)
                 .focused($focusedField, equals: .name)
                 .submitLabel(.next)
                 .onSubmit { if !primaryDisabled { advance() } }
                 // Big like the phone number field, since it's the one thing this step asks for.
-                .font(.bouba(.title3))
+                .steadyField("Name", isEmpty: name.isEmpty, style: .title3)
                 .fieldStyle()
                 .id(Field.name)
         }
