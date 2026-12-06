@@ -761,16 +761,14 @@ struct CreatePetFlow: View {
 
     private var sizeStep: some View {
         VStack(alignment: .leading, spacing: 24) {
-            HStack(alignment: .firstTextBaseline) {
-                title("How big is \(displayName)?")
-                if species == .dog || species == .cat {
-                    Spacer(minLength: 12)
-                    Picker("Units", selection: $weightUnit) {
-                        ForEach(WeightUnit.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
+            title("How big is \(displayName)?")
+
+            if species == .dog || species == .cat {
+                Picker("Units", selection: $weightUnit) {
+                    ForEach(WeightUnit.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: .infinity)
             }
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {

@@ -91,6 +91,14 @@ extension PetSize {
 enum WeightUnit: String, CaseIterable {
     case lb, kg
 
+    /// The label on the size step's unit switch.
+    var label: String {
+        switch self {
+        case .lb: "Imperial (lbs)"
+        case .kg: "Metric (kg)"
+        }
+    }
+
     static var local: WeightUnit { Locale.current.measurementSystem == .us ? .lb : .kg }
 }
 
