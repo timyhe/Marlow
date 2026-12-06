@@ -683,6 +683,9 @@ struct CreatePetFlow: View {
                     }
                 }
                 .fieldStyle()
+                // The whole field focuses the search, not just the line of text inside its padding.
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .onTapGesture { focusedField = .breedSearch }
                 .id(Field.breedSearch)
 
                 if breedResults.isEmpty {
