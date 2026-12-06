@@ -146,7 +146,6 @@ struct PetAvatarSheet: View {
             Hairline()
             row("Choose photo", icon: "photos") { showLibrary = true }
             Hairline()
-            // MOCK DATA: a picked color is kept on this phone only (MockPetColors).
             row("Change color", icon: "drop", opens: true) { setShowingColor(true) }
         }
         .rowCard(bottom: 10)

@@ -73,24 +73,22 @@ struct CreatePetFlow: View {
     /// What's typed in the breed step's search field.
     @State private var breedQuery = ""
     @State private var photo: UIImage?
-    /// MOCK DATA: the avatar color picked on the photo step, an index into `Pet.palette`
-    /// Kept in MockPetColors on this phone once the pet exists, not in Supabase.
+    /// The avatar color picked on the photo step, an index into `Pet.palette`.
     @State private var avatarColor = 0
     @State private var showAvatarSheet = false
     @State private var routine: Set<String> = []
     @State private var vetName = ""
     @State private var vetPhone = ""
-    /// MOCK DATA: saved to AppStore.mockVetPermissions once the pet exists, not to Supabase.
-    @State private var permission: VetPermission = .anytime
-    /// MOCK DATA: the note the owner "scanned", if any. Its answers fill in every step. Every scan
-    /// returns the same sample (NoteScanResult.sample) until a backend reads real notes.
+    @State private var permission: VetPermission = .callFirst
+    /// What was read from the owner's care notes, if they scanned any. It fills in every step.
     @State private var scan: NoteScanResult?
+    /// The note being read, on the scanning screen.
+    @State private var reading: PickedNote?
     @State private var showCamera = false
     @State private var noteCardPressed = false
     @State private var showNotePhotos = false
     @State private var notePhotoItem: PhotosPickerItem?
     @State private var showNoteFiles = false
-    @State private var showScanner = false
     @State private var invite = InviteForm()
     /// Set once the pet is saved, which happens on the invite step (an invite needs the pet).
     /// After that there's no going back to change what was saved.
@@ -242,53 +240,57 @@ struct CreatePetFlow: View {
         }
         .onChange(of: invite) { error = nil }
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { _ in startScan() }
+            CameraPicker { startScan(.image($0)) }
                 .ignoresSafeArea()
         }
         .photosPicker(isPresented: $showNotePhotos, selection: $notePhotoItem, matching: .images)
         .onChange(of: notePhotoItem) { _, item in
-            guard item != nil else { return }
+            guard let item else { return }
             notePhotoItem = nil
-            startScan()
+            Task {
+                guard let data = try? await item.loadTransferable(type: Data.self),
+                      let image = UIImage(data: data) else { return }
+                startScan(.image(image))
+            }
         }
         .fileImporter(isPresented: $showNoteFiles, allowedContentTypes: [.image, .pdf, .plainText, .rtf]) { result in
-            if case .success = result { startScan() }
+            if case .success(let url) = result { startScan(.file(url)) }
         }
-        .fullScreenCover(isPresented: $showScanner) {
-            NoteScanView(onCancel: { showScanner = false }) { result in
+        .fullScreenCover(item: $reading) { picked in
+            NoteScanView(note: picked.note, onCancel: { reading = nil }) { result in
                 apply(result)
-                showScanner = false
+                reading = nil
             }
         }
     }
 
     /// The routine options on the routine step: what the note said, or the usual ones for the species.
     private var routineOptions: [RoutineSuggestion] {
-        if let scan, scan.species == species { return scan.routine }
+        if let scan, scan.species == species, !scan.routine.isEmpty { return scan.routine }
         return RoutineSuggestion.forSpecies(species)
     }
 
     /// Opens the scanning screen once the picker has finished sliding away, so the two don't collide.
-    private func startScan() {
+    private func startScan(_ picked: CareNote) {
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(0.45))
-            showScanner = true
+            reading = PickedNote(note: picked)
         }
     }
 
-    /// Fills every step from the scanned note, then lands on the routine so the owner can check it.
+    /// Fills every step from the scanned note, then lands on the routine so the owner can check it, or
+    /// on the name if the note didn't give one.
     private func apply(_ result: NoteScanResult) {
         scan = result
         species = result.species
-        routine = Set(result.routine.filter(\.selectedByDefault).map(\.id))
         name = result.name
         breed = result.breed
-        birth = BirthDate(yearsAgo: result.age, knowingDay: true)
-        if result.size != .unknown { size = result.size }
+        if let noted = result.age { birth = BirthDate(yearsAgo: noted, knowingDay: true) }
+        if let noted = result.size { size = noted }
         vetName = result.vetName
         vetPhone = result.vetPhone
-        permission = result.permission
-        go(to: StepID.routine)
+        routine = Set(routineOptions.filter(\.selectedByDefault).map(\.id))
+        go(to: result.name.isEmpty ? 1 : StepID.routine)
     }
 
     /// The new pet and the invited number, once the invite is sent and the share step is showing.
@@ -448,15 +450,13 @@ struct CreatePetFlow: View {
             mustNotEat: scan?.species == species ? scan?.mustNotEat ?? [] : [],
             medical: scan?.species == species ? scan?.medical ?? "" : "", notes: [],
             vetClinic: vetName.trimmingCharacters(in: .whitespaces), vetPhone: vetPhone.trimmingCharacters(in: .whitespaces),
-            vetAddress: "", createdAt: Date())
+            vetAddress: "", createdAt: Date(), color: PetColor.palette[avatarColor], vetPermission: permission)
         let id = try await store.createPet(pet, routine: suggestions.map {
             // Medication usually has to be on time, so it starts time sensitive.
             Backend.NewTask(kind: $0.kind, title: $0.title, instructions: "", dueTime: $0.time,
-                            timeSensitive: $0.kind == .medication)
+                            amount: $0.amount, timeSensitive: $0.kind == .medication)
         }, photo: photo)
         createdPetID = id
-        MockPetColors.picked[id] = avatarColor
-        if HiddenFeature.vetPermission { store.mockVetPermissions[id] = permission }
         return id
     }
 
@@ -578,7 +578,7 @@ struct CreatePetFlow: View {
             }
             .boubaFeedback(.boubaSelect, trigger: species)
 
-            if HiddenFeature.noteScanner {
+            if NoteReader.isAvailable {
             // The whole card opens the menu, which comes out of the chevron on the right, so the card stays in view.
             HeldPress(isPressed: noteCardPressed) { shown in
                 HStack(alignment: .top, spacing: 14) {
@@ -797,7 +797,7 @@ struct CreatePetFlow: View {
                                 .instantSelection()
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.title).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                                Text(s.time.timeString)
+                                Text([s.time.timeString, s.amount].filter { !$0.isEmpty }.joined(separator: " · "))
                                     .font(.boubaSecondary(.callout))
                                     .foregroundStyle(Color.textSecondary)
                             }
@@ -837,16 +837,14 @@ struct CreatePetFlow: View {
 
     private var emergencyStep: some View {
         VStack(alignment: .leading, spacing: 22) {
-            title("Just in case", Text("Caretakers can open this anytime from Emergency info on the Activity screen."))
+            title("Just in case", Text("Caretakers can open this anytime from Emergency info."))
 
             VStack(spacing: 10) {
                 TextField("Vet clinic", text: $vetName).fieldStyle()
                 TextField("Vet phone", text: $vetPhone).keyboardType(.phonePad).fieldStyle()
             }
 
-            if HiddenFeature.vetPermission {
-                VetPermissionPicker(selection: $permission)
-            }
+            VetPermissionPicker(selection: $permission)
         }
     }
 

@@ -293,8 +293,6 @@ struct MainTabView: View {
                         .init(title: store.pet.name, symbol: petSymbol, tag: 1),
                         .init(title: "Me", symbol: "person-circle", tag: 2),
                     ]) {
-                        // Owners choose between adding a task and posting an update; sitters post an update.
-                        // Posting is MOCK DATA for now (see PostUpdateSheet).
                         TabActionButton(isMenuOpen: $actionMenuOpen, onAddTask: addTask, onPostUpdate: { showPostUpdate = true })
                     }
                     .overlay { if store.activityCalendarOpen { calendarDim } }
@@ -380,7 +378,8 @@ struct MainTabView: View {
     }
 }
 
-/// The primary action beside the tab bar, in orange glass: an owner adds a task to the routine.
+/// The primary action beside the tab bar, in orange glass: post an update, and for those who can, add
+/// a task or check in. With only one thing to do, the button does it.
 struct TabActionButton: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -390,19 +389,12 @@ struct TabActionButton: View {
 
     static var size: CGFloat { TabBarMetrics.height }
 
+    private var canAddTask: Bool { store.canEditTasks(of: store.pet.id) }
+    /// An owner asked this sitter to say when they arrive and leave.
+    private var checksIn: Bool { !store.isOwner && store.relation(store.me?.id, on: store.pet.id)?.checkInOut == true }
+
     var body: some View {
-        if store.isOwner && !HiddenFeature.postUpdates {
-            // With posting hidden, the + adds a task in one tap, as on main.
-            Button {
-                Haptics.play(.boubaPrimary)
-                onAddTask()
-            } label: {
-                face("plus", label: "Add a task")
-            }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.circle)
-            .tint(Color.boubaOrange)
-        } else if store.isOwner {
+        if canAddTask || checksIn {
             Button {
                 Haptics.play(.boubaPrimary)
                 withAnimation(menuAnimation(opening: !isMenuOpen)) { isMenuOpen.toggle() }
@@ -424,7 +416,7 @@ struct TabActionButton: View {
                         .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
                 }
             }
-        } else if HiddenFeature.postUpdates {
+        } else {
             Button {
                 Haptics.play(.boubaPrimary)
                 onPostUpdate()
@@ -445,8 +437,19 @@ struct TabActionButton: View {
     private var menu: some View {
         VStack(alignment: .leading, spacing: 0) {
             menuRow("Post an update", icon: "paper-plane-line", action: onPostUpdate)
-            Divider().padding(.horizontal, 16)
-            menuRow("Add a task", icon: "clipboard-line", action: onAddTask)
+            if canAddTask {
+                Divider().padding(.horizontal, 16)
+                menuRow("Add a task", icon: "clipboard-line", action: onAddTask)
+            }
+            if checksIn {
+                let petID = store.pet.id
+                let isIn = store.isCheckedIn(on: petID)
+                Divider().padding(.horizontal, 16)
+                menuRow(isIn ? "Check out" : "Check in", icon: isIn ? "door-closed-line" : "door-open-line") {
+                    Haptics.play(.boubaPrimary)
+                    Task { await store.toggleCheckIn(on: petID) }
+                }
+            }
         }
         .padding(.vertical, 6)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))

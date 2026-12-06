@@ -152,9 +152,8 @@ struct VerifyCodeView: View {
     @Environment(AppStore.self) private var store
     let phone: PhoneNumber
     @Binding var path: [OnboardingRoute]
-    /// MOCK: set when confirming a new number from Edit profile. No backend can change the number
-    /// yet, so the code isn't checked or sent: any 6 digits run this instead of signing in.
-    var onMockVerified: (() -> Void)? = nil
+    /// Set when confirming a new number from Edit profile instead of signing in; runs once it's changed.
+    var changingPhone: (() -> Void)? = nil
 
     @State private var code = ""
     @State private var verifying = false
@@ -172,7 +171,7 @@ struct VerifyCodeView: View {
 
     var body: some View {
         OnboardingPage(title: Text("Enter the code"), subtitle: Text("Sent to \(phone.formatted)"),
-                       back: onMockVerified == nil ? .pop : .system, error: error) {
+                       back: changingPhone == nil ? .pop : .system, error: error) {
             ZStack {
                 // Hidden field drives the boxes and supports SMS autofill. UIKit underneath: a
                 // SwiftUI field fed six digits in a burst (as autofill does) sometimes never
@@ -206,9 +205,11 @@ struct VerifyCodeView: View {
                         secondsLeft = 30
                         code = ""
                         error = nil
-                        guard onMockVerified == nil else { return }
                         Task {
-                            do { try await store.sendCode(to: phone) }
+                            do {
+                                if changingPhone == nil { try await store.sendCode(to: phone) }
+                                else { try await store.requestPhoneChange(to: phone) }
+                            }
                             catch { self.error = error.localizedDescription }
                         }
                     }
@@ -264,16 +265,13 @@ struct VerifyCodeView: View {
         guard !verifying, code.count == length else { return }
         verifying = true
         error = nil
-        if let onMockVerified {
-            Task {
-                try? await Task.sleep(for: .seconds(0.8))
-                // Stays in the verifying state through the pop, so the button doesn't flash orange.
-                onMockVerified()
-            }
-            return
-        }
         Task {
             do {
+                if let changingPhone {
+                    try await store.confirmPhoneChange(to: phone, code: code)
+                    changingPhone()
+                    return   // stays verifying through the pop, so the button doesn't flash orange
+                }
                 try await store.verify(phone, code: code)
                 Haptics.play(.boubaPrimary)
                 // Someone with pets goes straight in; everyone else confirms their name first.

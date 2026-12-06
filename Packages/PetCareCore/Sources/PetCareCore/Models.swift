@@ -175,11 +175,11 @@ public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
     public var completedAt: Date?
     public var note: String
     public var answer: String        // a one-tap answer, such as "Ate it all"
-    public var photoPath: String?
+    public var photoPaths: [String]  // up to three
 
     public init(taskID: TaskID, day: LocalDate, claimedBy: PersonID?, claimedAt: Date?,
                 completedBy: PersonID?, completedAt: Date?, note: String,
-                answer: String = "", photoPath: String? = nil) {
+                answer: String = "", photoPaths: [String] = []) {
         self.taskID = taskID
         self.day = day
         self.claimedBy = claimedBy
@@ -188,7 +188,7 @@ public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
         self.completedAt = completedAt
         self.note = note
         self.answer = answer
-        self.photoPath = photoPath
+        self.photoPaths = photoPaths
     }
 }
 
@@ -286,7 +286,7 @@ public enum Repeats: String, DatabaseEnum, CaseIterable {
 }
 
 public enum PetColor: String, DatabaseEnum, CaseIterable {
-    case unknown, orange, pink, purple, blue, teal, green
+    case unknown, orange, pink, purple, blue, teal, green, red, yellow, indigo, brown
 }
 
 /// What a caretaker may do if the pet seems unwell.

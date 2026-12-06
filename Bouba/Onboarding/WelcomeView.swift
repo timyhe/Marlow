@@ -312,6 +312,12 @@ struct RoleChoiceView: View {
     var body: some View {
         OnboardingPage("How will you\nuse Bouba?") {
             VStack(spacing: 16) {
+                if store.hasEndedStay {
+                    Text("Your dates as a pet sitter are over, so you no longer see that pet. Its owner can add more days.")
+                        .font(.boubaSecondary(.callout))
+                        .foregroundStyle(Color.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 choice(.owner, symbol: "house", title: "I have a pet",
                        detail: "Set up a profile and then invite people to help.")
                 choice(.caretaker, symbol: "heart", title: "I'm caring for a pet",

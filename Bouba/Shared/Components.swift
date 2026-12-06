@@ -247,8 +247,10 @@ struct ChangePop<Value: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: 1.0, trigger: value) { view, scale in
-            view.scaleEffect(reduceMotion ? 1 : scale)
+        // Read here: the animator's content closure can't touch the view's environment.
+        let still = reduceMotion
+        return content.keyframeAnimator(initialValue: 1.0, trigger: value) { view, scale in
+            view.scaleEffect(still ? 1 : scale)
         } keyframes: { _ in
             CubicKeyframe(0.92, duration: 0.07)
             CubicKeyframe(1.05, duration: 0.1)
@@ -401,7 +403,7 @@ struct PetAvatar: View {
     var picked: UIImage? = nil
 
     init(pet: Pet, size: CGFloat = 56, cornerRadius: CGFloat? = nil, picked: UIImage? = nil) {
-        self.init(photoPath: pet.photoPath, species: pet.species, color: pet.color, size: size,
+        self.init(photoPath: pet.photoPath, species: pet.species, color: pet.avatarColor, size: size,
                   cornerRadius: cornerRadius, picked: picked)
     }
 
@@ -769,8 +771,9 @@ struct FlowLayout: Layout {
 // MARK: - Phone helper
 
 func telURL(_ phone: String) -> URL? {
-    URL(string: "tel:\(phone.filter(\.isNumber))")
+    URL(string: "tel:\(phone.filter { $0.isNumber || $0 == "+" })")
 }
+
 
 // MARK: - Card outline
 

@@ -103,36 +103,24 @@ enum WeightUnit: String, CaseIterable {
 }
 
 extension Pet {
-    /// Avatar colors. A pet's is picked from its id, so it's the same on every phone. New colors go on the end,
-    /// since a picked color is kept as its index; `paletteOrder` sets the order they're offered in.
-    static let palette: [Color] = [
-        .boubaOrange,
-        BoubaPalette.pink,
-        BoubaPalette.purple,
-        BoubaPalette.blue,
-        BoubaPalette.teal,
-        BoubaPalette.green,
-        BoubaPalette.red,
-        BoubaPalette.yellow,
-        BoubaPalette.indigo,
-        BoubaPalette.brown,
-    ]
+    /// Avatar colors, in the order of `PetColor.palette`. A pet without a picked color gets one from
+    /// its id, so it's the same on every phone. `paletteOrder` sets the order they're offered in.
+    static let palette: [Color] = PetColor.palette.map(\.swatch)
 
-    static let paletteNames = ["Orange", "Pink", "Purple", "Blue", "Teal", "Green", "Red", "Yellow", "Indigo", "Brown"]
+    static let paletteNames = PetColor.palette.map(\.name)
 
     /// The palette round the color wheel, for showing as swatches.
     static let paletteOrder = [6, 0, 7, 5, 4, 3, 8, 2, 1, 9]
 
-    /// Where this pet's color sits in `palette`.
-    var paletteIndex: Int {
-        // MOCK DATA: a color picked on this phone (see MockPetColors).
-        if let picked = MockPetColors.picked[id], Self.palette.indices.contains(picked) {
-            return picked
-        }
-        return Int(id.rawValue.uuid.0) % Self.palette.count
+    /// Where this pet's color sits in `palette`: the one picked for it, or one from its id.
+    var paletteIndex: Int { Self.paletteIndex(color, id: id) }
+
+    static func paletteIndex(_ color: PetColor?, id: PetID) -> Int {
+        color.flatMap { PetColor.palette.firstIndex(of: $0) } ?? Int(id.rawValue.uuid.0) % palette.count
     }
 
-    var color: Color { Self.palette[paletteIndex] }
+    /// The color behind a pet without a photo.
+    var avatarColor: Color { Self.palette[paletteIndex] }
 
     var ageYears: Int { age(on: Date()) }
 
@@ -151,6 +139,84 @@ extension Pet {
     static func day(for date: Date) -> LocalDate { LocalDate(date, in: .current) }
 
     var today: LocalDate { LocalDate(Date(), in: zone) }
+}
+
+extension PetColor {
+    /// Every color, in the order a pet's color from its id is picked. New colors go on the end, so
+    /// existing pets keep theirs.
+    static let palette: [PetColor] = [.orange, .pink, .purple, .blue, .teal, .green, .red, .yellow, .indigo, .brown]
+
+    var swatch: Color {
+        switch self {
+        case .orange, .unknown: .boubaOrange
+        case .pink: BoubaPalette.pink
+        case .purple: BoubaPalette.purple
+        case .blue: BoubaPalette.blue
+        case .teal: BoubaPalette.teal
+        case .green: BoubaPalette.green
+        case .red: BoubaPalette.red
+        case .yellow: BoubaPalette.yellow
+        case .indigo: BoubaPalette.indigo
+        case .brown: BoubaPalette.brown
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .orange, .unknown: "Orange"
+        case .pink: "Pink"
+        case .purple: "Purple"
+        case .blue: "Blue"
+        case .teal: "Teal"
+        case .green: "Green"
+        case .red: "Red"
+        case .yellow: "Yellow"
+        case .indigo: "Indigo"
+        case .brown: "Brown"
+        }
+    }
+}
+
+extension VetPermission {
+    static let choices: [VetPermission] = [.anytime, .callFirst, .emergencyOnly]
+
+    var label: String {
+        switch self {
+        case .anytime: "Take to the vet anytime"
+        case .callFirst, .unknown: "Call me first"
+        case .emergencyOnly: "Emergencies only"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .anytime: "You don't need to ask before taking them in."
+        case .callFirst, .unknown: "Reach the owner before any vet visit."
+        case .emergencyOnly: "Only go without asking if it's urgent."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .anytime: "shield-check"
+        case .callFirst, .unknown: "phone-ringing"
+        case .emergencyOnly: "siren"
+        }
+    }
+}
+
+extension HomeAccess {
+    static var fields: [WritableKeyPath<HomeAccess, String>] {
+        [\.address, \.entry, \.code, \.wifiName, \.wifiPassword, \.notes]
+    }
+
+    var isEmpty: Bool { Self.fields.allSatisfy { self[keyPath: $0].isEmpty } }
+
+    var trimmed: HomeAccess {
+        var result = self
+        for f in Self.fields { result[keyPath: f] = result[keyPath: f].trimmingCharacters(in: .whitespacesAndNewlines) }
+        return result
+    }
 }
 
 // MARK: - Tasks
@@ -215,6 +281,24 @@ extension TaskKind {
         case .treat: BoubaPalette.pink
         case .grooming: BoubaPalette.periwinkle
         case .custom, .unknown: Color(.systemGray)
+        }
+    }
+}
+
+extension TaskKind {
+    /// One-tap answers a caretaker can attach when completing.
+    var quickOptions: [String] {
+        switch self {
+        case .food: return ["Ate it all", "Ate some", "Didn't eat"]
+        case .water: return ["Refilled", "Cleaned bowl"]
+        case .medication: return ["Given", "Hidden in food", "Refused"]
+        case .bathroom: return ["Pee", "Poop", "Both", "Nothing"]
+        case .walk: return ["15 min", "30 min", "45 min", "1 hr"]
+        case .play: return ["10 min", "20 min", "30 min"]
+        case .litter: return ["Scooped", "Full change"]
+        case .treat: return ["1 treat", "2 treats"]
+        case .grooming: return ["Brushed", "Nails", "Bath"]
+        case .custom, .unknown: return []
         }
     }
 }
@@ -326,6 +410,78 @@ extension Person {
     var color: Color {
         let colors: [Color] = [.purple, .pink, .teal, .indigo, .mint, .blue, .boubaOrange]
         return colors[Int(id.rawValue.uuid.0) % colors.count]
+    }
+}
+
+// MARK: - Sitters
+
+/// The days a sitter looks after a pet, first and last included.
+struct Stay: Hashable {
+    var start: LocalDate
+    var end: LocalDate
+
+    static var `default`: Stay {
+        Stay(start: Pet.day(for: Date()), end: Pet.day(for: Date().adding(days: 3)))
+    }
+
+    func contains(_ day: Date) -> Bool { start <= Pet.day(for: day) && Pet.day(for: day) <= end }
+
+    var summary: String { start == end ? start.date.shortDay : "\(start.date.shortDay) – \(end.date.shortDay)" }
+}
+
+/// A sitter's dates, what they're asked to do, and what they may see and change.
+struct SitterTerms: Equatable {
+    /// Nil when they help with no end date.
+    var stay: Stay?
+    var notifyOnComplete = true
+    var photoFrequency: PhotoFrequency = .daily
+    var checkInOut = false
+    var canEditTasks = false
+    var seesHome = true
+}
+
+extension PetRelation {
+    var stay: Stay? {
+        guard let startsOn, let endsOn else { return nil }
+        return Stay(start: startsOn, end: endsOn)
+    }
+
+    var terms: SitterTerms {
+        SitterTerms(stay: stay, notifyOnComplete: notifyOnComplete, photoFrequency: photoFrequency,
+                    checkInOut: checkInOut, canEditTasks: canEditTasks, seesHome: seesHome)
+    }
+
+    mutating func apply(_ terms: SitterTerms) {
+        startsOn = terms.stay?.start
+        endsOn = terms.stay?.end
+        notifyOnComplete = terms.notifyOnComplete
+        photoFrequency = terms.photoFrequency
+        checkInOut = terms.checkInOut
+        canEditTasks = terms.canEditTasks
+        seesHome = terms.seesHome
+    }
+}
+
+extension PhotoFrequency {
+    static let choices: [PhotoFrequency] = [.none, .daily, .everyVisit, .lots]
+
+    var label: String {
+        switch self {
+        case .none, .unknown: "Not needed"
+        case .daily: "Once a day"
+        case .everyVisit: "Every visit"
+        case .lots: "As many as possible!"
+        }
+    }
+
+    /// What a sitter is told, after "would like photos". Nil when none are asked for.
+    var request: String? {
+        switch self {
+        case .none, .unknown: nil
+        case .daily: "once a day"
+        case .everyVisit: "every visit"
+        case .lots: "as often as you can"
+        }
     }
 }
 

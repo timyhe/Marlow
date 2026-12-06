@@ -50,15 +50,14 @@ struct PetProfileView: View {
                         }
                     }
 
-                    // MOCK DATA: on this phone only (AppStore.mockHome), so only the owner who typed it sees it.
-                    let home = store.mockHome(for: pet.id)
-                    if HiddenFeature.homeAccess, store.isOwner && !home.isEmpty {
+                    // Only there for people allowed to see it.
+                    if let home = store.homes[pet.id], !home.isEmpty {
                         InfoCard(title: "") {
                             HomeAccessRows(home: home)
                         }
                     }
 
-                    if hasVetInfo(pet) || (HiddenFeature.vetPermission && store.mockVetPermissions[pet.id] != nil) {
+                    if hasVetInfo(pet) || pet.vetPermission != nil {
                         InfoCard(title: "") {
                             if !pet.vetClinic.isEmpty {
                                 KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
@@ -69,8 +68,7 @@ struct PetProfileView: View {
                             if !pet.vetAddress.isEmpty {
                                 KeyValueRow(symbol: "map-pin", label: "Vet address", value: pet.vetAddress, copyable: true)
                             }
-                            // MOCK DATA: on this phone only (AppStore.mockVetPermissions).
-                            if HiddenFeature.vetPermission, let permission = store.mockVetPermissions[pet.id] {
+                            if let permission = pet.vetPermission {
                                 VStack(alignment: .leading, spacing: 6) {
                                     KeyValueRow(symbol: permission.symbol, label: "If something's wrong", value: permission.label)
                                 }
@@ -116,14 +114,14 @@ struct PetProfileView: View {
     }
 
     private func hasVetInfo(_ pet: Pet) -> Bool {
-        ![pet.vetClinic, pet.vetPhone, pet.vetAddress, pet.medical].allSatisfy(\.isEmpty)
+        pet.vetPermission != nil || ![pet.vetClinic, pet.vetPhone, pet.vetAddress, pet.medical].allSatisfy(\.isEmpty)
     }
 
     /// Whether any of the info cards above shows.
     private func hasAnyInfo(_ pet: Pet) -> Bool {
         !pet.notes.isEmpty || !pet.mustNotEat.isEmpty || hasVetInfo(pet)
-            || (HiddenFeature.homeAccess && store.isOwner && !store.mockHome(for: pet.id).isEmpty)
-            || (HiddenFeature.vetPermission && store.mockVetPermissions[pet.id] != nil)
+            || !(store.homes[pet.id]?.isEmpty ?? true)
+            || pet.vetPermission != nil
     }
 
     /// In place of the info cards when there's nothing in them: a note with a question mark on its corner, and for an
@@ -261,8 +259,7 @@ struct PetProfileView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(isMe ? "\(member.person.displayName) (you)" : member.person.displayName)
                                 .font(.bouba(.callout, .semibold))
-                            // MOCK DATA: a sitter's dates show beside their role (AppStore.mockStays).
-                            Text([member.role.label, store.mockStay(of: member, on: pet.id)?.summary]
+                            Text([member.role.label, member.relation.stay?.summary]
                                     .compactMap { $0 }.joined(separator: " · "))
                                 .font(.boubaSecondary(.subhead))
                                 .foregroundStyle(Color.textSecondary)
@@ -270,6 +267,8 @@ struct PetProfileView: View {
                         Spacer()
                         if !member.isJoined {
                             StatusBadge(text: "Invited")
+                        } else if member.relation.hasEnded(on: pet.today) {
+                            StatusBadge(text: "Ended", tint: .textSecondary, textColor: .textSecondary)
                         }
                         if canOpen {
                             Image("chevron-right")
@@ -311,19 +310,15 @@ struct EditPetSheet: View {
     /// Notes in the form, each with an id so rows animate in and out cleanly.
     @State private var notes: [EditableNote]
     @State private var photo: UIImage?
-    /// MOCK DATA: the avatar color, an index into `Pet.palette`, kept in MockPetColors on this phone
-    /// (not saved to Supabase).
+    /// The avatar color, an index into `Pet.palette`.
     @State private var color: Int
     private let originalColor: Int
     @State private var showAvatarSheet = false
     @State private var showBreedSheet = false
-    /// MOCK DATA: saved to AppStore.mockVetPermissions on this phone, not to Supabase.
-    @State private var permission: VetPermission = .callFirst
-    @State private var loadedPermission = false
-    /// MOCK DATA: this pet's Getting in details, saved to AppStore.mockPetHomes on this phone only.
-    @State private var home = HomeAccess()
-    /// MOCK DATA: emergency contacts besides the owners, saved to AppStore.mockContacts.
-    @State private var contacts: [MockContact] = []
+    @State private var loaded = false
+    /// This pet's Getting in details, and what they were when the sheet opened.
+    @State private var home: HomeAccess
+    @State private var originalHome: HomeAccess
     /// The pages pushed in the sheet, so it can open straight onto one (Emergency info's Add info).
     @State private var path: [InfoPage]
 
@@ -344,15 +339,19 @@ struct EditPetSheet: View {
         originalBirth = BirthDate(pet.bornOn)
         _color = State(initialValue: pet.paletteIndex)
         originalColor = pet.paletteIndex
+        _home = State(initialValue: HomeAccess(petID: pet.id))
+        _originalHome = State(initialValue: HomeAccess(petID: pet.id))
     }
 
-    /// Once, so scrolling the picker out of view and back doesn't undo a change.
-    private func loadPermission() {
-        guard !loadedPermission else { return }
-        loadedPermission = true
-        permission = store.mockVetPermissions[draft.id] ?? .callFirst
-        home = store.mockHome(for: draft.id)
-        contacts = store.mockContacts[draft.id] ?? []
+    /// Reads what the sheet edits beyond the pet itself, once.
+    private func loadDetails() {
+        guard !loaded else { return }
+        loaded = true
+        let saved = store.homes[draft.id] ?? HomeAccess(petID: draft.id)
+        home = saved
+        originalHome = saved
+        // Every pet has a vet permission in the picker, starting on Call me first.
+        if draft.vetPermission == nil || draft.vetPermission == .unknown { draft.vetPermission = .callFirst }
     }
 
     var body: some View {
@@ -386,7 +385,7 @@ struct EditPetSheet: View {
                     // 16pt below the species card, tighter than the form's 24pt section gap.
                     .padding(.top, -8)
             }
-            .onAppear(perform: loadPermission)
+            .onAppear(perform: loadDetails)
             // A breed belongs to one species, so a new species starts with none.
             .onChange(of: draft.species) { draft.breed = "" }
             .navigationTitle("Edit \(draft.name)")
@@ -402,8 +401,7 @@ struct EditPetSheet: View {
                 }
             }
             .navigationDestination(for: InfoPage.self) { page in
-                InfoPageView(page: page, draft: $draft, notes: $notes, home: $home,
-                             permission: $permission, contacts: $contacts)
+                InfoPageView(page: page, draft: $draft, notes: $notes, home: $home)
                     .navigationTitle(page.title)
                     .navigationBarTitleDisplayMode(.inline)
                     // The same check as the main page: saves everything and closes the sheet.
@@ -471,11 +469,8 @@ struct EditPetSheet: View {
             pageRow(.about, value: filledNotes == 0 ? nil : "\(filledNotes)")
             Hairline()
             pageRow(.mustNotEat, value: draft.mustNotEat.isEmpty ? nil : "\(draft.mustNotEat.count)")
-            // MOCK DATA: on this phone only (AppStore.mockPetHomes over AppStore.mockSharedHome).
-            if HiddenFeature.homeAccess {
-                Hairline()
-                pageRow(.gettingIn)
-            }
+            Hairline()
+            pageRow(.gettingIn)
             Hairline()
             pageRow(.emergency)
         }
@@ -514,8 +509,6 @@ struct EditPetSheet: View {
         @Binding var draft: Pet
         @Binding var notes: [EditableNote]
         @Binding var home: HomeAccess
-        @Binding var permission: VetPermission
-        @Binding var contacts: [MockContact]
         @State private var newAvoid = ""
 
         var body: some View {
@@ -594,14 +587,11 @@ struct EditPetSheet: View {
                         TextField("Conditions, allergies, meds", text: $draft.medical, axis: .vertical)
                             .lineLimit(3...8)
                             .labeledField("Medical notes")
-                        if HiddenFeature.vetPermission {
-                            VetPermissionPicker(selection: $permission)
-                                .padding(.vertical, 6)
-                        }
+                        VetPermissionPicker(selection: Binding(get: { draft.vetPermission ?? .callFirst },
+                                                               set: { draft.vetPermission = $0 }))
+                            .padding(.vertical, 6)
                     }
-                    if HiddenFeature.emergencyContacts {
-                        EmergencyContactsFields(contacts: $contacts)
-                    }
+                    EmergencyContactsFields(contacts: $draft.contacts)
                 }
             }
         }
@@ -750,16 +740,19 @@ struct EditPetSheet: View {
         // Only a changed birthday is saved, so an untouched one keeps its exact day.
         if birth != originalBirth { pet.bornOn = birth.localDate }
         let photo = photo
-        if color != originalColor { MockPetColors.picked[pet.id] = color }
-        if HiddenFeature.vetPermission { store.mockVetPermissions[pet.id] = permission }
-        if HiddenFeature.homeAccess {
-            store.mockPetHomes[pet.id] = home.overrides(relativeTo: store.mockSharedHome)
-        }
-        if HiddenFeature.emergencyContacts {
-            store.mockContacts[pet.id] = contacts.isEmpty ? nil : contacts
-        }
+        // A color picked here is saved; an untouched one stays picked from the id.
+        if color != originalColor { pet.color = PetColor.palette[color] }
+        pet.contacts = pet.contacts
+            .map { PetContact(name: $0.name.trimmingCharacters(in: .whitespaces),
+                              relation: $0.relation.trimmingCharacters(in: .whitespaces),
+                              phone: $0.phone.trimmingCharacters(in: .whitespaces)) }
+            .filter { !$0.name.isEmpty || !$0.phone.isEmpty }
         dismiss()
-        Task { await store.updatePet(pet, photo: photo) }
+        let home = home.trimmed != originalHome.trimmed ? home.trimmed : nil
+        Task {
+            await store.updatePet(pet, photo: photo)
+            if let home { await store.saveHome(home) }
+        }
     }
 }
 

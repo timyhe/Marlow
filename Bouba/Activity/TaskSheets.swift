@@ -92,7 +92,7 @@ struct TaskDetailSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", icon: "cross") { dismiss() }
                 }
-                if let task = store.task(taskID), store.isOwner(of: task.petID) {
+                if let task = store.task(taskID), store.canEditTasks(of: task.petID) {
                     ToolbarItem(placement: .primaryAction) {
                         Button { editing = true } label: { Text("Edit").font(.bouba(.body, .medium)) }
                     }
@@ -197,11 +197,10 @@ private struct TaskDetailBody: View {
                 }
             }
 
-            let amount = HiddenFeature.taskAmount ? store.mockTaskAmounts[task.id] ?? "" : ""
-            if !amount.isEmpty || !task.instructions.isEmpty {
+            if !task.amount.isEmpty || !task.instructions.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    if !amount.isEmpty {
-                        KeyValueRow(symbol: "weight", label: "Amount", value: amount)
+                    if !task.amount.isEmpty {
+                        KeyValueRow(symbol: "weight", label: "Amount", value: task.amount)
                     }
                     if !task.instructions.isEmpty {
                         KeyValueRow(symbol: "quote", label: "How to", value: task.instructions)
@@ -210,7 +209,7 @@ private struct TaskDetailBody: View {
                 .staticCard()
             }
 
-            let photos = HiddenFeature.taskPhotos ? store.mockTaskPhotos[task.id] ?? [] : []
+            let photos = task.photoPaths.map(Photo.init(path:))
             if !photos.isEmpty {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
@@ -272,11 +271,10 @@ private struct TaskDetailBody: View {
                             .font(.boubaSecondary(.callout))
                             .foregroundStyle(Color.onGreenTint)
                     }
-                    MockCompletionDetailView(id: occurrence.id)
+                    CompletionDetailView(occurrence: occurrence)
                     HStack(spacing: 8) {
                         if by == me {
-                            Button(HiddenFeature.completionDetails ? "Add photo or note"
-                                   : occurrence.note.isEmpty ? "Add a note" : "Edit note") { onWriteNote() }
+                            Button(occurrence.hasDetails ? "Edit photo or note" : "Add photo or note") { onWriteNote() }
                         }
                         if store.canUndo(occurrence, petID: pet.id) {
                             Button("Mark as not done") { confirmUndo = true }
@@ -373,7 +371,7 @@ struct CompletionRow: View {
                 Text(occurrence.note.isEmpty ? "\(when.relativeDay) at \(when.timeString)" : occurrence.note)
                     .font(.boubaSecondary(.callout))
                     .foregroundStyle(Color.textSecondary)
-                MockCompletionDetailView(id: occurrence.id, photoSize: 72)
+                CompletionDetailView(occurrence: occurrence, photoSize: 72)
                     .padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -381,14 +379,52 @@ struct CompletionRow: View {
     }
 }
 
+extension TaskOccurrence {
+    var hasDetails: Bool { !note.isEmpty || !answer.isEmpty || !photoPaths.isEmpty }
+}
+
+/// The quick answer and photos of a completion, if any, for the task sheet and the history rows.
+struct CompletionDetailView: View {
+    let occurrence: TaskOccurrence
+    var photoSize: CGFloat = 120
+    @State private var lightbox: LightboxItem?
+
+    var body: some View {
+        let photos = occurrence.photoPaths.map(Photo.init(path:))
+        if !occurrence.answer.isEmpty || !photos.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                if !occurrence.answer.isEmpty {
+                    Tag(text: occurrence.answer, color: .ink, fillOpacity: 0.06)
+                }
+                if !photos.isEmpty {
+                    HStack(spacing: 8) {
+                        ForEach(Array(photos.enumerated()), id: \.element.id) { i, photo in
+                            Button { lightbox = LightboxItem(photos: photos, index: i) } label: {
+                                PhotoView(photo: photo)
+                                    .frame(width: photoSize, height: photoSize)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityLabel("Photo \(i + 1) of \(photos.count)")
+                        }
+                    }
+                }
+            }
+            .photoLightbox($lightbox)
+        }
+    }
+}
+
 // MARK: - Task editor
 
-/// Adds a task to a pet's routine, or edits one. Owners only.
+/// Adds a task to a pet's routine, or edits one. For owners, and sitters they let.
 struct TaskEditorSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    private let taskID: TaskID?
+    /// The task being edited, as it was when the sheet opened; nil for a new one.
+    private let task: CareTask?
+    private var taskID: TaskID? { task?.id }
     private let petID: PetID
     var onDelete: (() -> Void)? = nil
 
@@ -396,7 +432,7 @@ struct TaskEditorSheet: View {
     @State private var title: String
     @State private var instructions: String
     @State private var time: Date
-    @State private var photos: [Photo] = []
+    @State private var photos: [Photo]
     @State private var loaded = false
     @State private var timeSensitive: Bool
     @State private var repeats: Repeats
@@ -404,13 +440,12 @@ struct TaskEditorSheet: View {
     @State private var weekday: Int
     /// One time: the day, in the pet's time zone.
     @State private var onceOn: LocalDate
-    /// MOCK DATA: the amount ("1 cup"), saved to AppStore.mockTaskAmounts on this phone only.
-    @State private var amount = ""
+    @State private var amount: String
     @State private var confirmDelete = false
     @State private var showKindPicker = false
 
     init(task: CareTask?, petID: PetID, onDelete: (() -> Void)? = nil) {
-        taskID = task?.id
+        self.task = task
         self.petID = petID
         self.onDelete = onDelete
         let kind = task?.kind ?? .food
@@ -419,6 +454,8 @@ struct TaskEditorSheet: View {
         _instructions = State(initialValue: task?.instructions ?? "")
         _time = State(initialValue: (task?.dueTime ?? TimeOfDay(hour: 9, minute: 0)).date)
         _timeSensitive = State(initialValue: task?.timeSensitive ?? false)
+        _amount = State(initialValue: task?.amount ?? "")
+        _photos = State(initialValue: task?.photoPaths.map { Photo(path: $0) } ?? [])
         let today = LocalDate(Date(), in: .current)
         _repeats = State(initialValue: task.map { $0.repeats == .unknown ? .daily : $0.repeats } ?? .daily)
         _weekday = State(initialValue: task?.weekday ?? today.isoWeekday)
@@ -463,11 +500,8 @@ struct TaskEditorSheet: View {
                     TextField("Walk, Breakfast…", text: $title).labeledField("Name")
                 }
 
-                // MOCK DATA: only on saved tasks, since a new task's id comes from the server.
-                if HiddenFeature.taskAmount, taskID != nil {
-                    FormGroup("") {
-                        TextField("1 cup, 30 min…", text: $amount).labeledField("Amount")
-                    }
+                FormGroup("") {
+                    TextField("1 cup, 30 min…", text: $amount).labeledField("Amount")
                 }
 
                 FormGroup("Instructions") {
@@ -476,12 +510,8 @@ struct TaskEditorSheet: View {
                         .fieldStyle()
                 }
 
-                // MOCK DATA: photos stay on this phone (AppStore.mockTaskPhotos), not in Supabase.
-                // A new task's photos are attached once the server has given it an id.
-                if HiddenFeature.taskPhotos {
-                    FormGroup("Photos") {
-                        EditablePhotoGrid(photos: $photos)
-                    }
+                FormGroup("Photos") {
+                    EditablePhotoGrid(photos: $photos)
                 }
 
                 if let taskID {
@@ -517,10 +547,6 @@ struct TaskEditorSheet: View {
                     onceOn = day
                     loaded = true
                 }
-                guard !loaded, let taskID else { return }
-                photos = store.mockTaskPhotos[taskID] ?? []
-                amount = store.mockTaskAmounts[taskID] ?? ""
-                loaded = true
             }
             .sheet(isPresented: $showKindPicker) {
                 TaskKindPickerSheet(kind: kind) { choice in
@@ -610,22 +636,14 @@ struct TaskEditorSheet: View {
     private func save() {
         let task = Backend.NewTask(kind: kind, title: trimmedTitle,
                                    instructions: instructions.trimmingCharacters(in: .whitespacesAndNewlines),
-                                   dueTime: TimeOfDay(time), timeSensitive: timeSensitive, repeats: repeats,
-                                   weekday: weekday, onceOn: onceOn)
-        if let taskID {
-            if HiddenFeature.taskPhotos { store.mockTaskPhotos[taskID] = photos.isEmpty ? nil : photos }
-            if HiddenFeature.taskAmount {
-                let amount = amount.trimmingCharacters(in: .whitespacesAndNewlines)
-                store.mockTaskAmounts[taskID] = amount.isEmpty ? nil : amount
-            }
-            Task { await store.updateTask(taskID, task) }
+                                   dueTime: TimeOfDay(time),
+                                   amount: amount.trimmingCharacters(in: .whitespacesAndNewlines),
+                                   timeSensitive: timeSensitive, repeats: repeats, weekday: weekday, onceOn: onceOn)
+        let photos = photos
+        if let old = self.task {
+            Task { await store.updateTask(old, task, photos: photos) }
         } else {
-            let photos = HiddenFeature.taskPhotos ? photos : []
-            Task {
-                if let id = await store.addTask(to: petID, task), !photos.isEmpty {
-                    store.mockTaskPhotos[id] = photos
-                }
-            }
+            Task { await store.addTask(to: petID, task, photos: photos) }
         }
         dismiss()
     }
@@ -729,9 +747,9 @@ private struct TaskKindPickerSheet: View {
     }
 }
 
-// MARK: - Note on a completion
+// MARK: - How a completion went
 
-/// A note on something you completed, like "Ate it all" or "Pulled a lot today".
+/// A quick answer, photo and note on something you completed, like "Ate it all" or "Pulled a lot today".
 struct CompletionNoteSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -739,23 +757,18 @@ struct CompletionNoteSheet: View {
     let day: LocalDate
 
     @State private var note = ""
-    @State private var loaded = false
-    @FocusState private var focused: Bool
-    /// MOCK DATA: a quick answer and photos, saved to AppStore.mockCompletionDetails on this phone only.
-    @State private var option: String?
+    @State private var answer = ""
     @State private var photos: [Photo] = []
+    @State private var loaded = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("How did it go?").font(.bouba(.body, .semibold))
-                if HiddenFeature.completionDetails {
-                    completionDetails
-                }
+                answerAndPhotos
                 TextField("Anything worth sharing?", text: $note, axis: .vertical).font(.alloInput)
                     .lineLimit(3...8)
-                    .focused($focused)
                     .fieldStyle()
                 Spacer()
             }
@@ -769,12 +782,10 @@ struct CompletionNoteSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", icon: "check") {
-                        if HiddenFeature.completionDetails {
-                            let id = OccurrenceID(taskID: taskID, day: day)
-                            store.mockCompletionDetails[id] = option == nil && photos.isEmpty ? nil
-                                : MockCompletionDetail(option: option, photos: photos)
+                        if let task = store.task(taskID) {
+                            let (note, answer, photos) = (note, answer, photos)
+                            Task { await store.setDetails(note: note, answer: answer, photos: photos, on: task, day: day) }
                         }
-                        Task { await store.setNote(note, on: taskID, day: day) }
                         dismiss()
                     }
                     .tint(Color.boubaOrange)
@@ -782,25 +793,23 @@ struct CompletionNoteSheet: View {
             }
             .onAppear {
                 guard !loaded else { return }
-                note = store.occurrence(taskID, on: day)?.note ?? ""
-                if let detail = store.mockCompletionDetails[OccurrenceID(taskID: taskID, day: day)] {
-                    option = detail.option
-                    photos = detail.photos
-                }
                 loaded = true
-                // The keyboard would cover the answers and photo, so only focus the note on its own.
-                focused = !HiddenFeature.completionDetails
+                guard let occurrence = store.occurrence(taskID, on: day) else { return }
+                note = occurrence.note
+                answer = occurrence.answer
+                photos = occurrence.photoPaths.map { Photo(path: $0) }
             }
         }
-        .presentationDetents(HiddenFeature.completionDetails ? [.large] : [.medium])
+        // The keyboard would cover the answers and photos, so the note isn't focused on open.
+        .presentationDetents([.large])
     }
 
-    /// MOCK DATA: the task's quick answers as chips, then up to three photos.
-    @ViewBuilder private var completionDetails: some View {
+    /// The task's quick answers as chips, then up to three photos.
+    @ViewBuilder private var answerAndPhotos: some View {
         if let options = store.task(taskID)?.kind.quickOptions, !options.isEmpty {
             FlowLayout {
                 ForEach(options, id: \.self) { o in
-                    Chip(label: o, isSelected: option == o) { option = option == o ? nil : o }
+                    Chip(label: o, isSelected: answer == o) { answer = answer == o ? "" : o }
                 }
             }
         }

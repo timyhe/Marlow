@@ -30,8 +30,8 @@ struct EmergencySheet: View {
     /// Nothing a sitter could use in an emergency: no vet, medical notes, foods to avoid or extra contacts.
     private func isEmpty(_ pet: Pet) -> Bool {
         !hasVet(pet) && pet.medical.isEmpty && pet.mustNotEat.isEmpty
-            && !(HiddenFeature.vetPermission && store.mockVetPermissions[pet.id] != nil)
-            && !(HiddenFeature.emergencyContacts && !(store.mockContacts[pet.id] ?? []).isEmpty)
+            && pet.vetPermission == nil
+            && pet.contacts.isEmpty
     }
 
     /// The red emergency square with a question mark on its corner, a line on what's missing,
@@ -109,13 +109,12 @@ struct EmergencySheet: View {
                         }
                     }
                 }
-                // MOCK DATA: on this phone only (AppStore.mockVetPermissions).
-                if HiddenFeature.vetPermission, let permission = store.mockVetPermissions[pet.id] {
+                if let permission = pet.vetPermission {
                     VetPermissionCard(permission: permission)
                 }
 
-                // MOCK DATA: contacts besides the owners (HiddenFeature.emergencyContacts).
-                EmergencyContactsCard(petID: pet.id)
+                // Contacts besides the owners: a neighbor, a backup sitter.
+                EmergencyContactsCard(contacts: pet.contacts)
 
                 // The pet's other owners, to reach if something's wrong.
                 let owners = store.team(of: pet.id).filter { $0.role == .owner && $0.isJoined && $0.id != store.me?.id }
