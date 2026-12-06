@@ -200,7 +200,7 @@ private struct TaskDetailBody: View {
             if !task.amount.isEmpty || !task.instructions.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     if !task.amount.isEmpty {
-                        KeyValueRow(symbol: "weight", label: "Amount", value: task.amount)
+                        KeyValueRow(symbol: task.kind.amountSymbol, label: "Amount", value: task.amount)
                     }
                     if !task.instructions.isEmpty {
                         KeyValueRow(symbol: "quote", label: "How to", value: task.instructions)
@@ -512,7 +512,8 @@ struct TaskEditorSheet: View {
                 }
 
                 FormGroup("") {
-                    TextField("1 cup, 30 min…", text: $amount).labeledField("Amount")
+                    // A number and a unit for the kind (cups for food, pills for meds), or free text.
+                    AmountField(kind: kind, amount: $amount)
                 }
 
                 FormGroup("Instructions") {
