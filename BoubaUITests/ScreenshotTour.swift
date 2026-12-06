@@ -22,6 +22,11 @@ final class ScreenshotTour: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+    }
+
+    /// Launches the app, signed out (welcome screen) or keeping the stored session.
+    private func launch(signedOut: Bool = false) {
+        app.launchArguments = signedOut ? ["-uiTestSignedOut"] : []
         app.launch()
     }
 
@@ -30,13 +35,13 @@ final class ScreenshotTour: XCTestCase {
     func test01_Welcome() {
         // A fresh run: drop the last run's failure notes.
         try? FileManager.default.removeItem(at: Self.outputDir.appendingPathComponent("failures.txt"))
-        signOutIfNeeded()
+        launch(signedOut: true)
         XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10))
         snap("01-welcome")
     }
 
     func test02_PhoneEntry() {
-        signOutIfNeeded()
+        launch(signedOut: true)
         app.buttons["Continue"].tapWhenReady()
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -50,6 +55,7 @@ final class ScreenshotTour: XCTestCase {
     }
 
     func test10_Activity() {
+        launch()
         signInIfNeeded()
         // Wait for the routine to load.
         _ = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' details'")).firstMatch.waitForExistence(timeout: 15)
@@ -57,6 +63,7 @@ final class ScreenshotTour: XCTestCase {
     }
 
     func test11_UpdatesSheet() {
+        launch()
         signInIfNeeded()
         // The bell: "Updates" once #46 is in, "Notifications" before.
         let bell = app.buttons["Updates"].exists ? app.buttons["Updates"] : app.buttons["Notifications"]
@@ -66,6 +73,7 @@ final class ScreenshotTour: XCTestCase {
     }
 
     func test12_TaskDetail() {
+        launch()
         signInIfNeeded()
         let task = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' details'")).firstMatch
         task.tapWhenReady()
@@ -74,6 +82,7 @@ final class ScreenshotTour: XCTestCase {
     }
 
     func test13_NewTaskEditor() {
+        launch()
         signInIfNeeded()
         app.buttons["Add"].tapWhenReady()
         app.buttons["Add a task"].tapWhenReady()
@@ -137,14 +146,6 @@ final class ScreenshotTour: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation
             .write(to: Self.outputDir.appendingPathComponent("FAIL-\(test).png"))
         super.record(issue)
-    }
-
-    private func signOutIfNeeded() {
-        guard isSignedIn else { return }
-        app.buttons["Me"].tap()
-        app.buttons["Sign out"].tapWhenReady()
-        app.alerts.buttons["Sign out"].tapWhenReady()
-        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10))
     }
 
     private func signInIfNeeded() {

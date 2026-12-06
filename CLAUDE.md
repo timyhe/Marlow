@@ -12,6 +12,12 @@ SwiftUI iOS app (iOS 26+) on Supabase. README.md explains features, folders, dat
 - Core tests: `swift test --package-path Packages/PetCareCore`
 - The debug panel (swipe in from the right edge) switches variants without code changes.
 
+## Screenshots for PRs
+- Every PR shows screenshots of the screens it changes. `BoubaUITests/ScreenshotTour.swift` takes them: ⌘U (Product › Test) on an iPhone simulator writes `screenshots/<name>.png` (git-ignored) and attaches them to the test report.
+- To cover a new screen, add a `testNN_…` method that gets there and calls `snap(_:)`. Never save anything to the backend from it: cancel editors, don't post.
+- Failures leave `screenshots/FAIL-<test>.png` and a line in `screenshots/failures.txt`.
+- Images go on the `pr-screenshots` branch (never merged) and are embedded in the PR description.
+
 ## Checking visual changes (keeps usage down)
 - Make every requested change first, build once, then take **one** screenshot of the affected screen. Don't screenshot between small edits.
 - Take another only if something looks wrong or the user asks. Prefer reading the layout as text over extra screenshots.
