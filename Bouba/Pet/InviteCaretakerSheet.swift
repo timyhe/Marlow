@@ -428,17 +428,18 @@ struct MemberSheet: View {
                     }
                     .buttonStyle(CardPressStyle())
                     .foregroundStyle(Color.dangerText)
+                    // On the button, so the confirmation points at it rather than at the sheet.
+                    .confirmationDialog(removeTitle(member, isMe: isMe, pet: pet) + "?", isPresented: $confirmRemove, titleVisibility: .visible) {
+                        Button(removeTitle(member, isMe: isMe, pet: pet), role: .destructive) {
+                            dismiss()
+                            Task { await store.remove(member.id, from: petID) }
+                        }
+                    } message: {
+                        Text(isMe ? "You'll stop seeing \(pet.name)'s routine. An owner can invite you back."
+                                  : "They'll stop seeing \(pet.name)'s routine. You can invite them again anytime.")
+                    }
                 }
             }
-        }
-        .confirmationDialog(removeTitle(member, isMe: isMe, pet: pet) + "?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button(removeTitle(member, isMe: isMe, pet: pet), role: .destructive) {
-                dismiss()
-                Task { await store.remove(member.id, from: petID) }
-            }
-        } message: {
-            Text(isMe ? "You'll stop seeing \(pet.name)'s routine. An owner can invite you back."
-                      : "They'll stop seeing \(pet.name)'s routine. You can invite them again anytime.")
         }
     }
 

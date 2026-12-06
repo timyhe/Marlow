@@ -194,6 +194,7 @@ struct NotificationsSheet: View {
                         row(n, isNew: !n.isMine && n.date > seenBefore)
                             .padding(.vertical, 2)
                             .listRowSeparator(n.id == notifications.first?.id ? .hidden : .automatic, edges: .top)
+                            .listRowSeparator(n.id == notifications.last?.id ? .hidden : .automatic, edges: .bottom)
                             .swipeActions {
                                 if let update = n.update, n.isMine || store.isOwner {
                                     Button("Delete", role: .destructive) {
