@@ -59,7 +59,7 @@ let occurrenceRow = #"""
 {"task_id":"9c2b8a7d-6e5f-4a3b-8c1d-0e9f8a7b6c01","day":"2026-11-30",
  "claimed_by":"0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a02","claimed_at":"2026-11-30T13:01:00.5+00:00",
  "completed_by":"0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a02","completed_at":"2026-11-30T13:20:45.654321+00:00",
- "note":"Slowly today","answer":"Ate it all","photo_path":"care/5e1a7b2c/done.jpg"}
+ "note":"Slowly today","answer":"Ate it all","photo_paths":["care/5e1a7b2c/done.jpg"]}
 """#
 
 let homeRow = #"""
@@ -90,8 +90,10 @@ func migrationSQL() throws -> String {
 }
 
 /// The values a `check (column in (...))` constraint allows.
-func sqlValues(of column: String) throws -> [String] {
-    let match = try #require(try migrationSQL().firstMatch(of: try Regex("check \\(\(column) in\\s*\\(([^)]*)\\)")))
+/// `latest` takes the last definition instead, for a check a later migration replaced.
+func sqlValues(of column: String, latest: Bool = false) throws -> [String] {
+    let matches = try migrationSQL().matches(of: try Regex("check \\(\(column) in\\s*\\(([^)]*)\\)"))
+    let match = try #require(latest ? matches.last : matches.first)
     let list = try #require(match.output[1].substring)
     return list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(["'"])) }
 }
@@ -107,10 +109,16 @@ func sqlColumns(of table: String) throws -> [String] {
         .map { $0.trimmingCharacters(in: .whitespaces) }
         .filter { line in !["check", "primary key", "--", "("].contains { line.hasPrefix($0) } }
         .map { String($0.prefix { !$0.isWhitespace }) }
-    let added = sql.matches(of: try Regex("alter table (?:public\\.)?\(table)\n([^;]*);"))
-        .compactMap { $0.output[1].substring }
-        .flatMap { $0.matches(of: /add column (\w+)/).map { String($0.output.1) } }
-    return created + added
+    // Later migrations' `alter table` statements, in order: `add column` appends, `drop column` removes.
+    var columns = created
+    for statement in sql.matches(of: try Regex("alter table (?:public\\.)?\(table)\\s([^;]*);")) {
+        let body = try #require(statement.output[1].substring)
+        for change in body.matches(of: /(add|drop) column (\w+)/) {
+            if change.output.1 == "add" { columns.append(String(change.output.2)) }
+            else { columns.removeAll { $0 == change.output.2 } }
+        }
+    }
+    return columns
 }
 
 func jsonKeys(_ json: String) throws -> Set<String> {
@@ -142,7 +150,7 @@ struct ModelCodingTests {
     @Test func sqlColumnsAreRead() throws {
         #expect(try sqlColumns(of: "task_occurrences") ==
                 ["task_id", "day", "claimed_by", "claimed_at", "completed_by", "completed_at", "note",
-                 "answer", "photo_path"])
+                 "answer", "photo_paths"])
     }
 
     @Test func person() throws {
@@ -218,7 +226,7 @@ struct ModelCodingTests {
                                       claimedBy: sitterID, claimedAt: try timestamp("2026-11-30T13:01:00.5+00:00"),
                                       completedBy: sitterID,
                                       completedAt: try timestamp("2026-11-30T13:20:45.654321+00:00"),
-                                      note: "Slowly today", answer: "Ate it all", photoPath: "care/5e1a7b2c/done.jpg"))
+                                      note: "Slowly today", answer: "Ate it all", photoPaths: ["care/5e1a7b2c/done.jpg"]))
         #expect(row.id == OccurrenceID(taskID: breakfastID, day: date(2026, 11, 30)))
     }
 
@@ -267,7 +275,7 @@ struct EnumTests {
         #expect(try sqlValues(of: "role") == Role.allCases.dropFirst().map(\.rawValue))
         #expect(try sqlValues(of: "kind") == TaskKind.allCases.dropFirst().map(\.rawValue))
         #expect(try sqlValues(of: "repeats") == Repeats.allCases.dropFirst().map(\.rawValue))
-        #expect(try sqlValues(of: "color") == PetColor.allCases.dropFirst().map(\.rawValue))
+        #expect(try sqlValues(of: "color", latest: true) == PetColor.allCases.dropFirst().map(\.rawValue))
         #expect(try sqlValues(of: "vet_permission") == VetPermission.allCases.dropFirst().map(\.rawValue))
         #expect(try sqlValues(of: "photo_frequency") == PhotoFrequency.allCases.dropFirst().map(\.rawValue))
     }

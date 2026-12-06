@@ -54,6 +54,16 @@ final class Backend: Sendable {
         try? await client.auth.signOut(scope: .local)
     }
 
+    /// Texts a code to a new number for the signed-in account. The number changes once
+    /// `confirmPhoneChange` accepts it.
+    func requestPhoneChange(to phone: PhoneNumber) async throws {
+        try await run { _ = try await client.auth.update(user: UserAttributes(phone: phone.e164)) }
+    }
+
+    func confirmPhoneChange(to phone: PhoneNumber, code: String) async throws {
+        try await run { _ = try await client.auth.verifyOTP(phone: phone.e164, token: code, type: .phoneChange) }
+    }
+
     // MARK: Reads
 
     struct Snapshot {
@@ -63,10 +73,12 @@ final class Backend: Sendable {
         var tasks: [CareTask]
         var occurrences: [TaskOccurrence]
         var invites: [Invite]
+        var homes: [HomeAccess]
+        var updates: [PetUpdate]
     }
 
-    /// Everything the signed-in person can see. Occurrences are limited to recent days, which
-    /// is all the app shows.
+    /// Everything the signed-in person can see. Occurrences and updates are limited to
+    /// recent days, which is all the app shows.
     func snapshot(occurrencesSince since: LocalDate) async throws -> Snapshot {
         try await run {
             async let pets: [Pet] = client.from("pets").select().order("created_at").execute().value
@@ -76,8 +88,12 @@ final class Backend: Sendable {
             async let occurrences: [TaskOccurrence] = client.from("task_occurrences").select()
                 .gte("day", value: since.description).execute().value
             async let invites: [Invite] = client.rpc("my_invites").execute().value
+            async let homes: [HomeAccess] = client.from("home_access").select().execute().value
+            async let updates: [PetUpdate] = client.from("pet_updates").select()
+                .gte("created_at", value: since.description).order("created_at").execute().value
             return try await Snapshot(pets: pets, relations: relations, people: people, tasks: tasks,
-                                      occurrences: occurrences, invites: invites)
+                                      occurrences: occurrences, invites: invites,
+                                      homes: homes, updates: updates)
         }
     }
 
@@ -122,7 +138,9 @@ final class Backend: Sendable {
         var title: String
         var instructions: String
         var dueTime: TimeOfDay
+        var amount = ""
         var timeSensitive = false
+        var photoPaths: [String] = []
         var repeats: Repeats = .daily
         /// Weekly only: ISO day, 1 = Monday.
         var weekday: Int? = nil
@@ -132,7 +150,8 @@ final class Backend: Sendable {
         /// The fields as the database functions take them; the schedule fields that don't apply are null.
         fileprivate var params: [String: AnyJSON] {
             ["kind": .string(kind.rawValue), "title": .string(title), "instructions": .string(instructions),
-             "due_time": .string(dueTime.description), "time_sensitive": .bool(timeSensitive),
+             "due_time": .string(dueTime.description), "amount": .string(amount),
+             "time_sensitive": .bool(timeSensitive), "photo_paths": .array(photoPaths.map { .string($0) }),
              "repeats": .string(repeats.rawValue),
              "weekday": repeats == .weekly ? weekday.map { .integer($0) } ?? .null : .null,
              "once_on": repeats == .once ? .orNull(onceOn?.description) : .null]
@@ -171,14 +190,42 @@ final class Backend: Sendable {
             "vet_clinic": .string(pet.vetClinic),
             "vet_phone": .string(pet.vetPhone),
             "vet_address": .string(pet.vetAddress),
+            "color": .orNull(pet.color?.stored),
+            "vet_permission": .orNull(pet.vetPermission?.stored),
+            "contacts": .array(pet.contacts.map {
+                .object(["name": .string($0.name), "relation": .string($0.relation), "phone": .string($0.phone)])
+            }),
         ]
+    }
+
+    func setHome(_ home: HomeAccess) async throws {
+        try await call("set_home_access", [
+            "pet_id": .string(home.petID.description), "address": .string(home.address), "entry": .string(home.entry),
+            "code": .string(home.code), "wifi_name": .string(home.wifiName),
+            "wifi_password": .string(home.wifiPassword), "notes": .string(home.notes),
+        ])
     }
 
     // MARK: Writes: care team
 
-    func invite(to pet: PetID, phone: PhoneNumber, name: String, role: Role) async throws {
+    func invite(to pet: PetID, phone: PhoneNumber, name: String, role: Role, terms: SitterTerms) async throws {
         try await call("invite", ["pet_id": .string(pet.description), "phone": .string(phone.e164),
-                                  "name": .string(name), "role": .string(role.rawValue)])
+                                  "name": .string(name), "role": .string(role.rawValue),
+                                  "terms": role == .sitter ? Self.json(terms) : .object([:])])
+    }
+
+    func setTerms(_ terms: SitterTerms, of person: PersonID, on pet: PetID) async throws {
+        try await call("set_sitter_terms", ["pet_id": .string(pet.description), "person_id": .string(person.description),
+                                            "terms": Self.json(terms)])
+    }
+
+    private static func json(_ terms: SitterTerms) -> AnyJSON {
+        .object([
+            "starts_on": .orNull(terms.stay?.start.description), "ends_on": .orNull(terms.stay?.end.description),
+            "can_edit_tasks": .bool(terms.canEditTasks), "sees_home": .bool(terms.seesHome),
+            "notify_on_complete": .bool(terms.notifyOnComplete),
+            "photo_frequency": .orNull(terms.photoFrequency.stored), "check_in_out": .bool(terms.checkInOut),
+        ])
     }
 
     func acceptInvite(to pet: PetID) async throws {
@@ -222,10 +269,12 @@ final class Backend: Sendable {
         try await call("complete", Self.occurrenceParams(occurrence))
     }
 
-    func setNote(_ note: String, on occurrence: OccurrenceID) async throws {
+    func setDetails(note: String, answer: String, photoPaths: [String], on occurrence: OccurrenceID) async throws {
         var params = Self.occurrenceParams(occurrence)
         params["note"] = .string(note)
-        try await call("set_completion_note", params)
+        params["answer"] = .string(answer)
+        params["photo_paths"] = .array(photoPaths.map { .string($0) })
+        try await call("set_completion_details", params)
     }
 
     func undoCompletion(_ occurrence: OccurrenceID) async throws {
@@ -236,14 +285,37 @@ final class Backend: Sendable {
         ["task_id": .string(occurrence.taskID.description), "day": .string(occurrence.day.description)]
     }
 
+    // MARK: Writes: updates
+
+    func postUpdate(_ update: PetUpdate) async throws {
+        try await call("post_update", ["pet_id": .string(update.petID.description), "kind": .string(update.kind.rawValue),
+                                       "text": .string(update.text), "mood": .string(update.mood),
+                                       "photo_paths": .array(update.photoPaths.map { .string($0) })])
+    }
+
+    func deleteUpdate(_ id: UpdateID) async throws {
+        try await call("delete_update", ["update_id": .string(id.description)])
+    }
+
+    func markNotificationsSeen(on pet: PetID) async throws {
+        try await call("mark_notifications_seen", ["pet_id": .string(pet.description)])
+    }
+
     // MARK: Photos
 
-    /// Stores a photo of a pet (`pets/<pet id>/…`) or of you (`people/<person id>/…`) and returns
-    /// its path. The database checks the folder matches the pet or person it is saved on.
-    func upload(_ jpeg: Data, folder: String, owner: UUID) async throws -> String {
-        let path = "\(folder)/\(owner.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg"
+    /// Where a photo is kept, which decides who can see and add it: `pets` (the pet's own photo),
+    /// `care` (photos on its tasks, completions and updates) and `people` (yours).
+    enum PhotoFolder: String {
+        case pets, care, people
+    }
+
+    /// A new path for a photo belonging to a pet or person.
+    static func photoPath(in folder: PhotoFolder, of owner: UUID) -> String {
+        "\(folder.rawValue)/\(owner.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg"
+    }
+
+    func upload(_ jpeg: Data, to path: String) async throws {
         try await run { _ = try await photos.upload(path, data: jpeg, options: FileOptions(contentType: "image/jpeg")) }
-        return path
     }
 
     func download(_ path: String) async throws -> Data {
@@ -256,11 +328,14 @@ final class Backend: Sendable {
         _ = try? await photos.remove(paths: paths)
     }
 
-    /// Every photo in a pet's or person's folder.
-    func photoPaths(folder: String, owner: UUID) async -> [String] {
-        let prefix = "\(folder)/\(owner.uuidString.lowercased())"
-        let files = (try? await photos.list(path: prefix)) ?? []
-        return files.map { "\(prefix)/\($0.name)" }
+    /// Deletes every photo of a pet or person. Do it before deleting them: afterwards nobody has
+    /// permission to.
+    func removeAllPhotos(in folder: PhotoFolder, of owner: UUID) async {
+        let prefix = "\(folder.rawValue)/\(owner.uuidString.lowercased())"
+        while let files = try? await photos.list(path: prefix, options: SearchOptions(limit: 100)), !files.isEmpty {
+            let removed = try? await photos.remove(paths: files.map { "\(prefix)/\($0.name)" })
+            guard let removed, !removed.isEmpty else { return }
+        }
     }
 
     // MARK: Calls
@@ -298,7 +373,11 @@ struct Invite: Decodable, Hashable, Identifiable {
     var species: Species
     var breed: String
     var photoPath: String?
+    var color: PetColor?
     var role: Role
+    /// The days a sitter is invited for; nil when there's no end.
+    var startsOn: LocalDate?
+    var endsOn: LocalDate?
     var invitedBy: PersonID?
     var invitedByName: String
     var invitedAt: Date
@@ -321,6 +400,8 @@ struct BackendError: LocalizedError, Equatable {
         let text = error.localizedDescription.lowercased()
         if text.contains("expired") || text.contains("invalid") && text.contains("token") {
             self.init(code: "wrong_code")
+        } else if text.contains("already") && text.contains("registered") {
+            self.init(code: "phone_taken")
         } else if text.contains("phone") && (text.contains("provider") || text.contains("disabled")) {
             self.init(code: "phone_sign_in_off")
         } else if text.contains("rate") || text.contains("seconds") {
@@ -343,6 +424,7 @@ struct BackendError: LocalizedError, Equatable {
         case "already_on_team": "They're already on this pet's care team."
         case "last_owner": "A pet always needs an owner. Make someone else an owner first, or delete the pet."
         case "not_an_owner": "Only owners can do that."
+        case "phone_taken": "Someone else already uses that number."
         case "not_a_member", "pet_not_found": "You're no longer on this pet's care team."
         case "not_on_team": "They're no longer on this pet's care team."
         case "no_invite": "That invite was withdrawn."
@@ -356,7 +438,7 @@ struct BackendError: LocalizedError, Equatable {
         case "not_claimed": "Nobody is on that task anymore."
         case "not_completed": "That task isn't completed anymore."
         case "not_allowed": "Only the person who did it, or an owner, can change that."
-        case "invalid_time_zone", "invalid_notes", "invalid_routine", "invalid_photo_path":
+        case "invalid_time_zone", "invalid_notes", "invalid_routine", "invalid_photo_path", "invalid_contacts":
             "Something about that didn't save. Try again."
         default: detail ?? "Something went wrong. Try again."
         }
@@ -367,6 +449,12 @@ private extension AnyJSON {
     static func orNull(_ text: String?) -> AnyJSON {
         text.map { .string($0) } ?? .null
     }
+}
+
+private extension DatabaseEnum {
+    /// The database's text for this value. Nil for one this build doesn't know, which leaves what's
+    /// stored as it is.
+    var stored: String? { self == .unknown ? nil : rawValue }
 }
 
 private extension String {

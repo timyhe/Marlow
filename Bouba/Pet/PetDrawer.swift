@@ -293,20 +293,17 @@ private struct PetDrawer: View {
                     .boubaFont(.largeTitle)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                // TEMPORARY: with notifications hidden, emergency info lives in the Activity header,
-                // so the drawer doesn't repeat it. Restore unconditionally when the bell comes back.
-                if HiddenFeature.notifications {
-                    Button(action: onEmergency) {
-                        Image("warning-line")
-                            .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .frame(width: 46, height: 46)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.glassLabel)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel("Emergency info for \(store.pet.name)")
+                // The bell has the Activity header's corner, so emergency info lives here.
+                Button(action: onEmergency) {
+                    Image("warning-line")
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .frame(width: 46, height: 46)
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.glassLabel)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("Emergency info for \(store.pet.name)")
             }
             // Keeps the title row the button's height so the drawer doesn't shift without it.
             .frame(minHeight: 46)

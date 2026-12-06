@@ -19,8 +19,6 @@ struct ActivityView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var showEmergency = false
-    /// MOCK DATA: the bell's sheet (HiddenFeature.notifications).
     @State private var showNotifications = false
     @State private var detailTask: CareTask?
     @State private var showNewTask = false
@@ -301,7 +299,6 @@ struct ActivityView: View {
                 guard !Task.isCancelled else { return }
                 store.newlyAddedPetID = nil
             }
-            .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
             .sheet(isPresented: $showNotifications) { NotificationsSheet().solidSheet() }
             .taskDetailSheet($detailTask, day: store.day)
             .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: store.pet.id).solidSheet() }
@@ -352,19 +349,14 @@ struct ActivityView: View {
         .padding(.top, 8)
     }
 
-    /// Emergency info, or with HiddenFeature.notifications on, the bell (emergency info is then in
-    /// the pet drawer, as it was before the Supabase merge).
-    @ViewBuilder private var trailingHeaderButton: some View {
-        if HiddenFeature.notifications {
-            headerButton("bell", label: "Notifications", badge: store.hasUnreadMockNotifications) { showNotifications = true }
-        } else {
-            headerButton("warning", label: "Emergency info") { showEmergency = true }
-        }
+    /// The bell. Emergency info is in the pet drawer.
+    private var trailingHeaderButton: some View {
+        headerButton("bell", label: "Notifications", badge: store.hasUnreadNotifications) { showNotifications = true }
     }
 
     // MARK: Glass header
 
-    /// Pet photo (switch pet) on the left, the date in the middle, emergency info on the right.
+    /// Pet photo (switch pet) on the left, the date in the middle, notifications on the right.
     /// All three are 46pt glass. The date pill opens into a month calendar over the top of the page.
     private var glassHeader: some View {
         GlassEffectContainer(spacing: 12) {
@@ -386,7 +378,7 @@ struct ActivityView: View {
                 } else {
                     trailingHeaderButton
                         .glassEffect(.regular.interactive(), in: .circle)
-                        .glassEffectID("emergency", in: headerGlass)
+                        .glassEffectID("notifications", in: headerGlass)
                 }
             }
             .frame(height: Self.headerHeight)
@@ -647,7 +639,7 @@ struct ActivityView: View {
                 .accessibilityAddTraits(.isHeader)
             Text(isPast
                  ? "There weren\u{2019}t any tasks recorded or added on this day."
-                 : store.isOwner
+                 : store.canEditTasks(of: store.pet.id)
                  ? "Add feeding, walks, meds and anything else \(store.pet.name) needs."
                  : "\(store.pet.name)'s owners haven't added any tasks for this day.")
                 .font(.boubaSecondary(.body))
@@ -657,7 +649,7 @@ struct ActivityView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
                 .padding(.horizontal, 24)
-            if store.isOwner && !isPast {
+            if store.canEditTasks(of: store.pet.id) && !isPast {
                 PrimaryButton(title: "Add task", size: .regular, icon: "plus") { showNewTask = true }
                     .fixedSize()
                     .padding(.top, 24)
@@ -840,8 +832,8 @@ struct ActivityView: View {
                     noteFor = toast
                     withAnimation(toastExit) { self.toast = nil }
                 } label: {
-                    Label(HiddenFeature.completionDetails ? "Add photo or note" : "Add a note",
-                          image: HiddenFeature.completionDetails ? "camera-line" : "note-line")
+                    Label("Add photo or note",
+                          image: "camera-line")
                         .font(.bouba(.footnote, .semibold))
                         // The inherited tint is Color.primary, which is white in dark mode,
                         // so pair the fill and label explicitly like PrimaryButton does.
@@ -1493,11 +1485,7 @@ private struct TaskQuickActions: ViewModifier {
                 }
                 if isDone {
                     Button(action: onAddDetails) {
-                        if HiddenFeature.completionDetails {
-                            Label("Add photo or note", image: "camera-line")
-                        } else {
-                            Label("Add a note", image: "note-line")
-                        }
+                        Label("Add photo or note", image: "camera-line")
                     }
                 }
                 if canUndo {

@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// The month calendar the Activity header's date pill opens into. Pet sitters' stays show as
-/// bands in their color, with a key underneath (MOCK DATA: the dates live on this phone only, in
-/// `AppStore.mockStays`). Tapping a day goes to it.
+/// bands in their color, with a key underneath. Tapping a day goes to it.
 struct HeaderCalendar: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -119,9 +118,9 @@ struct HeaderCalendar: View {
     }
 
     /// The stay's band, rounded where the stay starts or ends and where a week row breaks it.
-    private func band(for stay: Stay, day: Date, column: Int) -> some View {
-        let roundsLeading = calendar.isDate(day, inSameDayAs: stay.dates.start) || column == 0 || isFirstOfMonth(day)
-        let roundsTrailing = calendar.isDate(day, inSameDayAs: stay.dates.end) || column == 6 || isLastOfMonth(day)
+    private func band(for stay: SitterStay, day: Date, column: Int) -> some View {
+        let roundsLeading = calendar.isDate(day, inSameDayAs: stay.dates.start.date) || column == 0 || isFirstOfMonth(day)
+        let roundsTrailing = calendar.isDate(day, inSameDayAs: stay.dates.end.date) || column == 6 || isLastOfMonth(day)
         let r = Self.bandHeight / 2
         return UnevenRoundedRectangle(topLeadingRadius: roundsLeading ? r : 0,
                                       bottomLeadingRadius: roundsLeading ? r : 0,
@@ -140,30 +139,30 @@ struct HeaderCalendar: View {
         Color(UIColor(color).resolvedColor(with: .current).darkened(by: 0.18))
     }
 
-    // MARK: Stays (MOCK DATA)
+    // MARK: Stays
 
-    private struct Stay: Identifiable {
+    private struct SitterStay: Identifiable {
         let member: Member
-        let dates: MockStay
+        let dates: Stay
         var id: PersonID { member.id }
         var color: Color { member.person.color }
     }
 
-    /// Sitters given dates on this phone. Owners and sitters without dates are always on, so they don't band the month.
-    private var stays: [Stay] {
+    /// Sitters with dates. Owners and sitters without dates are always on, so they don't band the month.
+    private var stays: [SitterStay] {
         let pet = store.pet.id
         return store.team(of: pet)
-            .compactMap { m in store.mockStay(of: m, on: pet).map { Stay(member: m, dates: $0) } }
+            .compactMap { m in m.relation.stay.map { SitterStay(member: m, dates: $0) } }
             .sorted { $0.dates.start < $1.dates.start }
     }
 
-    private func stay(on day: Date) -> Stay? {
+    private func stay(on day: Date) -> SitterStay? {
         stays.first { $0.dates.contains(day) }
     }
 
-    private var staysThisMonth: [Stay] {
+    private var staysThisMonth: [SitterStay] {
         guard let interval = calendar.dateInterval(of: .month, for: month) else { return [] }
-        return stays.filter { $0.dates.start < interval.end && $0.dates.end.startOfDay >= interval.start }
+        return stays.filter { $0.dates.start.date < interval.end && $0.dates.end.date >= interval.start }
     }
 
     private var staysKey: some View {
@@ -228,7 +227,7 @@ struct HeaderCalendar: View {
         calendar.component(.month, from: day.adding(days: 1)) != calendar.component(.month, from: day)
     }
 
-    private func accessibilityLabel(_ day: Date, stay: Stay?) -> String {
+    private func accessibilityLabel(_ day: Date, stay: SitterStay?) -> String {
         let formatted = day.formatted(date: .complete, time: .omitted)
         let date = calendar.isDateInToday(day) ? "Today, \(formatted)" : formatted
         guard let stay else { return date }
