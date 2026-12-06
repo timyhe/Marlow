@@ -105,13 +105,15 @@ struct SignInPhoneField: View {
                         let clean = String(pasted && all.count > 10 ? all.suffix(10) : all.prefix(10))
                         if clean != newValue { text = clean }
                     }
-                HStack(spacing: 1) {
-                    Text(digits.isEmpty ? "" : PhoneEntryView.format(digits))
-                    if focused.wrappedValue {
-                        BlinkingCursor(restart: digits)
-                    }
+                ZStack(alignment: .leading) {
                     if digits.isEmpty {
                         Text("(555) 555-5555").foregroundStyle(Color.textSecondary)
+                    }
+                    HStack(spacing: 1) {
+                        Text(digits.isEmpty ? "" : PhoneEntryView.format(digits))
+                        if focused.wrappedValue {
+                            BlinkingCursor(restart: digits)
+                        }
                     }
                 }
                 // The cursor jumps with each digit, never slides. A keystroke can land in another change's

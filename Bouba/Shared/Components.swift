@@ -50,6 +50,7 @@ extension View {
         self
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
+            .focusEffectDisabled()
             .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             // Outermost, so a field that sets its own font keeps it.
             .font(.alloInput)
