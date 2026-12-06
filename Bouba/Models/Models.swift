@@ -250,10 +250,11 @@ extension Role {
         }
     }
 
-    var detail: String {
+    /// What the role can do, as shown when inviting someone to a pet.
+    func inviteDetail(petName: String) -> String {
         switch self {
-        case .owner: "Shares care and can change everything, including the team."
-        case .sitter, .unknown: "Sees everything and checks off tasks. Can't change the routine."
+        case .owner: "Same access as you. Can edit \(petName)'s profile, routine and care team."
+        case .sitter, .unknown: "Can see everything and check off tasks, but can't change the routine or \(petName)'s info."
         }
     }
 

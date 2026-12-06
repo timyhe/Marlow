@@ -142,7 +142,7 @@ struct CreatePetFlow: View {
                 Group {
                     if let sharePet {
                         // The same screen as inviting from the pet's profile, with its own buttons.
-                        InviteReadyView(name: invite.trimmedName, phone: sharePet.phone, pet: sharePet.pet) { finish() }
+                        InviteReadyView(name: invite.trimmedName, phone: sharePet.phone, role: invite.role, pet: sharePet.pet) { finish() }
                     } else {
                         // Each step gets its own scroll view, so a new page always starts at the top
                         // while the outgoing one leaves from wherever it was scrolled.
@@ -899,6 +899,9 @@ struct CreatePetFlow: View {
             VStack(spacing: 10) {
                 ForEach([Role.sitter, .owner], id: \.self) { role in
                     SelectionCard(isSelected: invite.role == role, radius: 18, padding: 14) {
+                        // Picking a role is done with the fields, so the keyboard goes away.
+                        focusedField = nil
+                        dismissKeyboard()
                         invite.role = role
                     } content: {
                         HStack(spacing: 14) {
@@ -908,7 +911,7 @@ struct CreatePetFlow: View {
                                 .frame(width: 30)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(role.inviteLabel).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                                Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                                Text(role.inviteDetail(petName: displayName)).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                                     .multilineTextAlignment(.leading)
                             }
                         }
