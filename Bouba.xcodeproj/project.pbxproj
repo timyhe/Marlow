@@ -13,6 +13,11 @@
 
 /* Begin PBXFileReference section */
 		B0BA00000000000000000001 /* Bouba.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bouba.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1C4EBBC30C4F2EE00F786A0 /* Bouba.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = Bouba.xcodeproj; sourceTree = "<group>"; };
+		E1C4EBBE30C4F2EE00F786A0 /* Bouba.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = Bouba.xcodeproj; sourceTree = "<group>"; };
+		E1C4EBC430C4F2EE00F786A0 /* Bouba.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = Bouba.xcodeproj; sourceTree = "<group>"; };
+		E1C4EBC630C4F2EE00F786A0 /* Bouba.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = Bouba.xcodeproj; sourceTree = "<group>"; };
+		E1C4EBC830C4F2EE00F786A0 /* Bouba.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = Bouba.xcodeproj; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -41,6 +46,7 @@
 			children = (
 				B0BA00000000000000000002 /* Bouba */,
 				B0BA00000000000000000005 /* Products */,
+				E148362030C4F2F900095BEF /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -49,6 +55,49 @@
 			children = (
 				B0BA00000000000000000001 /* Bouba.app */,
 			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E148362030C4F2F900095BEF /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				E1C4EBC430C4F2EE00F786A0 /* Bouba.xcodeproj */,
+				E1C4EBC630C4F2EE00F786A0 /* Bouba.xcodeproj */,
+				E1C4EBBE30C4F2EE00F786A0 /* Bouba.xcodeproj */,
+				E1C4EBC830C4F2EE00F786A0 /* Bouba.xcodeproj */,
+				E1C4EBBC30C4F2EE00F786A0 /* Bouba.xcodeproj */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
+		E1C4494530C4F2EE00F786A0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E1C4494730C4F2EE00F786A0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E1C4494930C4F2EE00F786A0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E1C4494D30C4F2EE00F786A0 /* Products */ = {
+			isa = PBXGroup;
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E1C4494F30C4F2EE00F786A0 /* Products */ = {
+			isa = PBXGroup;
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -110,6 +159,28 @@
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B0BA00000000000000000005 /* Products */;
 			projectDirPath = "";
+			projectReferences = (
+				{
+					ProductGroup = E1C4494530C4F2EE00F786A0 /* Products */;
+					ProjectRef = E1C4EBC430C4F2EE00F786A0 /* Bouba.xcodeproj */;
+				},
+				{
+					ProductGroup = E1C4494930C4F2EE00F786A0 /* Products */;
+					ProjectRef = E1C4EBC630C4F2EE00F786A0 /* Bouba.xcodeproj */;
+				},
+				{
+					ProductGroup = E1C4494730C4F2EE00F786A0 /* Products */;
+					ProjectRef = E1C4EBBE30C4F2EE00F786A0 /* Bouba.xcodeproj */;
+				},
+				{
+					ProductGroup = E1C4494F30C4F2EE00F786A0 /* Products */;
+					ProjectRef = E1C4EBC830C4F2EE00F786A0 /* Bouba.xcodeproj */;
+				},
+				{
+					ProductGroup = E1C4494D30C4F2EE00F786A0 /* Products */;
+					ProjectRef = E1C4EBBC30C4F2EE00F786A0 /* Bouba.xcodeproj */;
+				},
+			);
 			projectRoot = "";
 			targets = (
 				B0BA00000000000000000006 /* Bouba */,
@@ -205,15 +276,21 @@
 				DEVELOPMENT_TEAM = J6595G8XC6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Bouba-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Bouba;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Bouba uses the camera so you can share photos of the pet you're caring for.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_FILE = "Bouba-Info.plist";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Bouba/build/Build/Intermediates.noindex/Bouba.build/Debug-iphonesimulator/Bouba.build/Objects-normal/arm64/Binary",
+					"$(PROJECT_DIR)/Bouba/build/Build/Intermediates.noindex/Bouba.build/Debug-iphonesimulator/Bouba.build/Objects-normal/x86_64/Binary",
+					"$(PROJECT_DIR)/Bouba/Packages/PetCareCore/.build/out/Products/Debug",
 				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.bouba;
@@ -234,15 +311,21 @@
 				DEVELOPMENT_TEAM = J6595G8XC6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Bouba-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Bouba;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Bouba uses the camera so you can share photos of the pet you're caring for.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_FILE = "Bouba-Info.plist";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Bouba/build/Build/Intermediates.noindex/Bouba.build/Debug-iphonesimulator/Bouba.build/Objects-normal/arm64/Binary",
+					"$(PROJECT_DIR)/Bouba/build/Build/Intermediates.noindex/Bouba.build/Debug-iphonesimulator/Bouba.build/Objects-normal/x86_64/Binary",
+					"$(PROJECT_DIR)/Bouba/Packages/PetCareCore/.build/out/Products/Debug",
 				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.bouba;

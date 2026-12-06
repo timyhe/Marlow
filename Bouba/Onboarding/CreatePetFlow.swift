@@ -64,8 +64,8 @@ struct CreatePetFlow: View {
     @State private var species: Species = .dog
     @State private var name = ""
     @State private var breed = ""
-    /// Picked on the age step. Starts three years ago this month, with no exact day.
-    @State private var birth = BirthDate(yearsAgo: 3)
+    /// Picked on the age step. Starts three years ago this month, with the exact-day switch on.
+    @State private var birth = BirthDate(yearsAgo: 3, knowingDay: true)
     /// Starts on medium; the size step has no Skip, so there's always a size to save.
     @State private var size: PetSize = .medium
     /// Pounds or kilograms on the size step.
@@ -283,7 +283,7 @@ struct CreatePetFlow: View {
         routine = Set(result.routine.filter(\.selectedByDefault).map(\.id))
         name = result.name
         breed = result.breed
-        birth = BirthDate(yearsAgo: result.age)
+        birth = BirthDate(yearsAgo: result.age, knowingDay: true)
         if result.size != .unknown { size = result.size }
         vetName = result.vetName
         vetPhone = result.vetPhone
@@ -707,13 +707,18 @@ struct CreatePetFlow: View {
         VStack(alignment: .leading, spacing: 24) {
             title("When was \(displayName) born?")
 
-            BirthDatePicker(date: $birth)
-                .staticCard(padding: 14)
+            // The wheels are the page's subject, so they sit on it; the switch is a setting, in a card.
+            VStack(spacing: 16) {
+                BirthDateWheels(date: $birth)
+                BirthDateDayToggle(date: $birth)
+            }
 
-            Text(birth.isInFuture ? "That's in the future." : "\(displayName) is \(birth.ageText) old.")
-                .font(.boubaSecondary(.body))
-                .foregroundStyle(birth.isInFuture ? Color.dangerText : Color.textSecondary)
-                .padding(.horizontal, 4)
+            if birth.isInFuture {
+                Text("That's in the future.")
+                    .font(.boubaSecondary(.body))
+                    .foregroundStyle(Color.dangerText)
+                    .padding(.horizontal, 4)
+            }
         }
     }
 

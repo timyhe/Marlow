@@ -428,7 +428,9 @@ struct HomeAccessFields: View {
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .labeledField("Wi-Fi password")
-        TextField("Alarm, parking, trash day…", text: $home.notes, axis: .vertical).labeledField("Other notes")
+        TextField("Alarm, parking, trash day…", text: $home.notes, axis: .vertical)
+            .lineLimit(4...10)
+            .labeledField("Other notes")
     }
 }
 

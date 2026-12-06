@@ -306,8 +306,8 @@ struct EditPetSheet: View {
     @State private var draft: Pet
     @State private var birth: BirthDate
     private let originalBirth: BirthDate
-    /// The birthday row opens the wheels under it, like a date row in Settings.
-    @State private var editingBirth = false
+    /// The birthday row opens the wheels in their own dialog, like Change color.
+    @State private var showBirthdaySheet = false
     /// Notes in the form, each with an id so rows animate in and out cleanly.
     @State private var notes: [EditableNote]
     @State private var photo: UIImage?
@@ -375,11 +375,6 @@ struct EditPetSheet: View {
                         breedRow
                         FormDivider()
                         birthdayRow
-                        if editingBirth {
-                            BirthDatePicker(date: $birth)
-                                .padding(.horizontal, 12)
-                                .padding(.bottom, 12)
-                        }
                         FormDivider()
                         sizeRow
                     }
@@ -423,6 +418,9 @@ struct EditPetSheet: View {
             .sheet(isPresented: $showBreedSheet) {
                 BreedSheet(species: draft.species, selected: draft.breed) { draft.breed = $0 }
             }
+            .sheet(isPresented: $showBirthdaySheet) {
+                BirthdaySheet(date: birth) { birth = $0 }
+            }
             .sheet(isPresented: $showAvatarSheet) {
                 PetAvatarSheet(species: draft.species, color: color) { image in
                     photo = image
@@ -443,7 +441,7 @@ struct EditPetSheet: View {
         var title: String {
             switch self {
             case .about: "About"
-            case .mustNotEat: "Must not eat"
+            case .mustNotEat: "Foods to avoid"
             case .gettingIn: "Getting in"
             case .emergency: "Emergency info"
             }
@@ -452,7 +450,7 @@ struct EditPetSheet: View {
         var icon: String {
             switch self {
             case .about: "note"
-            case .mustNotEat: "cross-circle"
+            case .mustNotEat: "skull"
             case .gettingIn: "door-open"
             case .emergency: "warning"
             }
@@ -467,7 +465,7 @@ struct EditPetSheet: View {
 
     private var canSave: Bool { !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && !birth.isInFuture }
 
-    /// About, Must not eat, Getting in and Emergency info as rows, like the Me tab's Theme card.
+    /// About, Foods to avoid, Getting in and Emergency info as rows, like the Me tab's Theme card.
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             pageRow(.about, value: filledNotes == 0 ? nil : "\(filledNotes)")
@@ -689,11 +687,11 @@ struct EditPetSheet: View {
         .formRow()
     }
 
-    /// "Birthday" with the month and year on the right; tapping opens the wheels under it.
+    /// "Birthday" with the month and year on the right; tapping opens the wheels in a dialog.
     private var birthdayRow: some View {
         Button {
             dismissKeyboard()
-            withAnimation(.boubaMoveOrFade) { editingBirth.toggle() }
+            showBirthdaySheet = true
         } label: {
             HStack(spacing: 10) {
                 Text("Birthday")
@@ -703,6 +701,9 @@ struct EditPetSheet: View {
                     .foregroundStyle(birth.isInFuture ? Color.dangerText : Color.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                Image("chevron-right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.tertiary)
             }
             .frame(minHeight: 28)
             .contentShape(Rectangle())
@@ -711,7 +712,6 @@ struct EditPetSheet: View {
         .buttonStyle(CardPressStyle())
         .accessibilityLabel("Birthday")
         .accessibilityValue(birth.formatted)
-        .accessibilityHint(editingBirth ? "Hides the date wheels" : "Shows the date wheels")
     }
 
     /// Size as a menu row, drawn like `speciesRow` (without an icon, since sizes have none).
@@ -760,5 +760,63 @@ struct EditPetSheet: View {
         }
         dismiss()
         Task { await store.updatePet(pet, photo: photo) }
+    }
+}
+
+// MARK: - Birthday dialog
+
+/// The wheels with the exact-day switch in a card under them, as a short dialog from the Birthday row.
+/// Done hands the date back; Close leaves it as it was.
+private struct BirthdaySheet: View {
+    var onSave: (BirthDate) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var date: BirthDate
+    /// The wheels and the card's height, so the sheet fits them. The switch's day column
+    /// doesn't change it: the wheels keep their height either way.
+    @State private var contentHeight: CGFloat = 0
+    /// Added to the content's height for the sheet's: the inline nav bar, less the ~22pt a sheet adds below.
+    private static let chromeHeight: CGFloat = 44
+
+    init(date: BirthDate, onSave: @escaping (BirthDate) -> Void) {
+        self.onSave = onSave
+        _date = State(initialValue: date)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                BirthDateWheels(date: $date)
+                BirthDateDayToggle(date: $date)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .navigationTitle("Birthday")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", icon: "cross") { dismiss() }
+                        .tint(Color.primary)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", icon: "check") {
+                        onSave(date)
+                        dismiss()
+                    }
+                    .tint(Color.boubaOrange)
+                    // The same check as Edit pet: a birthday can't be in the future.
+                    .disabled(date.isInFuture)
+                }
+            }
+        }
+        .presentationDetents([.height(contentHeight + Self.chromeHeight)])
+        // Stacked on the editor sheet, a changed detent is ignored, so the height goes to the controller itself.
+        .background(SheetHeight(height: (contentHeight + Self.chromeHeight).rounded()))
+        .presentationDragIndicator(.hidden)
+        .solidSheet()
     }
 }

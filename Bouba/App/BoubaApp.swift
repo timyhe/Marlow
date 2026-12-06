@@ -176,7 +176,11 @@ struct SignedInToast: View {
             }
         }
         .task(id: store.accountToast) {
-            guard store.accountToast > 0 else { shown = false; return }
+            // Dismissed early (switching tabs), not run out: leave the way it would have.
+            guard store.accountToast > 0 else {
+                withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) { shown = false }
+                return
+            }
             if delay > .zero {
                 guard (try? await Task.sleep(for: delay)) != nil else { return }
             }
@@ -267,6 +271,9 @@ struct MainTabView: View {
             }
             .tabBarMinimizeBehavior(.never)
             .onAppear { Haptics.prepare() }
+            // Moving on is done with the welcome: no toast left to greet the next tab with, or to
+            // reappear on returning to Activity.
+            .onChange(of: store.selectedTab) { store.accountToast = 0 }
             .tint(Color.primary)
             .overlay {
                 // The owner's action menu closes on a tap anywhere else.
