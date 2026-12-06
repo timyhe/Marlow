@@ -1242,3 +1242,30 @@ struct AnchoredMenuButton: UIViewRepresentable {
         }
     }
 }
+
+// MARK: - Steady text field
+
+extension View {
+    /// For a `TextField("")` that takes focus as its screen appears: draws the placeholder itself and pins
+    /// the field to the font's line height, so nothing moves when the keyboard comes up. With Allo, UIKit's
+    /// editor lays the field out a little taller once editing starts and nudges its own placeholder along
+    /// as the caret appears.
+    func steadyField(_ placeholder: String, isEmpty: Bool, style: BoubaTextStyle, weight: Font.Weight? = nil) -> some View {
+        let font = AlloFont.uiFont(size: style.size, weight: AlloFont.value(for: weight ?? style.defaultWeight))
+        return self
+            .font(.bouba(style, weight))
+            .frame(height: ceil(font.lineHeight))
+            // Behind the field, so the caret draws over it, starting where typed text will.
+            .background(alignment: .leading) {
+                if isEmpty {
+                    Text(placeholder)
+                        .font(.bouba(style, weight))
+                        .foregroundStyle(Color(.placeholderText))
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .accessibilityLabel(placeholder)
+    }
+}
