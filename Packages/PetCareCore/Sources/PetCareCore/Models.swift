@@ -176,10 +176,19 @@ public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
     public var note: String
     public var answer: String        // a one-tap answer, such as "Ate it all"
     public var photoPaths: [String]  // up to three
+    /// When the done-at time was last changed by hand, if it was.
+    public var completedTimeEditedAt: Date?
+
+    /// The done-at time was changed by hand after completing. An edit from before an undo and a new
+    /// completion doesn't count: completing sets `completedAt` to a later time than that edit.
+    public var isTimeEdited: Bool {
+        guard let edited = completedTimeEditedAt, let done = completedAt else { return false }
+        return edited >= done
+    }
 
     public init(taskID: TaskID, day: LocalDate, claimedBy: PersonID?, claimedAt: Date?,
                 completedBy: PersonID?, completedAt: Date?, note: String,
-                answer: String = "", photoPaths: [String] = []) {
+                answer: String = "", photoPaths: [String] = [], completedTimeEditedAt: Date? = nil) {
         self.taskID = taskID
         self.day = day
         self.claimedBy = claimedBy
@@ -189,6 +198,7 @@ public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
         self.note = note
         self.answer = answer
         self.photoPaths = photoPaths
+        self.completedTimeEditedAt = completedTimeEditedAt
     }
 }
 
