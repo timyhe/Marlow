@@ -489,18 +489,19 @@ struct TaskEditorSheet: View {
                     DatePicker("Complete at", selection: $time, displayedComponents: .hourAndMinute)
                         .formRow()
                     FormDivider()
-                    Toggle(isOn: $timeSensitive) {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Time sensitive")
-                                // Says what "on time" means, so owner and sitter read it the same way.
-                                Text("Must be done within 30 minutes of its time.")
-                                    .font(.boubaSecondary(.subhead))
-                                    .foregroundStyle(Color.textSecondary)
-                            }
-                        } icon: {
-                            Image("clock-alert")
+                    HStack(alignment: .top, spacing: 12) {
+                        Image("clock-alert")
+                            .frame(width: 20, height: 20)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Time sensitive")
+                            // Says what "on time" means, so owner and sitter read it the same way.
+                            Text("Must be done within 30 minutes of the scheduled time")
+                                .font(.boubaSecondary(.subhead))
+                                .foregroundStyle(Color.textSecondary)
                         }
+                        Spacer(minLength: 8)
+                        Toggle("Time sensitive", isOn: $timeSensitive)
+                            .labelsHidden()
                     }
                     .tint(Color.toggleTint)
                     .formRow()
