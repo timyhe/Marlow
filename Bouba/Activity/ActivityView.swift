@@ -351,7 +351,7 @@ struct ActivityView: View {
 
     /// The bell. Emergency info is in the pet drawer.
     private var trailingHeaderButton: some View {
-        headerButton("bell", label: "Notifications", badge: store.hasUnreadNotifications) { showNotifications = true }
+        headerButton("bell", label: "Updates", badge: store.hasUnreadNotifications) { showNotifications = true }
     }
 
     // MARK: Glass header

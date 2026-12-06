@@ -206,7 +206,7 @@ struct NotificationsSheet: View {
                     .listStyle(.plain)
                 }
             }
-            .navigationTitle("Notifications")
+            .navigationTitle("Updates")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
