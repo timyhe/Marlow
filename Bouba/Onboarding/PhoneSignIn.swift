@@ -13,7 +13,7 @@ struct PhoneEntryView: View {
     @State private var text = ""
     @State private var sending = false
     @State private var error: String?
-    @FocusState private var focused: Bool
+    @State private var focused = false
 
     private var digits: String { String(text.filter(\.isNumber).prefix(10)) }
     private var phone: PhoneNumber? { digits.count == 10 ? PhoneNumber(digits) : nil }
@@ -66,15 +66,17 @@ struct PhoneEntryView: View {
 
 // MARK: - Phone field
 
-/// The +1 badge and a 10-digit number field drawn as (555) 555-5555. Used to sign in and to change
+/// The +1 badge and a 10-digit number field shown as (555) 555-5555. Used to sign in and to change
 /// the number from Edit profile. `text` holds raw digits only.
+///
+/// A real UIKit field showing the formatted number, so selecting, the caret and copy and paste all
+/// line up with what's on screen. (It used to be a hidden SwiftUI field of raw digits with the number
+/// drawn on top, which made selection highlight the wrong characters.)
 struct SignInPhoneField: View {
     @Binding var text: String
-    var focused: FocusState<Bool>.Binding
+    @Binding var focused: Bool
     /// Runs on every edit, e.g. to clear an error.
     var onEdit: () -> Void = {}
-
-    private var digits: String { String(text.filter(\.isNumber).prefix(10)) }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -82,67 +84,123 @@ struct SignInPhoneField: View {
                 .font(.bouba(.title3))
                 .fieldStyle()
 
-            // The field holds raw digits (rewriting it while typing drops keystrokes);
-            // the formatted number is drawn on top.
-            ZStack(alignment: .leading) {
-                TextField("", text: $text)
-                    // The number pad, the same keyboard as the code screen, so the code field can take over
-                    // during the push without the keyboard swapping layouts. The +1 sits beside the field,
-                    // so the phone pad's + key isn't needed.
-                    .keyboardType(.numberPad)
-                    .textContentType(.telephoneNumber)
-                    .focused(focused)
-                    .foregroundStyle(.clear)
-                    .tint(.clear)
-                    .onChange(of: text) { oldValue, newValue in
-                        onEdit()
-                        // Only rewrite on overflow, so normal typing is never interrupted.
-                        let all = newValue.filter(\.isNumber)
-                        // Autofill or paste drops in a whole number at once, often with its
-                        // country code ("+1 (555) 555-5555"). The +1 sits beside the field, so keep
-                        // the last 10 digits. Typed one at a time, an 11th digit is just ignored.
-                        let pasted = newValue.count - oldValue.count > 1
-                        let clean = String(pasted && all.count > 10 ? all.suffix(10) : all.prefix(10))
-                        if clean != newValue { text = clean }
-                    }
-                ZStack(alignment: .leading) {
-                    if digits.isEmpty {
-                        Text("(555) 555-5555").foregroundStyle(Color.textSecondary)
-                    }
-                    HStack(spacing: 1) {
-                        Text(digits.isEmpty ? "" : PhoneEntryView.format(digits))
-                        if focused.wrappedValue {
-                            BlinkingCursor(restart: digits)
-                        }
-                    }
-                }
-                // The cursor jumps with each digit, never slides. A keystroke can land in another change's
-                // animation (the keyboard's suggestion bar moving the footer), which slid it in behind the number.
-                .transaction(value: digits) { $0.animation = nil }
-                .allowsHitTesting(false)
-            }
-            .font(.bouba(.title3))
-            .contentShape(Rectangle())
-            .onTapGesture { focused.wrappedValue = true }
-            .fieldStyle()
+            FormattedPhoneTextField(digits: $text, isFocused: $focused, onEdit: onEdit)
+                // Pinned to the line height, so the field doesn't grow as editing starts.
+                .frame(height: ceil(FormattedPhoneTextField.font.lineHeight))
+                .fieldStyle()
+                // The padding round the field focuses it too. Simultaneous, so the field's own taps
+                // (placing the caret, selecting) still go through.
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture().onEnded { focused = true })
         }
     }
 }
 
-/// The drawn caret for fields that draw their own text. Only its opacity animates, so it never trails the
-/// text as it moves. It stays solid while typing, then blinks, like the system caret.
-private struct BlinkingCursor: View {
-    /// Changes on every edit, to hold the caret solid.
-    let restart: String
-    @State private var since = Date()
+/// The phone number as typed, formatted as it goes. Keeps the caret after the same digit through
+/// each reformat, so editing in the middle works. Deleting only a ")", " " or "-" deletes the digit
+/// before it, so the formatting never blocks backspacing.
+private struct FormattedPhoneTextField: UIViewRepresentable {
+    @Binding var digits: String
+    @Binding var isFocused: Bool
+    var onEdit: () -> Void
 
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { context in
-            let on = Int(context.date.timeIntervalSince(since) / 0.5) % 2 == 0
-            Capsule().fill(Color.ink).frame(width: 2, height: 24)
-                .animation(.easeInOut(duration: 0.2)) { $0.opacity(on ? 1 : 0) } // design-check: allow (blinking text cursor)
+    static var font: UIFont {
+        AlloFont.uiFont(size: BoubaTextStyle.title3.size, weight: AlloFont.value(for: BoubaTextStyle.title3.defaultWeight))
+    }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.delegate = context.coordinator
+        // The number pad, the same keyboard as the code screen, so the code field can take over during
+        // the push without the keyboard swapping layouts. The +1 sits beside the field, so no + key.
+        field.keyboardType = .numberPad
+        field.textContentType = .telephoneNumber
+        field.font = Self.font
+        field.adjustsFontForContentSizeCategory = false
+        field.textColor = UIColor(Color.ink)
+        field.tintColor = UIColor(Color.ink)
+        field.attributedPlaceholder = NSAttributedString(string: "(555) 555-5555", attributes: [
+            .foregroundColor: UIColor(Color.textSecondary),
+            .font: Self.font,
+        ])
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.text = PhoneEntryView.format(digits)
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.parent = self
+        let shown = PhoneEntryView.format(String(digits.filter(\.isNumber).prefix(10)))
+        if field.text != shown { field.text = shown }
+        if isFocused, !field.isFirstResponder, field.window != nil {
+            field.becomeFirstResponder()
+        } else if !isFocused, field.isFirstResponder {
+            field.resignFirstResponder()
         }
-        .onChange(of: restart) { since = .now }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: FormattedPhoneTextField
+        init(parent: FormattedPhoneTextField) { self.parent = parent }
+
+        func textFieldDidBeginEditing(_ field: UITextField) {
+            if !parent.isFocused { parent.isFocused = true }
+        }
+
+        func textFieldDidEndEditing(_ field: UITextField) {
+            if parent.isFocused { parent.isFocused = false }
+        }
+
+        func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange,
+                       replacementString string: String) -> Bool {
+            let current = field.text ?? ""
+            guard let swiftRange = Range(range, in: current) else { return false }
+            let isDigit = { (c: Character) in ("0"..."9").contains(c) }
+
+            var before = String(current[..<swiftRange.lowerBound]).filter(isDigit)
+            let after = String(current[swiftRange.upperBound...]).filter(isDigit)
+            let removed = String(current[swiftRange]).filter(isDigit)
+            let inserted = string.filter(isDigit)
+
+            // Backspacing over only formatting deletes the digit before it instead.
+            if string.isEmpty, removed.isEmpty, !before.isEmpty { before.removeLast() }
+
+            var all = before + inserted + after
+            var caretDigits = before.count + inserted.count
+            // Autofill or paste drops in a whole number at once, often with its country code
+            // ("+1 (555) 555-5555"). The +1 sits beside the field, so keep the last 10 digits.
+            // Typed one at a time, an 11th digit is just ignored.
+            if all.count > 10 {
+                if inserted.count > 1 {
+                    let drop = all.count - 10
+                    all = String(all.suffix(10))
+                    caretDigits = max(caretDigits - drop, 0)
+                } else {
+                    return false
+                }
+            }
+            caretDigits = min(caretDigits, all.count)
+
+            let formatted = PhoneEntryView.format(all)
+            field.text = formatted
+            parent.digits = all
+            parent.onEdit()
+
+            // The caret goes after the same number of digits as before, past any formatting there.
+            var offset = 0, seen = 0
+            for c in formatted {
+                if seen == caretDigits { break }
+                offset += 1
+                if isDigit(c) { seen += 1 }
+            }
+            if let position = field.position(from: field.beginningOfDocument, offset: offset) {
+                field.selectedTextRange = field.textRange(from: position, to: position)
+            }
+            return false
+        }
     }
 }
 

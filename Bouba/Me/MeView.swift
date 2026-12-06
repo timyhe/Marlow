@@ -270,7 +270,7 @@ private struct EditProfileView: View {
     @State private var typedDelete = ""
     @State private var deleting = false
     @FocusState private var nameFocused: Bool
-    @FocusState private var phoneFocused: Bool
+    @State private var phoneFocused = false
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var savedPhone: PhoneNumber? { store.me?.phone }
