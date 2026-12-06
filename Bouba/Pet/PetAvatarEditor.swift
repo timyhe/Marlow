@@ -53,7 +53,6 @@ struct PetAvatarSheet: View {
     /// sheet's frame until the sheet has grown, which cut off the lower swatches on the way in.
     @State private var showingColor = false
     @State private var pickedColor: Int
-    @State private var detent = PetAvatarSheet.optionsDetent
     @State private var showCamera = false
     @State private var showLibrary = false
     @State private var libraryItem: PhotosPickerItem?
@@ -69,8 +68,9 @@ struct PetAvatarSheet: View {
         _pickedColor = State(initialValue: color)
     }
 
-    private static let optionsDetent = PresentationDetent.height(262)
-    private static let colorDetent = PresentationDetent.height(336)
+    private static let optionsHeight: CGFloat = 262
+    private static let colorHeight: CGFloat = 336
+    private static let optionsDetent = PresentationDetent.height(optionsHeight)
 
     var body: some View {
         NavigationStack {
@@ -109,7 +109,8 @@ struct PetAvatarSheet: View {
                 }
             }
         }
-        .presentationDetents([Self.optionsDetent, Self.colorDetent], selection: $detent)
+        .presentationDetents([Self.optionsDetent])
+        .background(SheetHeight(height: showingColor ? Self.colorHeight : Self.optionsHeight))
         .presentationDragIndicator(.hidden)
         .solidSheet()
         .fullScreenCover(isPresented: $showCamera, onDismiss: { if pickedPhoto { dismiss() } }) {
@@ -155,7 +156,6 @@ struct PetAvatarSheet: View {
     private func setShowingColor(_ on: Bool) {
         withAnimation(reduceMotion ? .boubaFade : .snappy) {
             showingColor = on
-            detent = on ? Self.colorDetent : Self.optionsDetent
         }
     }
 
@@ -240,5 +240,32 @@ private struct PetColorPage: View {
         .buttonStyle(InstantSelectStyle(scale: 0.88))
         .accessibilityLabel(Pet.paletteNames[i])
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Stacked on another sheet (Edit pet), SwiftUI kept the sheet controller's first detent when ours changed, so the
+/// sheet never grew for Change color. This hands the height to the controller itself, as onboarding gets for free.
+struct SheetHeight: UIViewRepresentable {
+    let height: CGFloat
+
+    func makeUIView(context: Context) -> UIView { UIView() }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        let height = height
+        DispatchQueue.main.async {
+            var responder: UIResponder? = view
+            while let next = responder?.next {
+                if let controller = next as? UIViewController, let sheet = controller.sheetPresentationController {
+                    let id = UISheetPresentationController.Detent.Identifier("Height:\(height)")
+                    guard sheet.selectedDetentIdentifier != id else { return }
+                    sheet.animateChanges {
+                        sheet.detents = [.custom(identifier: id) { _ in height }]
+                        sheet.selectedDetentIdentifier = id
+                    }
+                    return
+                }
+                responder = next
+            }
+        }
     }
 }

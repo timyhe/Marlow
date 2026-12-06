@@ -98,6 +98,18 @@ struct RootView: View {
         .animation(.boubaScreen, value: showsApp)
         // The launch screen fades into whatever comes next.
         .animation(.easeOut(duration: 0.25), value: store.phase == .launching)
+        // New accounts confirm their name next, keyboard up, so the toast sits at the top, clear of it.
+        // Someone going straight into the app gets it in Activity's toasts above the tab bar instead,
+        // since up here it covered the date.
+        .overlay(alignment: .top) {
+            // No stack spacing: an empty toast would still draw it and push the other down.
+            VStack(spacing: 0) {
+                if !showsApp { SignedInToast().padding(.bottom, store.accountToast > 0 ? 10 : 0) }
+                // Everywhere, at the top: the bottom holds Activity's own toasts and the keyboard.
+                OfflineToast()
+            }
+            .padding(.top, 8)
+        }
         // Swipe in from the right edge for the debug switches.
         .debugPanel()
         // Meeting a pet just joined during onboarding opens over everything, so finishing can
@@ -133,6 +145,55 @@ struct RootView: View {
     }
 }
 
+/// "Signed in" once the code checks out, or "Signed out" after signing out, then gone on its own. The root
+/// shows it during onboarding and Activity in the app; each places it.
+struct SignedInToast: View {
+    /// How long to wait before showing it, so it isn't spent under onboarding sliding away.
+    var delay: Duration = .zero
+
+    @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    var body: some View {
+        ZStack {
+            if shown {
+                HStack(spacing: 10) {
+                    Image("check-circle-line")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color.boubaGreen)
+                    Text(store.accountToastKind.label)
+                        .font(.bouba(.callout, .semibold))
+                        .lineLimit(1)
+                }
+                // The check sits centered in the capsule's round end: as far from the left as from the top.
+                .padding(.leading, 12)
+                .padding(.trailing, 18)
+                .padding(.vertical, 12)
+                .glassEffect(.regular, in: .capsule)
+                .accessibilityElement(children: .combine)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
+            }
+        }
+        .task(id: store.accountToast) {
+            // Dismissed early (switching tabs), not run out: leave the way it would have.
+            guard store.accountToast > 0 else {
+                withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) { shown = false }
+                return
+            }
+            if delay > .zero {
+                guard (try? await Task.sleep(for: delay)) != nil else { return }
+            }
+            withAnimation(reduceMotion ? .boubaFade : .boubaToast) { shown = true }
+            guard (try? await Task.sleep(for: .seconds(2.5))) != nil else { return }
+            withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) {
+                shown = false
+                store.accountToast = 0
+            }
+        }
+    }
+}
+
 /// Shown for the moment it takes to find a stored session and load it: the orange dog in the middle of the page,
 /// drawn exactly as the system launch screen draws it (same image, same size, centered), so the two meet without a jump.
 private struct LaunchView: View {
@@ -159,8 +220,9 @@ private struct LoadFailedView: View {
         } actions: {
             Button("Try again") { store.retryLoad() }
                 .font(.bouba(.callout, .semibold))
+                .foregroundStyle(Color.controlInk)
                 .buttonStyle(.glass)
-            Button("Sign out") { Task { await store.signOut() } }
+            Button("Sign out") { Task { await store.signOut(announce: true) } }
                 .font(.bouba(.callout, .semibold))
                 .foregroundStyle(Color.textSecondary)
         }
@@ -209,6 +271,9 @@ struct MainTabView: View {
             }
             .tabBarMinimizeBehavior(.never)
             .onAppear { Haptics.prepare() }
+            // Moving on is done with the welcome: no toast left to greet the next tab with, or to
+            // reappear on returning to Activity.
+            .onChange(of: store.selectedTab) { store.accountToast = 0 }
             .tint(Color.primary)
             .overlay {
                 // The owner's action menu closes on a tap anywhere else.

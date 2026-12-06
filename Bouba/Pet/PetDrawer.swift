@@ -19,6 +19,8 @@ struct PetDrawerHost: ViewModifier {
     @State private var showAddPet = false
     /// The pet waiting on the leave or delete confirmation.
     @State private var removal: PetRemoval?
+    /// The deleted pet's row while it folds away; the pet stays in the list until the fold ends.
+    @State private var fold: RowFold?
     /// True while a swipe on the drawer itself is under the finger, so the row it started on doesn't
     /// also take a tap when the finger lifts.
     @State private var drawerSwiping = false
@@ -83,7 +85,8 @@ struct PetDrawerHost: ViewModifier {
                     Color.drawerBackground.ignoresSafeArea()
                     // Always in place, only hidden while shut: building and tearing it down as a drag
                     // passed through zero made the list flicker.
-                    PetDrawer(onEmergency: { showEmergency = true },
+                    PetDrawer(folding: fold,
+                              onEmergency: { showEmergency = true },
                               onAddPet: addPet,
                               onProfile: openProfile,
                               onPick: pick,
@@ -104,7 +107,7 @@ struct PetDrawerHost: ViewModifier {
                 if open && !openedBySwipe { Haptics.play(.boubaSelect) }
                 openedBySwipe = false
             }
-            .petRemovalConfirmation($removal)
+            .petRemovalConfirmation($removal, deletePet: delete)
             .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
             .sheet(isPresented: $showAddPet) {
                 NavigationStack { CreatePetFlow(isSheet: true) }
@@ -229,6 +232,36 @@ struct PetDrawerHost: ViewModifier {
         close()
         showAddPet = true
     }
+
+    /// Deletes a pet, folding its row away first: squeezed to a flat line, then the line to a dot,
+    /// like an old TV switching off. The pet leaves the list once the fold has played, so the gap
+    /// closes rather than jumping. Reduce Motion deletes at once.
+    private func delete(_ pet: Pet) async {
+        if !reduceMotion {
+            withAnimation(.boubaMove) { fold = RowFold(pet: pet.id, flat: 1, glow: 1) }
+            try? await Task.sleep(for: .seconds(0.18))
+            guard fold?.pet == pet.id else { return }
+            withAnimation(.boubaPress) {
+                fold?.line = 0.01
+                fold?.glow = 0
+            }
+            try? await Task.sleep(for: .seconds(0.16))
+        }
+        await store.deletePet(pet.id)
+        if fold?.pet == pet.id { fold = nil }
+    }
+}
+
+/// A deleted pet's row folding away, the way an old TV switches off: squeezed to a flat line, then
+/// the line to a dot.
+private struct RowFold: Equatable {
+    let pet: PetID
+    /// 1 at full height, 0 once the row is a flat line.
+    var flat: CGFloat = 0
+    /// 1 at full width, 0 once the line is a dot.
+    var line: CGFloat = 1
+    /// How bright the line left behind is: up as the row flattens, out as the dot fades.
+    var glow: CGFloat = 0
 }
 
 extension View {
@@ -239,11 +272,19 @@ extension View {
 private struct PetDrawer: View {
     @Environment(AppStore.self) private var store
     @Namespace private var selection
+    /// The deleted pet's row while it folds away, if any.
+    var folding: RowFold?
     var onEmergency: () -> Void
     var onAddPet: () -> Void
     var onProfile: () -> Void
     var onPick: (Pet) -> Void
     var onRemove: (PetRemoval) -> Void
+
+    /// A row's height before it folds, so its slot can close in step with the row. 0 until a row
+    /// has been measured, when rows keep their natural height.
+    @State private var rowHeight: CGFloat = 0
+    /// What a row keeps at the end of the fold, so it shrinks to a line rather than to nothing.
+    private let lineHeight: CGFloat = 2
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -299,6 +340,7 @@ private struct PetDrawer: View {
             }
             .buttonStyle(PressableStyle())
             .padding(.horizontal, 12)
+            .padding(.top, 12)
             .padding(.bottom, TabBarMetrics.inset)
         }
         .padding(.horizontal, 16)
@@ -308,6 +350,11 @@ private struct PetDrawer: View {
 
     private func row(_ pet: Pet) -> some View {
         let selected = pet.id == store.selectedPetID
+        let fold = folding?.pet == pet.id ? folding : nil
+        // The slot's height and the row's squashed height: full size, then a flat line, then a dot.
+        let height = rowHeight > 0
+            ? (rowHeight - lineHeight) * (1 - (fold?.flat ?? 0)) + lineHeight * (fold?.line ?? 1)
+            : nil
         return Button { onPick(pet) } label: {
             HStack(spacing: 14) {
                 PetAvatar(pet: pet, size: 52, cornerRadius: 15)
@@ -341,6 +388,24 @@ private struct PetDrawer: View {
             if selected { moreMenu }
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
+        // The row's own height, kept for the fold; a folding row's shrinking frame is ignored.
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            if fold == nil, height > 0 { rowHeight = height }
+        }
+        // Squashed into its slot, with a bright line left behind as it flattens.
+        .overlay {
+            if let fold, fold.glow > 0 {
+                Capsule()
+                    .fill(Color.primary.opacity(0.4 * fold.glow))
+                    .blur(radius: 2)
+            }
+        }
+        .scaleEffect(x: fold?.line ?? 1, y: height.map { max($0 / rowHeight, 0.01) } ?? 1, anchor: .center)
+        .frame(height: height)
+        .opacity(Double(fold?.line ?? 1))
+        .clipped()
+        .allowsHitTesting(fold == nil)
     }
 
     /// The selected pet's actions.

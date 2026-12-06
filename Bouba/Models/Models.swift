@@ -49,14 +49,57 @@ extension PetSize {
         }
     }
 
-    var detail: String {
-        switch self {
-        case .small: "Under 20 lb"
-        case .medium, .unknown: "20–50 lb"
-        case .large: "50–90 lb"
-        case .extraLarge: "90+ lb"
+    /// The weight range for this size, which depends on the species. Nil for other species,
+    /// where one scale wouldn't fit a hamster and a horse.
+    func weightRange(for species: Species, in unit: WeightUnit) -> String? {
+        switch (species, unit) {
+        case (.cat, .lb):
+            switch self {
+            case .small: "Under 8 lb"
+            case .medium, .unknown: "8–10 lb"
+            case .large: "10–12 lb"
+            case .extraLarge: "Over 12 lb"
+            }
+        case (.cat, .kg):
+            switch self {
+            case .small: "Under 3.5 kg"
+            case .medium, .unknown: "3.5–4.5 kg"
+            case .large: "4.5–5.5 kg"
+            case .extraLarge: "Over 5.5 kg"
+            }
+        case (.dog, .lb):
+            switch self {
+            case .small: "Under 20 lb"
+            case .medium, .unknown: "20–50 lb"
+            case .large: "50–90 lb"
+            case .extraLarge: "Over 90 lb"
+            }
+        case (.dog, .kg):
+            switch self {
+            case .small: "Under 9 kg"
+            case .medium, .unknown: "9–23 kg"
+            case .large: "23–40 kg"
+            case .extraLarge: "Over 40 kg"
+            }
+        default: nil
         }
     }
+}
+
+/// Pounds or kilograms for pet sizes. Starts on the phone's region (pounds in the US) and
+/// can be switched on the size step.
+enum WeightUnit: String, CaseIterable {
+    case lb, kg
+
+    /// The label on the size step's unit switch.
+    var label: String {
+        switch self {
+        case .lb: "Imperial (lbs)"
+        case .kg: "Metric (kg)"
+        }
+    }
+
+    static var local: WeightUnit { Locale.current.measurementSystem == .us ? .lb : .kg }
 }
 
 extension Pet {
@@ -153,7 +196,7 @@ extension TaskKind {
         case .bathroom: "tree"
         case .walk: "walk"
         case .play: "ball"
-        case .litter: "sparkles"
+        case .litter: "litter"
         case .treat: "bone"
         case .grooming: "comb"
         case .custom, .unknown: "star"
@@ -259,10 +302,11 @@ extension Role {
         }
     }
 
-    var detail: String {
+    /// What the role can do, as shown when inviting someone to a pet.
+    func inviteDetail(petName: String) -> String {
         switch self {
-        case .owner: "Shares care and can change everything, including the team."
-        case .sitter, .unknown: "Sees everything and checks off tasks. Can't change the routine."
+        case .owner: "Same access as you. Can edit \(petName)'s profile, routine and care team."
+        case .sitter, .unknown: "Can see everything and check off tasks, but can't change the routine or \(petName)'s info."
         }
     }
 

@@ -64,11 +64,12 @@ struct CreatePetFlow: View {
     @State private var species: Species = .dog
     @State private var name = ""
     @State private var breed = ""
-    @State private var age = 3
-    /// The age field's text, kept apart from `age` so the field can be empty while typing.
-    @State private var ageText = "3"
+    /// Picked on the age step. Starts three years ago this month, with the exact-day switch on.
+    @State private var birth = BirthDate(yearsAgo: 3, knowingDay: true)
     /// Starts on medium; the size step has no Skip, so there's always a size to save.
     @State private var size: PetSize = .medium
+    /// Pounds or kilograms on the size step.
+    @AppStorage("weightUnit") private var weightUnit: WeightUnit = .local
     /// What's typed in the breed step's search field.
     @State private var breedQuery = ""
     @State private var photo: UIImage?
@@ -96,6 +97,8 @@ struct CreatePetFlow: View {
     @State private var createdPetID: PetID?
     @State private var saving = false
     @State private var error: String?
+    /// Asks before Close throws away a pet that's partway set up.
+    @State private var confirmDiscard = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case name, breedSearch, age, inviteName }
@@ -106,6 +109,16 @@ struct CreatePetFlow: View {
         /// Steps with Skip in the top right. Age and size start on a default instead.
         static let skippable: Set<Int> = [breed]
     }
+    /// Something's been entered that closing would lose. Once the pet is saved (the invite step) there's nothing to lose.
+    private var hasProgress: Bool {
+        createdPetID == nil && (step > 0 || !name.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    private var discardTitle: String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? "Discard this pet?" : "Discard \(trimmed)?"
+    }
+
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? "your pet" : trimmed
@@ -127,20 +140,27 @@ struct CreatePetFlow: View {
 
             ScrollViewReader { proxy in
             ZStack {
-                // Each step gets its own scroll view, so a new page always starts at the top
-                // while the outgoing one leaves from wherever it was scrolled.
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        stepContent
+                Group {
+                    if let sharePet {
+                        // The same screen as inviting from the pet's profile, with its own buttons.
+                        InviteReadyView(name: invite.trimmedName, phone: sharePet.phone, role: invite.role, pet: sharePet.pet) { finish() }
+                    } else {
+                        // Each step gets its own scroll view, so a new page always starts at the top
+                        // while the outgoing one leaves from wherever it was scrolled.
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 24) {
+                                stepContent
+                            }
+                            .padding(24)
+                            // A clearer gap under the progress bar.
+                            .padding(.top, 12)
+                            // Room to scroll the last field above the floating button while the keyboard is up.
+                            .padding(.bottom, 72)
+                        }
+                        .scrollDismissesKeyboard(.interactively)
+                        .scrollEdgeEffectHidden(true, for: .bottom)
                     }
-                    .padding(24)
-                    // A clearer gap under the progress bar.
-                    .padding(.top, 12)
-                    // Room to scroll the last field above the floating button while the keyboard is up.
-                    .padding(.bottom, 72)
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .scrollEdgeEffectHidden(true, for: .bottom)
                 .offset(x: backDrag)
                 .id(step)
                 .transition(reduceMotion ? .opacity
@@ -161,8 +181,11 @@ struct CreatePetFlow: View {
         // The button floats over the content, so fields scroll beneath it instead of being cut off by a band,
         // and rides on top of the keyboard. On the whole screen, as on OnboardingPage, so it measures the same.
         .onboardingFooter {
-            PrimaryButton(title: primaryTitle, isLoading: saving) { advance() }
-                .disabled(primaryDisabled)
+            // The share step brings its own buttons.
+            if sharePet == nil {
+                PrimaryButton(title: primaryTitle, isLoading: saving) { advance() }
+                    .disabled(primaryDisabled)
+            }
         }
         .background(OnboardingBackground())
         .simultaneousGesture(edgeSwipeBack)
@@ -190,11 +213,21 @@ struct CreatePetFlow: View {
                 // On the right, apart from Back, so closing the sheet is never mistaken for a step back.
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Close", icon: "cross") { dismiss() }
-                        .tint(Color.primary)
+                    Button("Close", icon: "cross") {
+                        if hasProgress { confirmDiscard = true } else { dismiss() }
+                    }
+                    .tint(Color.primary)
+                    .confirmationDialog(discardTitle, isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button("Discard", role: .destructive) { dismiss() }
+                        Button("Keep editing", role: .cancel) {}
+                    } message: {
+                        Text("What you've added so far won't be saved.")
+                    }
                 }
             }
         }
+        // A swipe down would skip the check, so it's off while there's something to lose.
+        .interactiveDismissDisabled(isSheet && hasProgress)
         .sheet(isPresented: $showAvatarSheet) {
             PetAvatarSheet(species: species, color: avatarColor) { image in
                 photo = image
@@ -250,7 +283,7 @@ struct CreatePetFlow: View {
         routine = Set(result.routine.filter(\.selectedByDefault).map(\.id))
         name = result.name
         breed = result.breed
-        setAge(result.age)
+        birth = BirthDate(yearsAgo: result.age, knowingDay: true)
         if result.size != .unknown { size = result.size }
         vetName = result.vetName
         vetPhone = result.vetPhone
@@ -258,11 +291,17 @@ struct CreatePetFlow: View {
         go(to: StepID.routine)
     }
 
+    /// The new pet and the invited number, once the invite is sent and the share step is showing.
+    private var sharePet: (pet: Pet, phone: PhoneNumber)? {
+        guard step == StepID.share, let createdPetID, let phone = invite.phone,
+              let pet = store.pets.first(where: { $0.id == createdPetID }) else { return nil }
+        return (pet, phone)
+    }
+
     private var primaryTitle: String {
         switch step {
         case StepID.routine where scan?.species == species: return "Looks right"
         case StepID.invite: return "Send invite"
-        case StepID.share: return "Done"
         default: return "Continue"
         }
     }
@@ -271,7 +310,7 @@ struct CreatePetFlow: View {
         switch step {
         case 1: return name.trimmingCharacters(in: .whitespaces).isEmpty
         case StepID.breed: return breed.isEmpty
-        case StepID.age: return ageText.isEmpty
+        case StepID.age: return birth.isInFuture
         case StepID.invite: return !invite.isComplete
         default: return false
         }
@@ -404,7 +443,7 @@ struct CreatePetFlow: View {
         let suggestions = routineOptions.filter { routine.contains($0.id) }
         let pet = Pet(
             id: PetID(), name: name.trimmingCharacters(in: .whitespaces), species: species,
-            breed: breed.trimmingCharacters(in: .whitespaces), bornOn: Pet.bornOn(yearsAgo: age), size: size,
+            breed: breed.trimmingCharacters(in: .whitespaces), bornOn: birth.localDate, size: size,
             timeZone: TimeZone.current.identifier, photoPath: nil,
             mustNotEat: scan?.species == species ? scan?.mustNotEat ?? [] : [],
             medical: scan?.species == species ? scan?.medical ?? "" : "", notes: [],
@@ -483,7 +522,7 @@ struct CreatePetFlow: View {
         case StepID.routine: routineStep
         case StepID.emergency: emergencyStep
         case StepID.invite: inviteStep
-        default: shareStep
+        default: EmptyView()
         }
     }
 
@@ -647,6 +686,9 @@ struct CreatePetFlow: View {
                     }
                 }
                 .fieldStyle()
+                // The whole field focuses the search, not just the line of text inside its padding.
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .onTapGesture { focusedField = .breedSearch }
                 .id(Field.breedSearch)
 
                 if breedResults.isEmpty {
@@ -665,62 +707,34 @@ struct CreatePetFlow: View {
 
     private var ageStep: some View {
         VStack(alignment: .leading, spacing: 24) {
-            title("How old is \(displayName)?")
+            title("When was \(displayName) born?")
 
-            HStack {
-                ageButton("minus", label: "Decrease age") { setAge(age - 1) }
-                Spacer()
-                VStack(spacing: 6) {
-                    // Tapping the number brings up the number pad.
-                    TextField("0", text: $ageText)
-                        .keyboardType(.numberPad)
-                        .multilineTextAlignment(.center)
-                        .font(.bouba(.largeTitle))
-                        .focused($focusedField, equals: .age)
-                        .frame(width: 88)
-                        .padding(.vertical, 10)
-                        .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .id(Field.age)
-                        .accessibilityLabel("Age in years")
-                    Text(age == 1 ? "year" : "years").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
-                }
-                Spacer()
-                ageButton("plus", label: "Increase age") { setAge(age + 1) }
+            // The wheels are the page's subject, so they sit on it; the switch is a setting, in a card.
+            VStack(spacing: 16) {
+                BirthDateWheels(date: $birth)
+                BirthDateDayToggle(date: $birth)
             }
-            .boubaFeedback(.boubaTick, trigger: age)
-            .staticCard(padding: 14)
-            .onChange(of: ageText) { _, text in
-                // Digits only, up to 30.
-                let digits = String(text.filter(\.isNumber).prefix(2))
-                if let value = Int(digits), value > 30 {
-                    ageText = "30"
-                } else if digits != text {
-                    ageText = digits
-                } else if let value = Int(digits) {
-                    age = value
-                }
+
+            if birth.isInFuture {
+                Text("That's in the future.")
+                    .font(.boubaSecondary(.body))
+                    .foregroundStyle(Color.dangerText)
+                    .padding(.horizontal, 4)
             }
         }
-    }
-
-    private func ageButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(icon).font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .tint(Color.primary)
-        .accessibilityLabel(label)
-    }
-
-    private func setAge(_ value: Int) {
-        age = min(max(value, 0), 30)
-        ageText = String(age)
     }
 
     private var sizeStep: some View {
         VStack(alignment: .leading, spacing: 24) {
             title("How big is \(displayName)?")
+
+            if species == .dog || species == .cat {
+                Picker("Units", selection: $weightUnit) {
+                    ForEach(WeightUnit.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: .infinity)
+            }
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 ForEach(PetSize.choices, id: \.self) { s in
@@ -731,8 +745,10 @@ struct CreatePetFlow: View {
                             Text(s.label).font(.bouba(.body, .semibold))
                                 .foregroundStyle(size == s ? Color.boubaOrangeText : Color.primary)
                             // A lighter step of the label's dark orange when selected.
-                            Text(s.detail).font(.boubaSecondary(.subhead))
-                                .foregroundStyle(size == s ? Color.boubaOrangeText.opacity(0.75) : Color.textSecondary)
+                            if let weight = s.weightRange(for: species, in: weightUnit) {
+                                Text(weight).font(.boubaSecondary(.subhead))
+                                    .foregroundStyle(size == s ? Color.boubaOrangeText.opacity(0.75) : Color.textSecondary)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
@@ -863,6 +879,9 @@ struct CreatePetFlow: View {
             VStack(spacing: 10) {
                 ForEach([Role.sitter, .owner], id: \.self) { role in
                     SelectionCard(isSelected: invite.role == role, radius: 18, padding: 14) {
+                        // Picking a role is done with the fields, so the keyboard goes away.
+                        focusedField = nil
+                        dismissKeyboard()
                         invite.role = role
                     } content: {
                         HStack(spacing: 14) {
@@ -872,27 +891,13 @@ struct CreatePetFlow: View {
                                 .frame(width: 30)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(role.inviteLabel).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                                Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                                Text(role.inviteDetail(petName: displayName)).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                                     .multilineTextAlignment(.leading)
                             }
                         }
                     }
                 }
                 .boubaFeedback(.boubaSelect, trigger: invite.role)
-            }
-        }
-    }
-
-    // MARK: Share
-
-    private var shareStep: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            title("\(invite.trimmedName) is invited!",
-                  "When they sign in to Bouba with \(invite.phone?.formatted ?? "their number"), they'll meet \(displayName) and see everything you've set up. Send them a text so they know.")
-
-            if let phone = invite.phone {
-                // Done below is the step's main action, so this one is glass.
-                TextInviteButton(name: invite.trimmedName, phone: phone, petName: displayName, isPrimary: false)
             }
         }
     }

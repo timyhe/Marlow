@@ -171,6 +171,7 @@ struct OrbitHero<Center: View>: View {
     @ViewBuilder var center: Center
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.ambientClock) private var clock
+    @AppStorage(ColorIcons.key) private var colorIcons = ColorIcons.defaultOn
 
     private struct Orbiter {
         let symbol: String
@@ -233,7 +234,7 @@ struct OrbitHero<Center: View>: View {
                 ForEach(orbiters.indices, id: \.self) { i in
                     let o = orbiters[i]
                     let angle = o.phase + t * o.speed
-                    Self.bubble(o.symbol, color: o.color, size: o.size)
+                    Self.bubble(o.symbol, color: o.color, size: o.size, colored: colorIcons)
                         .offset(x: cos(angle) * o.radius, y: sin(angle) * o.radius)
                 }
 
@@ -248,10 +249,18 @@ struct OrbitHero<Center: View>: View {
     }
 
     /// A plain disc with a solid icon in its color.
-    private static func bubble(_ symbol: String, color: Color, size: CGFloat) -> some View {
-        Image(symbol)
-            .foregroundStyle(color)
-            .font(.system(size: size * 0.44, weight: .semibold))
+    /// With `colored`, the icon is drawn in its own colors instead (see `ColorIcons`).
+    private static func bubble(_ symbol: String, color: Color, size: CGFloat, colored: Bool) -> some View {
+        Group {
+            if colored {
+                ColorIcon(name: symbol, fallback: color)
+                    .frame(width: size * 0.66, height: size * 0.66)
+            } else {
+                Image(symbol)
+                    .foregroundStyle(color)
+                    .font(.system(size: size * 0.44, weight: .semibold))
+            }
+        }
             .frame(width: size, height: size)
             .background(Color.bubbleFill, in: Circle())
             // The same soft shadow and hairline the cards use.

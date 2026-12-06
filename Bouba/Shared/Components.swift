@@ -50,6 +50,7 @@ extension View {
         self
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
+            .focusEffectDisabled()
             .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             // Outermost, so a field that sets its own font keeps it.
             .font(.alloInput)
@@ -339,12 +340,28 @@ struct IconTile: View {
     /// How far the badge hangs past the tile's corner.
     private var badgeOverhang: CGFloat { (size * 0.14).rounded() - 2 }
 
+    @AppStorage(ColorIcons.key) private var colorIcons = ColorIcons.defaultOn
+
     var body: some View {
-        Image(kind.symbol)
-            .font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(kind.color, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+        let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+        Group {
+            if colorIcons {
+                // The colored style: the icon in its own colors on white, with a hairline edge.
+                ColorIcon(name: kind.symbol, fallback: kind.color)
+                    .frame(width: size * 0.66, height: size * 0.66)
+                    .frame(width: size, height: size)
+                    .background {
+                        shape.fill(Color.bubbleFill)
+                            .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+                    }
+            } else {
+                Image(kind.symbol)
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(kind.color, in: shape)
+            }
+        }
             // The ring is a gap cut out of the tile, so whatever is behind it (the card, or a
             // row's press wash) shows through instead of a painted ring that never quite matches.
             .mask {
@@ -494,7 +511,7 @@ struct Chip: View {
             .font(.bouba(.subhead, .semibold))
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .foregroundStyle(isSelected ? selectedText : Color.primary)
+            .foregroundStyle(isSelected ? selectedText : Color.controlInk)
             .background(isSelected ? AnyShapeStyle(tint.opacity(0.14)) : AnyShapeStyle(Color.fieldFill), in: Capsule())
             .overlay { Capsule().strokeBorder(tint, lineWidth: 1.5).opacity(isSelected ? 1 : 0) }
             .instantSelection()
@@ -534,17 +551,19 @@ struct Tag: View {
 }
 
 /// A small tinted capsule, such as "Invited".
+/// The text is the tint's dark shade: brand orange itself on its own pale tint was 2.3:1, `boubaOrangeText` is 5:1.
 struct StatusBadge: View {
     let text: String
-    var color: Color = .boubaOrange
+    var tint: Color = .boubaOrange
+    var textColor: Color = .boubaOrangeText
 
     var body: some View {
         Text(text)
             .font(.bouba(.caption))
-            .foregroundStyle(color)
+            .foregroundStyle(textColor)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(color.opacity(0.12), in: Capsule())
+            .background(tint.opacity(0.12), in: Capsule())
     }
 }
 
@@ -591,7 +610,7 @@ struct AddRowIcon: View {
     var body: some View {
         Image("plus")
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color.textSecondary)
+            .foregroundStyle(Color.controlInk)
             .frame(width: InfoCardMetrics.iconColumn, height: InfoCardMetrics.iconColumn)
             .background(Color.fieldFill, in: Circle())
     }
@@ -846,11 +865,12 @@ struct FormGroup<Content: View>: View {
 /// Rows of controls (pickers, toggles, choices) in one white outlined card, split by `FormDivider`s.
 struct CardRows<Content: View>: View {
     @ViewBuilder let content: Content
+    @Environment(\.flatCards) private var flat
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         VStack(spacing: 0) { content }
             .background(Color.cardFill, in: shape)
-            .layeredShadow(shape)
+            .cardSurface(shape, flat: flat)
     }
 }
 
@@ -880,13 +900,23 @@ struct SheetForm<Content: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 32)
+                // A tap on the page between the cards puts the keyboard away. Behind the content,
+                // so fields and buttons still get their own taps.
+                .background {
+                    Color.clear.contentShape(Rectangle()).onTapGesture { dismissKeyboard() }
+                }
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.pageBackground.ignoresSafeArea())
     }
 }
 
-/// A picker as a card row: label on the left, menu on the right.
+/// Puts away the keyboard, whichever field has it (SwiftUI or UIKit).
+@MainActor func dismissKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+/// A picker as a card row: label on the left in ink, the chosen value on the right in secondary gray.
 struct MenuRow<Value: Hashable, Options: View>: View {
     let label: String
     @Binding var selection: Value
@@ -903,6 +933,8 @@ struct MenuRow<Value: Hashable, Options: View>: View {
             Picker(label, selection: $selection) { options }
                 .labelsHidden()
                 .pickerStyle(.menu)
+                // The menu's label takes the tint: the value reads secondary, like every value on the right of a row.
+                .tint(Color.textSecondary)
         }
         .formRow()
     }

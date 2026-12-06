@@ -285,6 +285,7 @@ private struct TaskDetailBody: View {
                         }
                     }
                     .font(.bouba(.footnote, .semibold))
+                    .foregroundStyle(Color.controlInk)
                     .buttonStyle(.glass)
                 }
                 .padding(14)
@@ -304,6 +305,7 @@ private struct TaskDetailBody: View {
                                     Task { await store.release(task.id, on: day) }
                                 }
                                 .font(.bouba(.footnote, .semibold))
+                                .foregroundStyle(Color.controlInk)
                                 .buttonStyle(.glass)
                             }
                         }
@@ -400,6 +402,7 @@ struct TaskEditorSheet: View {
     /// MOCK DATA: the amount ("1 cup"), saved to AppStore.mockTaskAmounts on this phone only.
     @State private var amount = ""
     @State private var confirmDelete = false
+    @State private var showKindPicker = false
 
     init(task: CareTask?, petID: PetID, onDelete: (() -> Void)? = nil) {
         taskID = task?.id
@@ -423,24 +426,9 @@ struct TaskEditorSheet: View {
     var body: some View {
         NavigationStack {
             SheetForm {
-                FormCard("What kind of task?") {
-                    // Rows of five with the outer icons on the card's edges, so the side inset
-                    // matches the 14pt above and below (grid columns centered them further in).
-                    VStack(spacing: 14) {
-                        ForEach(Array(stride(from: 0, to: TaskKind.choices.count, by: 5)), id: \.self) { start in
-                            HStack(spacing: 0) {
-                                ForEach(Array(TaskKind.choices[start..<min(start + 5, TaskKind.choices.count)].enumerated()), id: \.element) { offset, choice in
-                                    if offset > 0 { Spacer(minLength: 4) }
-                                    kindButton(choice)
-                                }
-                            }
-                        }
-                    }
-                    .padding(14)
-                    .boubaFeedback(.boubaSelect, trigger: kind)
-                }
+                kindHeader
 
-                FormCard("Time") {
+                FormCard("") {
                     MenuRow("Repeats", selection: $repeats) {
                         ForEach(Repeats.choices, id: \.self) { Text($0.label).tag($0) }
                     }
@@ -502,7 +490,7 @@ struct TaskEditorSheet: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(CardPressStyle())
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.dangerText)
                         .confirmationDialog("Delete \u{201C}\(trimmedTitle)\u{201D}?", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("Delete task", role: .destructive) {
                                 Task { await store.deleteTask(taskID) }
@@ -528,6 +516,14 @@ struct TaskEditorSheet: View {
                 photos = store.mockTaskPhotos[taskID] ?? []
                 amount = store.mockTaskAmounts[taskID] ?? ""
                 loaded = true
+            }
+            .sheet(isPresented: $showKindPicker) {
+                TaskKindPickerSheet(kind: kind) { choice in
+                    if title.isEmpty || title == kind.defaultTitle {
+                        title = choice.defaultTitle
+                    }
+                    kind = choice
+                }
             }
             .navigationTitle(isNew ? "New task" : "Edit task")
             .navigationBarTitleDisplayMode(.inline)
@@ -584,40 +580,26 @@ struct TaskEditorSheet: View {
         .boubaFeedback(.boubaSelect, trigger: weekday)
     }
 
-    private func kindButton(_ choice: TaskKind) -> some View {
-        Button {
-            if title.isEmpty || title == kind.defaultTitle {
-                title = choice.defaultTitle
-            }
-            kind = choice
-        } label: {
-            VStack(spacing: 6) {
-                IconTile(kind: choice, size: 44)
-                    .opacity(kind == choice ? 1 : 0.35)
-                    // The selected type gets a small black check, ringed in white
-                    // so it stands off the colored tile.
-                    .overlay(alignment: .bottomTrailing) {
-                        if kind == choice {
-                            Image("check-circle")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Color.ink)
-                                .padding(1.5)
-                                .background(Color.surface, in: Circle())
-                                .offset(x: 5, y: 5)
-                                .instantSelection()
-                        }
-                    }
-                    .selectionPop(kind == choice)
-                Text(choice.label)
-                    .font(.bouba(.caption))
-                    .foregroundStyle(kind == choice ? Color.primary : Color.secondary)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            // Every item is the icon's width, so the two rows line up in columns.
-            .frame(width: 44)
+    /// The task's icon, large and centered, with a pencil badge like your photo on Me. Opens the kind picker.
+    private var kindHeader: some View {
+        Button { showKindPicker = true } label: {
+            IconTile(kind: kind, size: 84)
+                .overlay(alignment: .bottomTrailing) {
+                    Image("pencil")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.controlInk)
+                        .frame(width: 34, height: 34)
+                        .background(Color.fieldFill, in: Circle())
+                        .overlay(Circle().strokeBorder(Color.pageBackground, lineWidth: 3))
+                        .offset(x: 10, y: 10)
+                }
+                .animation(.boubaMoveOrFade, value: kind)
         }
-        .buttonStyle(InstantSelectStyle())
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("Kind of task: \(kind.label)")
+        .accessibilityHint("Changes the kind of task")
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
     }
 
     private func save() {
@@ -644,6 +626,104 @@ struct TaskEditorSheet: View {
     }
 }
 
+// MARK: - Task kind picker
+
+/// The kinds of task in rows of five, the pick ringed in orange, like Change color's swatches.
+/// Close leaves the task as it was; Done hands the pick back.
+private struct TaskKindPickerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: TaskKind
+    /// The grid's height, measured, so the sheet hugs it.
+    @State private var contentHeight: CGFloat = 220
+    let onDone: (TaskKind) -> Void
+
+    init(kind: TaskKind, onDone: @escaping (TaskKind) -> Void) {
+        _selected = State(initialValue: kind)
+        self.onDone = onDone
+    }
+
+    private let columnCount = 5
+    private static let tileSize: CGFloat = 54
+    /// Space between a tile and its selected ring, then the ring itself.
+    private static let ringGap: CGFloat = 4
+    private static let ringWidth: CGFloat = 2.5
+    /// Added to the content's height for the sheet's: the inline nav bar, less the ~22pt the floating sheet adds below.
+    private static let chromeHeight: CGFloat = 44
+
+    var body: some View {
+        NavigationStack {
+            // Rows of five with the outer icons on the edges, so the side inset matches the page's.
+            VStack(spacing: 18) {
+                ForEach(Array(stride(from: 0, to: TaskKind.choices.count, by: columnCount)), id: \.self) { start in
+                    HStack(spacing: 0) {
+                        ForEach(Array(TaskKind.choices[start..<min(start + columnCount, TaskKind.choices.count)].enumerated()), id: \.element) { offset, choice in
+                            if offset > 0 { Spacer(minLength: 2) }
+                            kindButton(choice)
+                        }
+                    }
+                }
+            }
+            .boubaFeedback(.boubaSelect, trigger: selected)
+            .padding(.horizontal, 20)
+            // About 32pt below the header's buttons, and about 24pt above the sheet's bottom edge.
+            .padding(.top, 32)
+            .padding(.bottom, 4)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .navigationTitle("Kind of task")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", icon: "cross") { dismiss() }
+                        .tint(Color.primary)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", icon: "check") {
+                        onDone(selected)
+                        dismiss()
+                    }
+                    .tint(Color.boubaOrange)
+                }
+            }
+        }
+        .presentationDetents([.height(contentHeight + Self.chromeHeight)])
+        // Stacked on the editor sheet, a changed detent is ignored, so the height goes to the controller itself.
+        .background(SheetHeight(height: (contentHeight + Self.chromeHeight).rounded()))
+        .presentationDragIndicator(.hidden)
+        .solidSheet()
+    }
+
+    private func kindButton(_ choice: TaskKind) -> some View {
+        let isSelected = selected == choice
+        let size = Self.tileSize
+        let ringRadius = size * 0.3 + Self.ringGap
+        return Button { selected = choice } label: {
+            VStack(spacing: 6) {
+                IconTile(kind: choice, size: size)
+                    .padding(Self.ringGap)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: ringRadius, style: .continuous)
+                            .strokeBorder(Color.boubaOrange, lineWidth: Self.ringWidth)
+                            .opacity(isSelected ? 1 : 0)
+                            .instantSelection()
+                    }
+                    .selectionPop(isSelected)
+                Text(choice.label)
+                    .font(.bouba(.caption))
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            // Every item is the ring's width, so the two rows line up in columns.
+            .frame(width: size + Self.ringGap * 2)
+        }
+        .buttonStyle(InstantSelectStyle())
+        .accessibilityLabel(choice.label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 // MARK: - Note on a completion
 
 /// A note on something you completed, like "Ate it all" or "Pulled a lot today".
@@ -656,7 +736,7 @@ struct CompletionNoteSheet: View {
     @State private var note = ""
     @State private var loaded = false
     @FocusState private var focused: Bool
-    /// MOCK DATA: a quick answer and photo, saved to AppStore.mockCompletionDetails on this phone only.
+    /// MOCK DATA: a quick answer and photos, saved to AppStore.mockCompletionDetails on this phone only.
     @State private var option: String?
     @State private var photos: [Photo] = []
 
@@ -687,7 +767,7 @@ struct CompletionNoteSheet: View {
                         if HiddenFeature.completionDetails {
                             let id = OccurrenceID(taskID: taskID, day: day)
                             store.mockCompletionDetails[id] = option == nil && photos.isEmpty ? nil
-                                : MockCompletionDetail(option: option, photo: photos.first)
+                                : MockCompletionDetail(option: option, photos: photos)
                         }
                         Task { await store.setNote(note, on: taskID, day: day) }
                         dismiss()
@@ -700,7 +780,7 @@ struct CompletionNoteSheet: View {
                 note = store.occurrence(taskID, on: day)?.note ?? ""
                 if let detail = store.mockCompletionDetails[OccurrenceID(taskID: taskID, day: day)] {
                     option = detail.option
-                    photos = detail.photo.map { [$0] } ?? []
+                    photos = detail.photos
                 }
                 loaded = true
                 // The keyboard would cover the answers and photo, so only focus the note on its own.
@@ -710,7 +790,7 @@ struct CompletionNoteSheet: View {
         .presentationDetents(HiddenFeature.completionDetails ? [.large] : [.medium])
     }
 
-    /// MOCK DATA: the task's quick answers as chips, then one photo.
+    /// MOCK DATA: the task's quick answers as chips, then up to three photos.
     @ViewBuilder private var completionDetails: some View {
         if let options = store.task(taskID)?.kind.quickOptions, !options.isEmpty {
             FlowLayout {
@@ -719,7 +799,9 @@ struct CompletionNoteSheet: View {
                 }
             }
         }
-        EditablePhotoGrid(photos: $photos, maxCount: 1, emptyTitle: "Add a photo")
+        // Up to three, like task photos: a one-photo picker closes the moment a photo is tapped,
+        // with no Add button, which felt abrupt next to the update sheet's picker.
+        EditablePhotoGrid(photos: $photos, emptyTitle: "Add photos")
             .padding(.vertical, 6)
     }
 }

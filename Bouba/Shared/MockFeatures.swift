@@ -36,31 +36,53 @@ enum VetPermission: String, CaseIterable, Identifiable {
     }
 }
 
-/// Every vet permission as its own selectable card, in onboarding and the pet's edit sheet.
+/// Every vet permission as a row in one card, in onboarding and the pet's edit sheet.
 struct VetPermissionPicker: View {
     @Binding var selection: VetPermission
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        CardRows {
             ForEach(VetPermission.allCases) { p in
-                SelectionCard(isSelected: selection == p, radius: 18, padding: 14) {
-                    selection = p
-                } content: {
-                    HStack(spacing: 14) {
-                        Image(p.symbol)
-                            .font(.system(size: 20))
-                            .foregroundStyle(Color.boubaOrange)
-                            .frame(width: 30)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(p.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                            Text(p.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
-                                .multilineTextAlignment(.leading)
-                        }
-                    }
+                if p != VetPermission.allCases.first { FormDivider() }
+                VetPermissionRow(permission: p, isSelected: selection == p) {
+                    withAnimation(.boubaMoveOrFade) { selection = p }
                 }
             }
-            .boubaFeedback(.boubaSelect, trigger: selection)
         }
+    }
+}
+
+/// One vet permission in the picker card: empty circle when off, filled check when on.
+private struct VetPermissionRow: View {
+    let permission: VetPermission
+    let isSelected: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(permission.symbol)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color.boubaOrange)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(permission.label).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
+                    Text(permission.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(isSelected ? "check-circle" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(isSelected ? Color.boubaOrange : Color(.systemGray3))
+                    .instantSelection()
+            }
+            .formRow()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(InstantSelectStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        // Only the row that becomes selected plays it, so a change gives one haptic.
+        .boubaFeedback(trigger: isSelected) { _, new in new ? .boubaSelect : nil }
     }
 }
 
@@ -400,7 +422,9 @@ struct HomeAccessFields: View {
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .labeledField("Wi-Fi password")
-        TextField("Alarm, parking, trash day…", text: $home.notes, axis: .vertical).labeledField("Other notes")
+        TextField("Alarm, parking, trash day…", text: $home.notes, axis: .vertical)
+            .lineLimit(4...10)
+            .labeledField("Other notes")
     }
 }
 
@@ -478,8 +502,8 @@ struct StayDatesCard: View {
                     RangeCalendar(start: Binding(get: { stay?.start ?? Date() }, set: { stay?.start = $0 }),
                                   end: Binding(get: { stay?.end ?? Date() }, set: { stay?.end = $0 }),
                                   filled: false)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
+                        // RangeCalendar insets itself 16pt; only the gap under the divider is added here.
+                        .padding(.top, 4)
                 }
             }
         }
@@ -496,10 +520,10 @@ enum MockPetColors {
 
 // MARK: Completion details
 
-/// MOCK DATA: a quick answer and a photo on a completion. Kept in `AppStore.mockCompletionDetails`.
+/// MOCK DATA: a quick answer and up to three photos on a completion. Kept in `AppStore.mockCompletionDetails`.
 struct MockCompletionDetail {
     var option: String?
-    var photo: Photo?
+    var photos: [Photo] = []
 }
 
 extension TaskKind {
@@ -520,7 +544,7 @@ extension TaskKind {
     }
 }
 
-/// The quick answer and photo of a completion, if any, for the task sheet and the history rows.
+/// The quick answer and photos of a completion, if any, for the task sheet and the history rows.
 struct MockCompletionDetailView: View {
     @Environment(AppStore.self) private var store
     let id: OccurrenceID
@@ -529,19 +553,23 @@ struct MockCompletionDetailView: View {
 
     var body: some View {
         if HiddenFeature.completionDetails, let detail = store.mockCompletionDetails[id],
-           detail.option != nil || detail.photo != nil {
+           detail.option != nil || !detail.photos.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 if let option = detail.option {
                     Tag(text: option, color: .ink, fillOpacity: 0.06)
                 }
-                if let photo = detail.photo {
-                    Button { lightbox = LightboxItem(photos: [photo], index: 0) } label: {
-                        PhotoView(photo: photo)
-                            .frame(width: photoSize, height: photoSize)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                if !detail.photos.isEmpty {
+                    HStack(spacing: 8) {
+                        ForEach(Array(detail.photos.enumerated()), id: \.element.id) { i, photo in
+                            Button { lightbox = LightboxItem(photos: detail.photos, index: i) } label: {
+                                PhotoView(photo: photo)
+                                    .frame(width: photoSize, height: photoSize)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityLabel("Photo \(i + 1) of \(detail.photos.count)")
+                        }
                     }
-                    .buttonStyle(PressableStyle())
-                    .accessibilityLabel("Photo")
                 }
             }
             .photoLightbox($lightbox)
@@ -600,7 +628,7 @@ struct EmergencyContactsCard: View {
             Link(destination: url) {
                 Image(icon)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.textSecondary)
+                    .foregroundStyle(Color.controlInk)
                     .frame(width: 44, height: 44)
                     .background(Color.fieldFill, in: Circle())
                     .contentShape(Circle())
@@ -682,6 +710,7 @@ struct MockNotification: Identifiable {
 
 struct NotificationsSheet: View {
     @Environment(AppStore.self) private var store
+    @AppStorage(ColorIcons.key) private var colorIcons = ColorIcons.defaultOn
     @Environment(\.dismiss) private var dismiss
     @State private var lightbox: LightboxItem?
     /// When the sheet opened, so the dots stay while it's open and clear once it's closed.
@@ -740,12 +769,21 @@ struct NotificationsSheet: View {
     /// Action icon and avatar side by side; the text sits under the avatar.
     private func row(_ n: MockNotification, isNew: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(n.symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(n.color)
-                .frame(width: 36, height: 36)
-                .background(n.color.opacity(0.14), in: Circle())
-                .accessibilityHidden(true)
+            Group {
+                if colorIcons {
+                    ColorIcon(name: n.symbol, fallback: n.color)
+                        .frame(width: 24, height: 24)
+                        .frame(width: 36, height: 36)
+                        .background(Color.fieldFill, in: Circle())
+                } else {
+                    Image(n.symbol)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(n.color)
+                        .frame(width: 36, height: 36)
+                        .background(n.color.opacity(0.14), in: Circle())
+                }
+            }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
                 if let actor = n.actor {
                     InitialsAvatar(person: actor, size: 36).accessibilityHidden(true)
@@ -827,6 +865,7 @@ struct EmergencyContactsFields: View {
             TextField("Phone", text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber).fieldStyle()
             Button("Add contact", action: add)
                 .font(.bouba(.callout, .semibold))
+                .foregroundStyle(Color.controlInk)
                 .buttonStyle(.glass)
                 .controlSize(.large)
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || phone.filter(\.isNumber).isEmpty)

@@ -189,8 +189,8 @@ extension ShapeStyle where Self == Color {
     static var ink: Color { adaptive(light: (31, 27, 36), dark: (255, 255, 255)) }
     /// Text and icons placed on an `ink` fill.
     static var onInk: Color { adaptive(light: (255, 255, 255), dark: (31, 27, 36)) }
-    /// Toggles stay system green: an ink track would vanish behind the white knob in dark mode.
-    static var toggleTint: Color { Color(.systemGreen) }
+    /// Toggles are brand orange when on. Not ink: an ink track would vanish behind the white knob in dark mode.
+    static var toggleTint: Color { .boubaOrange }
     /// Dark brand orange for text and icons on a light orange fill, like a selected tag.
     /// 5.6:1 on white; a lighter orange in dark mode.
     static var boubaOrangeText: Color { adaptive(light: (179, 66, 0), dark: (255, 150, 85)) }
@@ -200,12 +200,20 @@ extension ShapeStyle where Self == Color {
     static var onGreenTint: Color { adaptive(light: (20, 105, 55), dark: (110, 220, 140)) }
     /// Text on a pale red capsule, like Hold to undo.
     static var onRedTint: Color { adaptive(light: (170, 25, 25), dark: (255, 130, 120)) }
+    /// Pale red behind red text, as on the "can't eat" tags. A clean pink rather than `dangerText` at low opacity,
+    /// which mixed into a muddy pink-brown on white. `dangerText` on it is 5.3:1.
+    static var redTintFill: Color { adaptive(light: (255, 236, 236), dark: (74, 30, 30)) }
     /// Red for errors and warnings.
     static var dangerText: Color { adaptive(light: (200, 30, 30), dark: (255, 105, 97)) }
     // Gray text steps evenly between ink and the background, so secondary and tertiary
     // read as two distinct levels rather than "gray" and "barely there".
     /// Secondary gray text: 5.5:1 on white, 8.3:1 on black.
     static var textSecondary: Color { adaptive(light: (104, 104, 110), dark: (162, 162, 168)) }
+
+    /// Text and icons on gray secondary controls: `fieldFill` capsules and circles, glass buttons and unselected chips.
+    /// Between ink (15:1 on `fieldFill`, too heavy beside the orange primary) and `textSecondary` (5:1, which read as
+    /// disabled): 7.6:1 on `fieldFill` in light mode and 8.4:1 in dark, so AAA at any size.
+    static var controlInk: Color { adaptive(light: (76, 76, 82), dark: (200, 200, 206)) }
 
     /// Tertiary gray for low-priority metadata such as timestamps: 3.3:1 on white, 4.7:1 on black, so
     /// keep it to short, supporting text that never carries meaning on its own.

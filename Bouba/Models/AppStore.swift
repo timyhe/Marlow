@@ -122,6 +122,10 @@ final class AppStore {
     var newlyAddedPetID: PetID?
     /// A sentence to show when something didn't save.
     var alertMessage: String?
+    /// Counts sign-ins and sign-outs this session, so the root shows the toast once each time. Zero hides it.
+    var accountToast = 0
+    /// What the toast says: "Signed in" or "Signed out".
+    var accountToastKind: AccountToastKind = .signedIn
 
     /// Light, dark or follow the system; set on the Me tab. Saved, so it survives relaunch.
     var appearance: AppAppearance = AppAppearance(rawValue: UserDefaults.standard.string(forKey: AppAppearance.storageKey) ?? "") ?? .system {
@@ -308,9 +312,24 @@ final class AppStore {
     /// Someone signing back in with a name and pets can skip onboarding and go straight to their pets.
     var canSkipOnboarding: Bool { !pets.isEmpty && !myName.isEmpty }
 
-    func signOut() async {
+    /// `announce` shows "Signed out" on the sign-in screen, for signing out on purpose; changing the number
+    /// mid-onboarding or deleting the account don't.
+    func signOut(announce: Bool = false) async {
         await backend.signOut()
         signedOut()
+        if announce {
+            accountToastKind = .signedOut
+            accountToast += 1
+        } else {
+            // A sign-in toast that never finished (Activity left mid-toast) would otherwise show again here.
+            accountToast = 0
+        }
+    }
+
+    /// Shows "Signed in", for someone returning straight to their pets.
+    func announceSignIn() {
+        accountToastKind = .signedIn
+        accountToast += 1
     }
 
     private func signedOut() {
@@ -730,6 +749,18 @@ extension UIImage {
         format.scale = 1
         return UIGraphicsImageRenderer(size: target, format: format).image { _ in
             draw(in: CGRect(origin: .zero, size: target))
+        }
+    }
+}
+
+/// What the account toast says after signing in or out.
+enum AccountToastKind {
+    case signedIn, signedOut
+
+    var label: String {
+        switch self {
+        case .signedIn: "Signed in"
+        case .signedOut: "Signed out"
         }
     }
 }

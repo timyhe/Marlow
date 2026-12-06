@@ -58,12 +58,9 @@ struct PhoneEntryView: View {
             // This screen can already be in the stack from before the sign-out, so fill it in as it reappears.
             if text.isEmpty { text = initialNumber }
         }
-        .task {
-            // Raise the keyboard once the push has landed. Bringing it up mid-transition
-            // stalls the push, badly on first launch when the keyboard has to load.
-            try? await Task.sleep(for: .milliseconds(400))
-            focused = true
-        }
+        // Raise the keyboard once the push has landed. Bringing it up mid-transition stalls the push (badly on
+        // first launch, when the keyboard has to load) and slides the keyboard in sideways behind the button.
+        .onPushSettled { focused = true }
     }
 }
 
@@ -108,13 +105,15 @@ struct SignInPhoneField: View {
                         let clean = String(pasted && all.count > 10 ? all.suffix(10) : all.prefix(10))
                         if clean != newValue { text = clean }
                     }
-                HStack(spacing: 1) {
-                    Text(digits.isEmpty ? "" : PhoneEntryView.format(digits))
-                    if focused.wrappedValue {
-                        BlinkingCursor(restart: digits)
-                    }
+                ZStack(alignment: .leading) {
                     if digits.isEmpty {
                         Text("(555) 555-5555").foregroundStyle(Color.textSecondary)
+                    }
+                    HStack(spacing: 1) {
+                        Text(digits.isEmpty ? "" : PhoneEntryView.format(digits))
+                        if focused.wrappedValue {
+                            BlinkingCursor(restart: digits)
+                        }
                     }
                 }
                 // The cursor jumps with each digit, never slides. A keystroke can land in another change's
@@ -276,8 +275,11 @@ struct VerifyCodeView: View {
         Task {
             do {
                 try await store.verify(phone, code: code)
+                Haptics.play(.boubaPrimary)
                 // Someone with pets goes straight in; everyone else confirms their name first.
                 if store.canSkipOnboarding {
+                    // "Signed in" only for someone returning to their pets; a new account carries on into setup without it.
+                    store.announceSignIn()
                     // Let go of the keyboard before the whole onboarding stack slides away. Swapping the
                     // root out while the code field was still first responder froze the slide halfway,
                     // with the number pad stuck over the app.
@@ -401,12 +403,9 @@ struct NameEntryView: View {
         .onAppear {
             if name.isEmpty { name = store.myName }
         }
-        .task {
-            // Once the push or pop has landed, as on the phone screen: a keyboard raised mid-transition
-            // stalls it, and coming back from the choice it left Continue hidden behind the keyboard.
-            try? await Task.sleep(for: .milliseconds(400))
-            focused = true
-        }
+        // Once the push or pop has landed, as on the phone screen: a keyboard raised mid-transition stalls it,
+        // slides in sideways behind the button, and coming back from the choice it left Continue hidden behind it.
+        .onPushSettled { focused = true }
     }
 
     private func save() {

@@ -133,7 +133,7 @@ extension AppStore {
                                                 note: extra?.note ?? "")
                 mockPastCompletions[occurrence.id] = occurrence
                 if let option = extra?.option {
-                    mockCompletionDetails[occurrence.id] = MockCompletionDetail(option: option, photo: nil)
+                    mockCompletionDetails[occurrence.id] = MockCompletionDetail(option: option)
                 }
             }
         }

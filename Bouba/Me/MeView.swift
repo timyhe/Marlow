@@ -19,7 +19,7 @@ struct MeView: View {
                     .overlay(alignment: .bottomTrailing) {
                         Image("pencil")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.textSecondary)
+                            .foregroundStyle(Color.controlInk)
                             .frame(width: 34, height: 34)
                             .background(Color.fieldFill, in: Circle())
                             .overlay(Circle().strokeBorder(Color.pageBackground, lineWidth: 3))
@@ -132,7 +132,7 @@ struct MeView: View {
             .petRemovalConfirmation($removal)
             .alert("Sign out of Bouba?", isPresented: $confirmSignOut) {
                 Button("Cancel", role: .cancel) {}
-                Button("Sign out", role: .destructive) { Task { await store.signOut() } }
+                Button("Sign out", role: .destructive) { Task { await store.signOut(announce: true) } }
             }
             .sheet(isPresented: $showEditProfile) {
                 NavigationStack { EditProfileView() }
@@ -160,7 +160,7 @@ struct MeView: View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 14) {
                 if store.mockSharedHome.isEmpty {
-                    row("Add address, entry and Wi-Fi", icon: "house", badge: "plus-circle") { showEditHome = true }
+                    row("Add address, entry and Wi-Fi", icon: "door-open") { showEditHome = true }
                 } else {
                     HomeAccessRows(home: store.mockSharedHome)
                     Hairline()

@@ -121,7 +121,7 @@ struct MeetThePetView: View {
     private var pages: [Page] {
         var pages: [Page] = [.intro]
         if !store.routine(of: pet, on: pet.today).isEmpty { pages.append(.routine) }
-        if !pet.mustNotEat.isEmpty || !pet.medical.isEmpty || pet.notes.count > 1 { pages.append(.important) }
+        if !pet.mustNotEat.isEmpty || !pet.medical.isEmpty { pages.append(.important) }
         if !pet.vetClinic.isEmpty || !pet.vetPhone.isEmpty || (HiddenFeature.vetPermission && store.mockVetPermissions[pet.id] != nil) { pages.append(.emergency) }
         return pages
     }
@@ -187,14 +187,16 @@ struct MeetThePetView: View {
         .boubaFeedback(trigger: pastThreshold) { _, crossed in crossed ? .boubaSelect : nil }
     }
 
-    /// Back one card. Stays in place on the first card (dimmed) so the Next button never changes width.
+    /// Back one card. Stays in place on the first card, disabled and dimmed, so the Next button never
+    /// changes width.
     private var backButton: some View {
         Button {
             withAnimation(flip) { page -= 1 }
         } label: {
             Text("Back")
                 .font(.bouba(.title3))
-                .foregroundStyle(.primary)
+                // An explicit color would otherwise hide the disabled dimming.
+                .foregroundStyle(page == 0 ? Color.textTertiary : Color.controlInk)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
         }
@@ -284,11 +286,11 @@ struct MeetThePetView: View {
     // MARK: Cards
 
     private func introCard(_ pet: Pet) -> some View {
-        MeetCard(title: "Hi, I'm \(pet.name)!") {
-            // A tall photo across the card's full width.
+        MeetCard(title: "This is \(pet.name)!", color: .boubaOrangeShade, symbol: "paw") {
+            // A 4:3 photo across the card's full width.
             Color.clear
-                .frame(height: 280)
                 .frame(maxWidth: .infinity)
+                .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay {
                     StoredPhoto(path: pet.photoPath) {
                         pet.color
@@ -302,59 +304,63 @@ struct MeetThePetView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .accessibilityLabel("Photo of \(pet.name)")
                 .padding(.vertical, 4)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(pet.subtitle)
-                    .font(.bouba(.body, .semibold))
-                if let personality = pet.notes.first {
-                    Text(personality.body)
-                        .font(.boubaSecondary(.body))
-                        .foregroundStyle(Color.textSecondary)
-                }
-            }
+            Text(introText(pet))
+                .font(.bouba(.body))
+                .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// The basics as a sentence or two, then every About note's details in the same paragraph.
+    private func introText(_ pet: Pet) -> String {
+        let kind = pet.breed.isEmpty ? pet.species.label.lowercased() : pet.breed
+        let article = kind.first.map { "aeiouAEIOU".contains($0) } == true ? "an" : "a"
+        let years = pet.ageYears == 1 ? "1 year" : "\(pet.ageYears) years"
+        let size = pet.size == .extraLarge ? "extra large" : pet.size.label.lowercased()
+        var sentences = ["They're \(article) \(kind).", "They're \(years) old and \(size) sized."]
+        for note in pet.notes {
+            var body = note.body.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !body.isEmpty else { continue }
+            if let last = body.last, !".!?".contains(last) { body += "." }
+            sentences.append(body)
+        }
+        return sentences.joined(separator: " ")
     }
 
     private func routineCard(_ pet: Pet) -> some View {
         let routine = store.routine(of: pet, on: pet.today)
-        return MeetCard(title: "Here's my routine") {
+        return MeetCard(title: "Here's the routine", color: BoubaPalette.blue, symbol: "clock") {
             ForEach(routine.prefix(7)) { task in
-                HStack(spacing: 12) {
-                    IconTile(kind: task.kind, size: 32)
-                    Text(task.title).font(.bouba(.subhead, .semibold)).lineLimit(1)
+                HStack(spacing: 14) {
+                    IconTile(kind: task.kind, size: 44)
+                    Text(task.title).font(.bouba(.body, .semibold)).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(task.timeString).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                    Text(task.timeString).font(.boubaSecondary(.body)).foregroundStyle(Color.textSecondary)
                 }
             }
             if routine.count > 7 {
                 Text("and \(routine.count - 7) more")
-                    .font(.boubaSecondary(.subhead))
+                    .font(.boubaSecondary(.body))
                     .foregroundStyle(Color.textSecondary)
             }
         }
     }
 
     private func mustKnowCard(_ pet: Pet) -> some View {
-        MeetCard(title: "The important stuff") {
+        MeetCard(title: "The most important stuff", color: BoubaPalette.purple, symbol: "star") {
             if !pet.mustNotEat.isEmpty {
-                Text("Never feed me").font(.bouba(.subhead, .semibold))
-                FlowLayout {
-                    ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
-                }
+                KeyValueRow(symbol: "skull", label: "Never feed me", value: pet.mustNotEat.joined(separator: ", "))
             }
             if !pet.medical.isEmpty {
                 KeyValueRow(symbol: "first-aid", label: "Medical notes", value: pet.medical)
-            }
-            ForEach(Array(pet.notes.dropFirst().enumerated()), id: \.offset) { _, note in
-                KeyValueRow(symbol: "info", label: note.title, value: note.body)
             }
         }
     }
 
     private func emergencyCard(_ pet: Pet) -> some View {
-        MeetCard(title: "If something's wrong") {
+        MeetCard(title: "If something's wrong", color: BoubaPalette.red, symbol: "siren") {
             // MOCK DATA: on this phone only (AppStore.mockVetPermissions).
             if HiddenFeature.vetPermission, let permission = store.mockVetPermissions[pet.id] {
-                VetPermissionCard(permission: permission)
+                KeyValueRow(symbol: permission.symbol, label: "Vet visits", value: permission.label)
             }
             if !pet.vetClinic.isEmpty {
                 KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
@@ -379,18 +385,28 @@ extension EnvironmentValues {
 
 private struct MeetCard<Content: View>: View {
     let title: String
+    /// The title band's color. Dark enough for white bold text.
+    let color: Color
+    /// A big icon tucked into the band's trailing corner.
+    let symbol: String
     @ViewBuilder var content: Content
     @Environment(\.meetCardMeasuring) private var measuring
 
+    private static var cornerRadius: CGFloat { 32 }
+    /// How far the title band sits in from the card's edges.
+    private static var bandInset: CGFloat { 10 }
+
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
-        let stack = VStack(alignment: .leading, spacing: 14) {
-            Text(title).boubaFont(.title)
-            content
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        let stack = VStack(alignment: .leading, spacing: 0) {
+            titleBand
+                .padding(Self.bandInset)
+            VStack(alignment: .leading, spacing: 14) { content }
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
+                // Room at the bottom for the progress pill in the corner.
+                .padding(.bottom, 62)
         }
-        .padding(22)
-        // Room at the bottom for the progress pill in the corner.
-        .padding(.bottom, 40)
         .frame(maxWidth: .infinity, alignment: .leading)
 
         if measuring {
@@ -398,6 +414,29 @@ private struct MeetCard<Content: View>: View {
         } else {
             chrome(stack, shape: shape)
         }
+    }
+
+    /// The title in white on a colored band, its corners concentric with the card's.
+    private var titleBand: some View {
+        let band = RoundedRectangle(cornerRadius: Self.cornerRadius - Self.bandInset, style: .continuous)
+        return Text(title)
+            .boubaFont(.title)
+            .foregroundStyle(.white)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 18)
+            .padding(.trailing, 56)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .trailing) {
+                Image(symbol)
+                    .font(.system(size: 64, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.22))
+                    .rotationEffect(.degrees(-14))
+                    .offset(x: 10, y: 8)
+                    .accessibilityHidden(true)
+            }
+            .background(color)
+            .clipShape(band)
     }
 
     /// Scrolls only if the card is taller than the space left on screen.

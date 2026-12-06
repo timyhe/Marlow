@@ -46,6 +46,9 @@ struct PetRemovalConfirmation: ViewModifier {
     @Binding var removal: PetRemoval?
     /// Runs after the pet is gone or left, e.g. to dismiss the sheet it was opened from.
     var onDone: () -> Void = {}
+    /// Runs the delete, for a screen that wants to play its list row's exit before the pet goes.
+    /// Deletes straight away when nil.
+    var deletePet: (@MainActor (Pet) async -> Void)?
 
     /// The pet waiting on the type-its-name check, after the first delete dialog.
     @State private var typingFor: Pet?
@@ -85,7 +88,9 @@ struct PetRemovalConfirmation: ViewModifier {
                     .autocorrectionDisabled()
                 Button("Delete", role: .destructive) {
                     guard matches(pet) else { return }
-                    Task { await store.deletePet(pet.id) }
+                    Task {
+                        if let deletePet { await deletePet(pet) } else { await store.deletePet(pet.id) }
+                    }
                     onDone()
                 }
                 .disabled(!matches(pet))
@@ -113,8 +118,11 @@ struct PetRemovalConfirmation: ViewModifier {
 }
 
 extension View {
-    func petRemovalConfirmation(_ removal: Binding<PetRemoval?>, onDone: @escaping () -> Void = {}) -> some View {
-        modifier(PetRemovalConfirmation(removal: removal, onDone: onDone))
+    /// - Parameter deletePet: runs the delete, so a list can play its row's exit first.
+    func petRemovalConfirmation(_ removal: Binding<PetRemoval?>,
+                                onDone: @escaping () -> Void = {},
+                                deletePet: (@MainActor (Pet) async -> Void)? = nil) -> some View {
+        modifier(PetRemovalConfirmation(removal: removal, onDone: onDone, deletePet: deletePet))
     }
 }
 

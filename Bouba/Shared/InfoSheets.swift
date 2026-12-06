@@ -146,7 +146,7 @@ struct EmergencySheet: View {
                 if !pet.mustNotEat.isEmpty {
                     InfoCard(title: "Must not eat") {
                         FlowLayout {
-                            ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle") }
+                            ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle", fillOpacity: 1, fill: .redTintFill) }
                         }
                     }
                 }
@@ -166,7 +166,7 @@ struct EmergencySheet: View {
             Link(destination: url) {
                 Image(icon)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.textSecondary)
+                    .foregroundStyle(Color.controlInk)
                     .frame(width: 44, height: 44)
                     .background(Color.fieldFill, in: Circle())
                     .contentShape(Circle())

@@ -18,7 +18,7 @@ struct InviteCaretakerSheet: View {
         NavigationStack {
             Group {
                 if let sent, let phone = sent.phone {
-                    InviteReadyView(name: sent.trimmedName, phone: phone, petName: pet.name) { dismiss() }
+                    InviteReadyView(name: sent.trimmedName, phone: phone, role: sent.role, pet: pet) { dismiss() }
                         .transition(.push(from: .trailing))
                 } else {
                     // The app's own cards on the page background instead of a system Form,
@@ -29,10 +29,14 @@ struct InviteCaretakerSheet: View {
                     .transition(.push(from: .trailing))
                 }
             }
-            .navigationTitle(sent == nil ? "Invite to \(pet.name)'s team" : "")
+            .navigationTitle(sent == nil ? "Invite to team" : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if sent == nil {
+                if sent != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", icon: "cross") { dismiss() }
+                    }
+                } else {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", icon: "cross") { dismiss() }
                     }
@@ -40,7 +44,7 @@ struct InviteCaretakerSheet: View {
                         if sending {
                             ProgressView()
                         } else {
-                            Button("Invite", action: send)
+                            Button("Invite", icon: "paper-plane", action: send)
                                 .disabled(!form.isComplete)
                                 .tint(Color.boubaOrange)
                         }
@@ -94,20 +98,31 @@ struct InviteFormSections: View {
     let petName: String
     var error: String?
 
+    @FocusState private var nameFocused: Bool
+    @State private var phoneFocused = false
+
     var body: some View {
-        FormGroup("Who's helping?", footer: footer) {
+        FormGroup("", footer: footer) {
             TextField("Their name", text: $form.name)
                 .textContentType(.name)
                 .textInputAutocapitalization(.words)
+                .focused($nameFocused)
+                .submitLabel(.next)
+                .onSubmit { phoneFocused = true }
                 .fieldStyle()
-            PhoneNumberField(text: $form.phoneText)
+            // The phone pad has no return key; a tap outside the fields puts it away.
+            PhoneNumberField(text: $form.phoneText, isFocused: $phoneFocused)
                 .fieldStyle()
         }
 
         FormCard("Role") {
             ForEach(Role.choices, id: \.self) { role in
                 if role != Role.choices.first { FormDivider() }
-                RoleRow(role: role, isSelected: form.role == role) {
+                RoleRow(role: role, petName: petName, isSelected: form.role == role) {
+                    // Picking a role is done with the fields, so the keyboard goes away.
+                    nameFocused = false
+                    phoneFocused = false
+                    dismissKeyboard()
                     withAnimation(.boubaMoveOrFade) { form.role = role }
                 }
             }
@@ -136,6 +151,7 @@ struct InviteFormSections: View {
 /// One role in a Role card: empty circle when off, filled check when on.
 struct RoleRow: View {
     let role: Role
+    let petName: String
     let isSelected: Bool
     var action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
@@ -149,7 +165,7 @@ struct RoleRow: View {
                     .frame(width: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(role.inviteLabel).font(.bouba(.callout, .semibold)).foregroundStyle(.primary)
-                    Text(role.detail).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                    Text(role.inviteDetail(petName: petName)).font(.boubaSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
@@ -178,23 +194,23 @@ func inviteMessage(name: String, petName: String) -> String {
 struct InviteReadyView: View {
     let name: String
     let phone: PhoneNumber
-    let petName: String
+    let role: Role
+    let pet: Pet
     var onDone: () -> Void
+
+    private var petName: String { pet.name }
+    private static let photoSize: CGFloat = 140
+    private static let badgeSize: CGFloat = 44
+    private static let ringWidth: CGFloat = 4
 
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            ZStack {
-                Circle().fill(Color.boubaOrange.opacity(0.15)).frame(width: 140, height: 140)
-                Image("envelope-open")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Color.boubaOrange)
-                    .symbolEffect(.bounce, options: .nonRepeating)
-            }
+            hero
             VStack(spacing: 8) {
-                Text("\(name) is invited!").boubaFont(.largeTitle)
+                Text("\(name) has been invited to be a \(role.inviteLabel.lowercased())!").boubaFont(.largeTitle)
                     .multilineTextAlignment(.center)
-                Text("When they sign in to Bouba with \(phone.formatted), they'll meet \(petName) and see everything you've set up.")
+                Text("When they sign in or sign up with \(phone.formatted), they'll be added to \(petName)'s profile and see everything you've set up.")
                     .font(.boubaSecondary(.body))
                     .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
@@ -203,14 +219,46 @@ struct InviteReadyView: View {
             Spacer()
 
             VStack(spacing: 12) {
-                TextInviteButton(name: name, phone: phone, petName: petName)
-                Button("Done", action: onDone)
-                    .font(.bouba(.callout, .semibold))
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
+                TextInviteButton(name: name, phone: phone, petName: petName, title: "Send them a text")
+                // Sized like the text button above, so the two read as a pair.
+                Button(action: onDone) {
+                    Text("Done")
+                        .font(.bouba(.title3))
+                        .foregroundStyle(Color.controlInk)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
             }
         }
         .padding(24)
+    }
+
+    /// The pet's photo with a gray mail badge on its bottom right, sitting on the circle's edge.
+    private var hero: some View {
+        PetAvatar(pet: pet, size: Self.photoSize)
+            // The ring is a gap cut out of the photo, like the claimer badge on task icons, so the
+            // sheet behind shows through instead of a painted ring.
+            .mask {
+                Rectangle()
+                    .overlay(alignment: .bottomTrailing) {
+                        Circle()
+                            .frame(width: Self.badgeSize + Self.ringWidth * 2, height: Self.badgeSize + Self.ringWidth * 2)
+                            .offset(x: Self.ringWidth, y: Self.ringWidth)
+                            .blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Image("envelope-open")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color.controlInk)
+                    .frame(width: Self.badgeSize, height: Self.badgeSize)
+                    .background(Color.fieldFill, in: Circle())
+                    .symbolEffect(.bounce, options: .nonRepeating)
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -222,6 +270,8 @@ struct TextInviteButton: View {
     let petName: String
     /// Orange when it's the screen's main action; glass when another button is.
     var isPrimary = true
+    /// The button's words; by default it names who the text goes to.
+    var title: String?
 
     @State private var composing = false
 
@@ -241,8 +291,10 @@ struct TextInviteButton: View {
     }
 
     private var label: some View {
-        Label("Text \(name)", image: "message-line")
+        Text(title ?? "Send text to \(name)")
             .font(.bouba(.title3))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(isPrimary ? Color.white : Color.primary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
@@ -256,7 +308,7 @@ private struct TextInviteButtonStyle: ViewModifier {
         if isPrimary {
             content.buttonStyle(.glassProminent).tint(Color.boubaOrange).controlSize(.large)
         } else {
-            content.buttonStyle(.glass).controlSize(.large)
+            content.buttonStyle(.glass).controlSize(.large).foregroundStyle(Color.controlInk)
         }
     }
 }
@@ -348,7 +400,7 @@ struct MemberSheet: View {
                          ? Text("\(pet.name) always needs an owner. Make someone else an owner first.") : nil) {
                     ForEach(Role.choices, id: \.self) { role in
                         if role != Role.choices.first { FormDivider() }
-                        RoleRow(role: role, isSelected: member.role == role) {
+                        RoleRow(role: role, petName: pet.name, isSelected: member.role == role) {
                             guard role != member.role else { return }
                             Task { await store.setRole(role, of: member.id, on: petID) }
                         }
@@ -386,7 +438,7 @@ struct MemberSheet: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(CardPressStyle())
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.dangerText)
                 }
             }
         }
@@ -440,7 +492,9 @@ enum PhoneFormat {
 /// typing quickly; here each keystroke is formatted in the same step it's applied.
 struct PhoneNumberField: UIViewRepresentable {
     @Binding var text: String
-    var placeholder = "Phone, like \(PhoneFormat.example)"
+    /// Optional: follows the field's focus, and setting it true gives the field the keyboard.
+    var isFocused: Binding<Bool>? = nil
+    var placeholder = "Phone number"
 
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
@@ -461,14 +515,27 @@ struct PhoneNumberField: UIViewRepresentable {
 
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.text = $text
+        context.coordinator.isFocused = isFocused
         if field.text != text { field.text = text }
+        if let isFocused, isFocused.wrappedValue, !field.isFirstResponder, field.window != nil {
+            field.becomeFirstResponder()
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var text: Binding<String>
+        var isFocused: Binding<Bool>?
         init(text: Binding<String>) { self.text = text }
+
+        func textFieldDidBeginEditing(_ field: UITextField) {
+            if isFocused?.wrappedValue == false { isFocused?.wrappedValue = true }
+        }
+
+        func textFieldDidEndEditing(_ field: UITextField) {
+            if isFocused?.wrappedValue == true { isFocused?.wrappedValue = false }
+        }
 
         func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange,
                        replacementString string: String) -> Bool {
