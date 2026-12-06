@@ -490,7 +490,17 @@ struct TaskEditorSheet: View {
                         .formRow()
                     FormDivider()
                     Toggle(isOn: $timeSensitive) {
-                        Label("Time sensitive", image: "clock-alert")
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Time sensitive")
+                                // Says what "on time" means, so owner and sitter read it the same way.
+                                Text("Must be done within 30 minutes of its time.")
+                                    .font(.boubaSecondary(.subhead))
+                                    .foregroundStyle(Color.textSecondary)
+                            }
+                        } icon: {
+                            Image("clock-alert")
+                        }
                     }
                     .tint(Color.toggleTint)
                     .formRow()
