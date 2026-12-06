@@ -28,6 +28,8 @@ final class ScreenshotTour: XCTestCase {
     // MARK: - Tour
 
     func test01_Welcome() {
+        // A fresh run: drop the last run's failure notes.
+        try? FileManager.default.removeItem(at: Self.outputDir.appendingPathComponent("failures.txt"))
         signOutIfNeeded()
         XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10))
         snap("01-welcome")
@@ -49,6 +51,8 @@ final class ScreenshotTour: XCTestCase {
 
     func test10_Activity() {
         signInIfNeeded()
+        // Wait for the routine to load.
+        _ = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' details'")).firstMatch.waitForExistence(timeout: 15)
         snap("10-activity")
     }
 
@@ -106,7 +110,34 @@ final class ScreenshotTour: XCTestCase {
         }
     }
 
-    private var isSignedIn: Bool { app.buttons["Me"].waitForExistence(timeout: 5) }
+    /// Waits for the launch to settle on the app (signed in) or the welcome screen (signed out).
+    private var isSignedIn: Bool {
+        let deadline = Date().addingTimeInterval(25)
+        while Date() < deadline {
+            if app.buttons["Me"].exists { return true }
+            if app.buttons["Continue"].exists { return false }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return false
+    }
+
+    /// On any failure: a screenshot of where it got stuck, and a line in screenshots/failures.txt.
+    override func record(_ issue: XCTIssue) {
+        let test = name.components(separatedBy: " ").last?.trimmingCharacters(in: CharacterSet(charactersIn: "]")) ?? name
+        let line = "\(test): \(issue.compactDescription)\n"
+        try? FileManager.default.createDirectory(at: Self.outputDir, withIntermediateDirectories: true)
+        let log = Self.outputDir.appendingPathComponent("failures.txt")
+        if let handle = try? FileHandle(forWritingTo: log) {
+            handle.seekToEndOfFile()
+            handle.write(Data(line.utf8))
+            try? handle.close()
+        } else {
+            try? Data(line.utf8).write(to: log)
+        }
+        try? XCUIScreen.main.screenshot().pngRepresentation
+            .write(to: Self.outputDir.appendingPathComponent("FAIL-\(test).png"))
+        super.record(issue)
+    }
 
     private func signOutIfNeeded() {
         guard isSignedIn else { return }
@@ -129,8 +160,9 @@ final class ScreenshotTour: XCTestCase {
     /// From the phone screen with the number typed: sends the code, enters it, and waits for the app.
     private func signIn(fromPhoneScreen: Bool) {
         app.buttons["Send code"].tapWhenReady()
-        // The code field is hidden and takes the keyboard on its own.
-        Thread.sleep(forTimeInterval: 1.5)
+        // The code field is hidden and takes the keyboard on its own, once the code screen has slid in.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
         app.typeText("111111")
         XCTAssertTrue(app.buttons["Me"].waitForExistence(timeout: 20), "Didn't reach the app after the code")
     }
