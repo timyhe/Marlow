@@ -69,6 +69,8 @@ struct CreatePetFlow: View {
     @State private var ageText = "3"
     /// Starts on medium; the size step has no Skip, so there's always a size to save.
     @State private var size: PetSize = .medium
+    /// Pounds or kilograms on the size step.
+    @AppStorage("weightUnit") private var weightUnit: WeightUnit = .local
     /// What's typed in the breed step's search field.
     @State private var breedQuery = ""
     @State private var photo: UIImage?
@@ -756,7 +758,17 @@ struct CreatePetFlow: View {
 
     private var sizeStep: some View {
         VStack(alignment: .leading, spacing: 24) {
-            title("How big is \(displayName)?")
+            HStack(alignment: .firstTextBaseline) {
+                title("How big is \(displayName)?")
+                if species == .dog || species == .cat {
+                    Spacer(minLength: 12)
+                    Picker("Units", selection: $weightUnit) {
+                        ForEach(WeightUnit.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+            }
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 ForEach(PetSize.choices, id: \.self) { s in
@@ -767,8 +779,10 @@ struct CreatePetFlow: View {
                             Text(s.label).font(.bouba(.body, .semibold))
                                 .foregroundStyle(size == s ? Color.boubaOrangeText : Color.primary)
                             // A lighter step of the label's dark orange when selected.
-                            Text(s.detail).font(.boubaSecondary(.subhead))
-                                .foregroundStyle(size == s ? Color.boubaOrangeText.opacity(0.75) : Color.textSecondary)
+                            if let weight = s.weightRange(for: species, in: weightUnit) {
+                                Text(weight).font(.boubaSecondary(.subhead))
+                                    .foregroundStyle(size == s ? Color.boubaOrangeText.opacity(0.75) : Color.textSecondary)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
