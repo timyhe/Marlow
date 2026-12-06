@@ -284,6 +284,10 @@ final class Backend: Sendable {
         try await call("set_completion_time", params)
     }
 
+    func resetCompletionTime(on occurrence: OccurrenceID) async throws {
+        try await call("reset_completion_time", Self.occurrenceParams(occurrence))
+    }
+
     func undoCompletion(_ occurrence: OccurrenceID) async throws {
         try await call("undo_completion", Self.occurrenceParams(occurrence))
     }

@@ -178,6 +178,8 @@ public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
     public var photoPaths: [String]  // up to three
     /// When the done-at time was last changed by hand, if it was.
     public var completedTimeEditedAt: Date?
+    /// The timestamp when the task was first marked complete, before a manual time correction.
+    public var actualCompletedAt: Date?
 
     /// The done-at time was changed by hand after completing. An edit from before an undo and a new
     /// completion doesn't count: completing sets `completedAt` to a later time than that edit.
@@ -188,7 +190,8 @@ public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
 
     public init(taskID: TaskID, day: LocalDate, claimedBy: PersonID?, claimedAt: Date?,
                 completedBy: PersonID?, completedAt: Date?, note: String,
-                answer: String = "", photoPaths: [String] = [], completedTimeEditedAt: Date? = nil) {
+                answer: String = "", photoPaths: [String] = [], completedTimeEditedAt: Date? = nil,
+                actualCompletedAt: Date? = nil) {
         self.taskID = taskID
         self.day = day
         self.claimedBy = claimedBy
@@ -199,6 +202,7 @@ public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
         self.answer = answer
         self.photoPaths = photoPaths
         self.completedTimeEditedAt = completedTimeEditedAt
+        self.actualCompletedAt = actualCompletedAt
     }
 }
 

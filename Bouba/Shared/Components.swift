@@ -723,6 +723,9 @@ struct KeyValueRow: View {
 
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    var verticalSpacing: CGFloat?
+
+    private var rowSpacing: CGFloat { verticalSpacing ?? spacing }
 
     /// Breaks subviews into rows that fit `maxWidth`. Sizing and placement both use this, so
     /// they always agree on where rows break (they used to differ by sub-point rounding, which
@@ -749,7 +752,7 @@ struct FlowLayout: Layout {
             row.reduce(0) { $0 + $1.size.width } + spacing * CGFloat(max(row.count - 1, 0))
         }.max() ?? 0
         let heights = rows.map { $0.map(\.size.height).max() ?? 0 }
-        let height = heights.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        let height = heights.reduce(0, +) + rowSpacing * CGFloat(max(rows.count - 1, 0))
         return CGSize(width: width, height: height)
     }
 
@@ -763,7 +766,7 @@ struct FlowLayout: Layout {
                 subviews[item.index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item.size))
                 x += item.size.width + spacing
             }
-            y += rowHeight + spacing
+            y += rowHeight + rowSpacing
         }
     }
 }
