@@ -58,28 +58,28 @@ extension PetSize {
             case .small: "Under 8 lb"
             case .medium, .unknown: "8–10 lb"
             case .large: "10–12 lb"
-            case .extraLarge: "12+ lb"
+            case .extraLarge: "Over 12 lb"
             }
         case (.cat, .kg):
             switch self {
             case .small: "Under 3.5 kg"
             case .medium, .unknown: "3.5–4.5 kg"
             case .large: "4.5–5.5 kg"
-            case .extraLarge: "5.5+ kg"
+            case .extraLarge: "Over 5.5 kg"
             }
         case (.dog, .lb):
             switch self {
             case .small: "Under 20 lb"
             case .medium, .unknown: "20–50 lb"
             case .large: "50–90 lb"
-            case .extraLarge: "90+ lb"
+            case .extraLarge: "Over 90 lb"
             }
         case (.dog, .kg):
             switch self {
             case .small: "Under 9 kg"
             case .medium, .unknown: "9–23 kg"
             case .large: "23–40 kg"
-            case .extraLarge: "40+ kg"
+            case .extraLarge: "Over 40 kg"
             }
         default: nil
         }
