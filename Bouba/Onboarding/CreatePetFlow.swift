@@ -64,9 +64,8 @@ struct CreatePetFlow: View {
     @State private var species: Species = .dog
     @State private var name = ""
     @State private var breed = ""
-    @State private var age = 3
-    /// The age field's text, kept apart from `age` so the field can be empty while typing.
-    @State private var ageText = "3"
+    /// Picked on the age step. Starts three years ago this month, with no exact day.
+    @State private var birth = BirthDate(yearsAgo: 3)
     /// Starts on medium; the size step has no Skip, so there's always a size to save.
     @State private var size: PetSize = .medium
     /// Pounds or kilograms on the size step.
@@ -284,7 +283,7 @@ struct CreatePetFlow: View {
         routine = Set(result.routine.filter(\.selectedByDefault).map(\.id))
         name = result.name
         breed = result.breed
-        setAge(result.age)
+        birth = BirthDate(yearsAgo: result.age)
         if result.size != .unknown { size = result.size }
         vetName = result.vetName
         vetPhone = result.vetPhone
@@ -311,7 +310,7 @@ struct CreatePetFlow: View {
         switch step {
         case 1: return name.trimmingCharacters(in: .whitespaces).isEmpty
         case StepID.breed: return breed.isEmpty
-        case StepID.age: return ageText.isEmpty
+        case StepID.age: return birth.isInFuture
         case StepID.invite: return !invite.isComplete
         default: return false
         }
@@ -444,7 +443,7 @@ struct CreatePetFlow: View {
         let suggestions = routineOptions.filter { routine.contains($0.id) }
         let pet = Pet(
             id: PetID(), name: name.trimmingCharacters(in: .whitespaces), species: species,
-            breed: breed.trimmingCharacters(in: .whitespaces), bornOn: Pet.bornOn(yearsAgo: age), size: size,
+            breed: breed.trimmingCharacters(in: .whitespaces), bornOn: birth.localDate, size: size,
             timeZone: TimeZone.current.identifier, photoPath: nil,
             mustNotEat: scan?.species == species ? scan?.mustNotEat ?? [] : [],
             medical: scan?.species == species ? scan?.medical ?? "" : "", notes: [],
@@ -706,57 +705,16 @@ struct CreatePetFlow: View {
 
     private var ageStep: some View {
         VStack(alignment: .leading, spacing: 24) {
-            title("How old is \(displayName)?")
+            title("When was \(displayName) born?")
 
-            HStack {
-                ageButton("minus", label: "Decrease age") { setAge(age - 1) }
-                Spacer()
-                VStack(spacing: 6) {
-                    // Tapping the number brings up the number pad.
-                    TextField("0", text: $ageText)
-                        .keyboardType(.numberPad)
-                        .multilineTextAlignment(.center)
-                        .font(.bouba(.largeTitle))
-                        .focused($focusedField, equals: .age)
-                        .frame(width: 88)
-                        .padding(.vertical, 10)
-                        .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .id(Field.age)
-                        .accessibilityLabel("Age in years")
-                    Text(age == 1 ? "year" : "years").font(.boubaSecondary(.callout)).foregroundStyle(Color.textSecondary)
-                }
-                Spacer()
-                ageButton("plus", label: "Increase age") { setAge(age + 1) }
-            }
-            .boubaFeedback(.boubaTick, trigger: age)
-            .staticCard(padding: 14)
-            .onChange(of: ageText) { _, text in
-                // Digits only, up to 30.
-                let digits = String(text.filter(\.isNumber).prefix(2))
-                if let value = Int(digits), value > 30 {
-                    ageText = "30"
-                } else if digits != text {
-                    ageText = digits
-                } else if let value = Int(digits) {
-                    age = value
-                }
-            }
+            BirthDatePicker(date: $birth)
+                .staticCard(padding: 14)
+
+            Text(birth.isInFuture ? "That's in the future." : "\(displayName) is \(birth.ageText) old.")
+                .font(.boubaSecondary(.body))
+                .foregroundStyle(birth.isInFuture ? Color.dangerText : Color.textSecondary)
+                .padding(.horizontal, 4)
         }
-    }
-
-    private func ageButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(icon).font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .tint(Color.controlInk)
-        .accessibilityLabel(label)
-    }
-
-    private func setAge(_ value: Int) {
-        age = min(max(value, 0), 30)
-        ageText = String(age)
     }
 
     private var sizeStep: some View {

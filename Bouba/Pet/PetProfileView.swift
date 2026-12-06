@@ -304,8 +304,10 @@ struct EditPetSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Pet
-    @State private var age: Int
-    private let originalAge: Int
+    @State private var birth: BirthDate
+    private let originalBirth: BirthDate
+    /// The birthday row opens the wheels under it, like a date row in Settings.
+    @State private var editingBirth = false
     /// Notes in the form, each with an id so rows animate in and out cleanly.
     @State private var notes: [EditableNote]
     @State private var photo: UIImage?
@@ -334,12 +336,12 @@ struct EditPetSheet: View {
     init(pet: Pet, openingTo page: InfoPage? = nil) {
         _draft = State(initialValue: pet)
         _path = State(initialValue: page.map { [$0] } ?? [])
-        _age = State(initialValue: pet.ageYears)
+        _birth = State(initialValue: BirthDate(pet.bornOn))
         // With no notes yet, About opens with one blank title and details block ready to fill in.
         // Blank notes are dropped on save.
         let notes = pet.notes.map { EditableNote(title: $0.title, body: $0.body) }
         _notes = State(initialValue: notes.isEmpty ? [EditableNote(title: "", body: "")] : notes)
-        originalAge = pet.ageYears
+        originalBirth = BirthDate(pet.bornOn)
         _color = State(initialValue: pet.paletteIndex)
         originalColor = pet.paletteIndex
     }
@@ -372,10 +374,12 @@ struct EditPetSheet: View {
                         FormDivider()
                         breedRow
                         FormDivider()
-                        Stepper("\(age) yr\(age == 1 ? "" : "s")", value: $age, in: 0...30)
-                            .accessibilityLabel("Age")
-                            .accessibilityValue("\(age) year\(age == 1 ? "" : "s")")
-                            .formRow()
+                        birthdayRow
+                        if editingBirth {
+                            BirthDatePicker(date: $birth)
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 12)
+                        }
                         FormDivider()
                         sizeRow
                     }
@@ -461,7 +465,7 @@ struct EditPetSheet: View {
             || !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
     }
 
-    private var canSave: Bool { !draft.name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var canSave: Bool { !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && !birth.isInFuture }
 
     /// About, Must not eat, Getting in and Emergency info as rows, like the Me tab's Theme card.
     private var infoCard: some View {
@@ -685,6 +689,31 @@ struct EditPetSheet: View {
         .formRow()
     }
 
+    /// "Birthday" with the month and year on the right; tapping opens the wheels under it.
+    private var birthdayRow: some View {
+        Button {
+            dismissKeyboard()
+            withAnimation(.boubaMoveOrFade) { editingBirth.toggle() }
+        } label: {
+            HStack(spacing: 10) {
+                Text("Birthday")
+                Spacer(minLength: 8)
+                Text(birth.isInFuture ? "In the future" : birth.formatted)
+                    .font(.boubaSecondary(.body))
+                    .foregroundStyle(birth.isInFuture ? Color.dangerText : Color.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
+            .formRow()
+        }
+        .buttonStyle(CardPressStyle())
+        .accessibilityLabel("Birthday")
+        .accessibilityValue(birth.formatted)
+        .accessibilityHint(editingBirth ? "Hides the date wheels" : "Shows the date wheels")
+    }
+
     /// Size as a menu row, drawn like `speciesRow` (without an icon, since sizes have none).
     private var sizeRow: some View {
         HStack {
@@ -718,8 +747,8 @@ struct EditPetSheet: View {
         pet.notes = notes
             .map { PetNote(title: $0.title.trimmingCharacters(in: .whitespaces), body: $0.body.trimmingCharacters(in: .whitespacesAndNewlines)) }
             .filter { !$0.title.isEmpty || !$0.body.isEmpty }
-        // Only a changed age moves the birthday, so an untouched one keeps its month.
-        if age != originalAge { pet.bornOn = Pet.bornOn(yearsAgo: age, in: pet.zone) }
+        // Only a changed birthday is saved, so an untouched one keeps its exact day.
+        if birth != originalBirth { pet.bornOn = birth.localDate }
         let photo = photo
         if color != originalColor { MockPetColors.picked[pet.id] = color }
         if HiddenFeature.vetPermission { store.mockVetPermissions[pet.id] = permission }
