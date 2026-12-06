@@ -1,6 +1,6 @@
 import Foundation
 
-// Each struct mirrors one table in supabase/migrations/0001_data_model.sql: one property per
+// Each struct mirrors one table in supabase/migrations: one property per
 // column, named in camelCase. Read and write them with `JSONDecoder.database` and
 // `JSONEncoder.database`.
 
@@ -39,11 +39,15 @@ public struct Pet: Codable, Hashable, Sendable, Identifiable {
     public var vetPhone: String
     public var vetAddress: String
     public var createdAt: Date
+    public var color: PetColor?              // nil = picked from the id
+    public var vetPermission: VetPermission? // nil = not said
+    public var contacts: [PetContact]        // besides the owners, in display order
 
     public init(id: PetID, name: String, species: Species, breed: String, bornOn: LocalDate,
                 size: PetSize, timeZone: String, photoPath: String?, mustNotEat: [String],
                 medical: String, notes: [PetNote], vetClinic: String, vetPhone: String,
-                vetAddress: String, createdAt: Date) {
+                vetAddress: String, createdAt: Date,
+                color: PetColor? = nil, vetPermission: VetPermission? = nil, contacts: [PetContact] = []) {
         self.id = id
         self.name = name
         self.species = species
@@ -59,6 +63,9 @@ public struct Pet: Codable, Hashable, Sendable, Identifiable {
         self.vetPhone = vetPhone
         self.vetAddress = vetAddress
         self.createdAt = createdAt
+        self.color = color
+        self.vetPermission = vetPermission
+        self.contacts = contacts
     }
 }
 
@@ -72,6 +79,19 @@ public struct PetNote: Codable, Hashable, Sendable {
     }
 }
 
+/// Someone to call about a pet if its owners can't be reached.
+public struct PetContact: Codable, Hashable, Sendable {
+    public var name: String
+    public var relation: String
+    public var phone: String
+
+    public init(name: String, relation: String, phone: String) {
+        self.name = name
+        self.relation = relation
+        self.phone = phone
+    }
+}
+
 public struct PetRelation: Codable, Hashable, Sendable {
     public var petID: PetID
     public var personID: PersonID
@@ -79,15 +99,33 @@ public struct PetRelation: Codable, Hashable, Sendable {
     public var invitedBy: PersonID?  // nil for the person who created the pet
     public var joinedAt: Date?       // nil = invited, not joined yet
     public var createdAt: Date
+    public var startsOn: LocalDate?  // a sitter's dates, in the pet's time zone; nil = always
+    public var endsOn: LocalDate?
+    public var canEditTasks: Bool
+    public var seesHome: Bool
+    public var notifyOnComplete: Bool
+    public var photoFrequency: PhotoFrequency
+    public var checkInOut: Bool
+    public var notificationsSeenAt: Date
 
     public init(petID: PetID, personID: PersonID, role: Role, invitedBy: PersonID?,
-                joinedAt: Date?, createdAt: Date) {
+                joinedAt: Date?, createdAt: Date, startsOn: LocalDate? = nil, endsOn: LocalDate? = nil,
+                canEditTasks: Bool = false, seesHome: Bool = true, notifyOnComplete: Bool = true,
+                photoFrequency: PhotoFrequency = .none, checkInOut: Bool = false, notificationsSeenAt: Date = Date()) {
         self.petID = petID
         self.personID = personID
         self.role = role
         self.invitedBy = invitedBy
         self.joinedAt = joinedAt
         self.createdAt = createdAt
+        self.startsOn = startsOn
+        self.endsOn = endsOn
+        self.canEditTasks = canEditTasks
+        self.seesHome = seesHome
+        self.notifyOnComplete = notifyOnComplete
+        self.photoFrequency = photoFrequency
+        self.checkInOut = checkInOut
+        self.notificationsSeenAt = notificationsSeenAt
     }
 }
 
@@ -100,13 +138,16 @@ public struct CareTask: Codable, Hashable, Sendable, Identifiable {
     public var dueTime: TimeOfDay    // on each day it happens, in the pet's time zone
     public var createdAt: Date
     public var deletedAt: Date?
+    public var amount: String        // such as "1 cup"
     public var timeSensitive: Bool   // has to happen at its due time
+    public var photoPaths: [String]
     public var repeats: Repeats
     public var weekday: Int?         // weekly: ISO day, 1 = Monday
     public var onceOn: LocalDate?    // once: the day, in the pet's time zone
 
     public init(id: TaskID, petID: PetID, kind: TaskKind, title: String, instructions: String,
-                dueTime: TimeOfDay, createdAt: Date, deletedAt: Date?, timeSensitive: Bool = false,
+                dueTime: TimeOfDay, createdAt: Date, deletedAt: Date?,
+                amount: String = "", timeSensitive: Bool = false, photoPaths: [String] = [],
                 repeats: Repeats = .daily, weekday: Int? = nil, onceOn: LocalDate? = nil) {
         self.id = id
         self.petID = petID
@@ -116,7 +157,9 @@ public struct CareTask: Codable, Hashable, Sendable, Identifiable {
         self.dueTime = dueTime
         self.createdAt = createdAt
         self.deletedAt = deletedAt
+        self.amount = amount
         self.timeSensitive = timeSensitive
+        self.photoPaths = photoPaths
         self.repeats = repeats
         self.weekday = weekday
         self.onceOn = onceOn
@@ -131,9 +174,12 @@ public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
     public var completedBy: PersonID?
     public var completedAt: Date?
     public var note: String
+    public var answer: String        // a one-tap answer, such as "Ate it all"
+    public var photoPath: String?
 
     public init(taskID: TaskID, day: LocalDate, claimedBy: PersonID?, claimedAt: Date?,
-                completedBy: PersonID?, completedAt: Date?, note: String) {
+                completedBy: PersonID?, completedAt: Date?, note: String,
+                answer: String = "", photoPath: String? = nil) {
         self.taskID = taskID
         self.day = day
         self.claimedBy = claimedBy
@@ -141,6 +187,54 @@ public struct TaskOccurrence: Codable, Hashable, Sendable, Identifiable {
         self.completedBy = completedBy
         self.completedAt = completedAt
         self.note = note
+        self.answer = answer
+        self.photoPath = photoPath
+    }
+}
+
+/// How a caretaker gets in. Fewer people can read it than the pet itself.
+public struct HomeAccess: Codable, Hashable, Sendable {
+    public var petID: PetID
+    public var address: String
+    public var entry: String
+    public var code: String
+    public var wifiName: String
+    public var wifiPassword: String
+    public var notes: String
+
+    public init(petID: PetID, address: String = "", entry: String = "", code: String = "",
+                wifiName: String = "", wifiPassword: String = "", notes: String = "") {
+        self.petID = petID
+        self.address = address
+        self.entry = entry
+        self.code = code
+        self.wifiName = wifiName
+        self.wifiPassword = wifiPassword
+        self.notes = notes
+    }
+}
+
+/// What a caretaker shared about a pet, or that they arrived or left.
+public struct PetUpdate: Codable, Hashable, Sendable, Identifiable {
+    public var id: UpdateID
+    public var petID: PetID
+    public var postedBy: PersonID
+    public var kind: UpdateKind
+    public var text: String
+    public var mood: String
+    public var photoPaths: [String]
+    public var createdAt: Date
+
+    public init(id: UpdateID, petID: PetID, postedBy: PersonID, kind: UpdateKind, text: String,
+                mood: String, photoPaths: [String], createdAt: Date) {
+        self.id = id
+        self.petID = petID
+        self.postedBy = postedBy
+        self.kind = kind
+        self.text = text
+        self.mood = mood
+        self.photoPaths = photoPaths
+        self.createdAt = createdAt
     }
 }
 
@@ -189,6 +283,28 @@ public enum TaskKind: String, DatabaseEnum, CaseIterable {
 /// How often a task happens: every day, one day a week (`weekday`), or once (`onceOn`).
 public enum Repeats: String, DatabaseEnum, CaseIterable {
     case unknown, daily, weekly, once
+}
+
+public enum PetColor: String, DatabaseEnum, CaseIterable {
+    case unknown, orange, pink, purple, blue, teal, green
+}
+
+/// What a caretaker may do if the pet seems unwell.
+public enum VetPermission: String, DatabaseEnum, CaseIterable {
+    case unknown, anytime
+    case callFirst = "call_first"
+    case emergencyOnly = "emergency_only"
+}
+
+/// How often an owner would like photos from a sitter.
+public enum PhotoFrequency: String, DatabaseEnum, CaseIterable {
+    case unknown, none, daily
+    case everyVisit = "every_visit"
+    case lots
+}
+
+public enum UpdateKind: String, DatabaseEnum, CaseIterable {
+    case unknown, post, arrived, left
 }
 
 // MARK: - JSON

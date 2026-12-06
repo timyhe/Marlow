@@ -3,7 +3,7 @@ import Testing
 @testable import PetCareCore
 
 // Each fixture is a row as PostgREST returns it, with the column names from
-// supabase/migrations/0001_data_model.sql and the database's own text formats.
+// supabase/migrations and the database's own text formats.
 
 let ownerID = PersonID(uuidString: "0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a01")!
 let sitterID = PersonID(uuidString: "0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a02")!
@@ -27,48 +27,66 @@ let petRow = #"""
  "medical":"Thyroid pill with breakfast",
  "notes":[{"title":"Feeding","body":"Half a can, mixed with water"},{"title":"Hiding spots","body":"Under the bed"}],
  "vet_clinic":"Example Vet Clinic","vet_phone":"(917) 555-0199","vet_address":"1 Example St",
- "created_at":"2026-11-30T17:03:12.345678+00:00"}
+ "created_at":"2026-11-30T17:03:12.345678+00:00","color":"teal","vet_permission":"call_first",
+ "contacts":[{"name":"Ann","relation":"Neighbor","phone":"(917) 555-0111"}]}
 """#
 
 let relationRow = #"""
 {"pet_id":"5e1a7b2c-3d4e-4f60-9a1b-2c3d4e5f6a01","person_id":"0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a02",
  "role":"sitter","invited_by":"0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a01",
- "joined_at":"2026-11-30T18:00:00.000001+00:00","created_at":"2026-11-30T17:03:12.345678+00:00"}
+ "joined_at":"2026-11-30T18:00:00.000001+00:00","created_at":"2026-11-30T17:03:12.345678+00:00",
+ "starts_on":"2026-12-05","ends_on":"2026-12-08","can_edit_tasks":true,"sees_home":false,
+ "notify_on_complete":false,"photo_frequency":"every_visit","check_in_out":true,
+ "notifications_seen_at":"2026-11-30T18:00:00.000001+00:00"}
 """#
 
 let taskRow = #"""
 {"id":"9c2b8a7d-6e5f-4a3b-8c1d-0e9f8a7b6c01","pet_id":"5e1a7b2c-3d4e-4f60-9a1b-2c3d4e5f6a01",
  "kind":"food","title":"Breakfast","instructions":"Half a can","due_time":"08:15:00",
  "created_at":"2026-11-30T17:03:12.345678+00:00","deleted_at":null,
- "time_sensitive":true,"repeats":"weekly","weekday":3,"once_on":null}
+ "amount":"1 cup","time_sensitive":true,"photo_paths":["care/5e1a7b2c/bowl.jpg"],
+ "repeats":"weekly","weekday":3,"once_on":null}
 """#
 
 let deletedTaskRow = #"""
 {"id":"9c2b8a7d-6e5f-4a3b-8c1d-0e9f8a7b6c02","pet_id":"5e1a7b2c-3d4e-4f60-9a1b-2c3d4e5f6a01",
  "kind":"walk","title":"","instructions":"","due_time":"18:00:00",
  "created_at":"2026-11-01T12:00:00+00:00","deleted_at":"2026-11-29T21:15:42.123456+00:00",
- "time_sensitive":false,"repeats":"once","weekday":null,"once_on":"2026-12-24"}
+ "amount":"","time_sensitive":false,"photo_paths":[],"repeats":"once","weekday":null,"once_on":"2026-12-24"}
 """#
 
 let occurrenceRow = #"""
 {"task_id":"9c2b8a7d-6e5f-4a3b-8c1d-0e9f8a7b6c01","day":"2026-11-30",
  "claimed_by":"0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a02","claimed_at":"2026-11-30T13:01:00.5+00:00",
  "completed_by":"0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a02","completed_at":"2026-11-30T13:20:45.654321+00:00",
- "note":"Ate it all"}
+ "note":"Slowly today","answer":"Ate it all","photo_path":"care/5e1a7b2c/done.jpg"}
+"""#
+
+let homeRow = #"""
+{"pet_id":"5e1a7b2c-3d4e-4f60-9a1b-2c3d4e5f6a01","address":"1 Example St","entry":"Side door","code":"1234",
+ "wifi_name":"Felix","wifi_password":"meow","notes":""}
+"""#
+
+let updateRow = #"""
+{"id":"7d1a7b2c-3d4e-4f60-9a1b-2c3d4e5f6a01","pet_id":"5e1a7b2c-3d4e-4f60-9a1b-2c3d4e5f6a01",
+ "posted_by":"0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a02","kind":"post","text":"Napping","mood":"Sleepy",
+ "photo_paths":[],"created_at":"2026-11-30T17:03:12.345678+00:00"}
 """#
 
 func timestamp(_ text: String) throws -> Date {
     try decode([Date].self, "[\"\(text)\"]")[0]
 }
 
+/// Every migration, in order.
 func migrationSQL() throws -> String {
     var root = URL(filePath: #filePath)
     for _ in 0..<5 { root.deleteLastPathComponent() }
-    let folder = root.appending(path: "supabase/migrations")
-    let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+    return try FileManager.default
+        .contentsOfDirectory(at: root.appending(path: "supabase/migrations"), includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "sql" }
         .sorted { $0.lastPathComponent < $1.lastPathComponent }
-    return try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
+        .map { try String(contentsOf: $0, encoding: .utf8) }
+        .joined(separator: "\n")
 }
 
 /// The values a `check (column in (...))` constraint allows.
@@ -78,27 +96,20 @@ func sqlValues(of column: String) throws -> [String] {
     return list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(["'"])) }
 }
 
-/// The column names of `table` in the migration, in order.
+/// The column names of `table` in the migrations, in order: the ones it was created with, then
+/// the ones added later.
 func sqlColumns(of table: String) throws -> [String] {
     let sql = try migrationSQL()
-    let start = try #require(sql.range(of: "create table \(table) (\n"))
+    let start = try #require(sql.firstRange(of: try Regex("create table (public\\.)?\(table) \\(\n")))
     let end = try #require(sql[start.upperBound...].range(of: "\n);"))
     let created = sql[start.upperBound..<end.lowerBound]
         .split(separator: "\n")
         .map { $0.trimmingCharacters(in: .whitespaces) }
         .filter { line in !["check", "primary key", "--", "("].contains { line.hasPrefix($0) } }
         .map { String($0.prefix { !$0.isWhitespace }) }
-    // Columns later migrations add, as `alter table <table>` then `add column <name> …` lines.
-    var added: [String] = []
-    var rest = sql[end.upperBound...]
-    while let alter = rest.range(of: "alter table \(table)\n") {
-        let statement = rest[alter.upperBound...].prefix { $0 != ";" }
-        added += statement.split(separator: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { $0.hasPrefix("add column ") }
-            .map { String($0.dropFirst("add column ".count).prefix { !$0.isWhitespace }) }
-        rest = rest[alter.upperBound...]
-    }
+    let added = sql.matches(of: try Regex("alter table (?:public\\.)?\(table)\n([^;]*);"))
+        .compactMap { $0.output[1].substring }
+        .flatMap { $0.matches(of: /add column (\w+)/).map { String($0.output.1) } }
     return created + added
 }
 
@@ -130,7 +141,8 @@ func checkRow<T: Codable & Equatable>(_ json: String, table: String, as type: T.
 struct ModelCodingTests {
     @Test func sqlColumnsAreRead() throws {
         #expect(try sqlColumns(of: "task_occurrences") ==
-                ["task_id", "day", "claimed_by", "claimed_at", "completed_by", "completed_at", "note"])
+                ["task_id", "day", "claimed_by", "claimed_at", "completed_by", "completed_at", "note",
+                 "answer", "photo_path"])
     }
 
     @Test func person() throws {
@@ -155,14 +167,22 @@ struct ModelCodingTests {
                            notes: [PetNote(title: "Feeding", body: "Half a can, mixed with water"),
                                    PetNote(title: "Hiding spots", body: "Under the bed")],
                            vetClinic: "Example Vet Clinic", vetPhone: "(917) 555-0199", vetAddress: "1 Example St",
-                           createdAt: try timestamp("2026-11-30T17:03:12.345678+00:00")))
+                           createdAt: try timestamp("2026-11-30T17:03:12.345678+00:00"),
+                           color: .teal, vetPermission: .callFirst,
+                           contacts: [PetContact(name: "Ann", relation: "Neighbor", phone: "(917) 555-0111")]))
     }
 
     @Test func petRelation() throws {
         let row = try checkRow(relationRow, table: "pet_relations", as: PetRelation.self)
         #expect(row == PetRelation(petID: felixID, personID: sitterID, role: .sitter, invitedBy: ownerID,
                                    joinedAt: try timestamp("2026-11-30T18:00:00.000001+00:00"),
-                                   createdAt: try timestamp("2026-11-30T17:03:12.345678+00:00")))
+                                   createdAt: try timestamp("2026-11-30T17:03:12.345678+00:00"),
+                                   startsOn: date(2026, 12, 5), endsOn: date(2026, 12, 8), canEditTasks: true,
+                                   seesHome: false, notifyOnComplete: false, photoFrequency: .everyVisit,
+                                   checkInOut: true,
+                                   notificationsSeenAt: try timestamp("2026-11-30T18:00:00.000001+00:00")))
+        #expect(!row.hasEnded(on: date(2026, 12, 8)))
+        #expect(row.hasEnded(on: date(2026, 12, 9)))
     }
 
     @Test func careTask() throws {
@@ -170,7 +190,19 @@ struct ModelCodingTests {
         #expect(row == CareTask(id: breakfastID, petID: felixID, kind: .food, title: "Breakfast",
                                 instructions: "Half a can", dueTime: t(8, 15),
                                 createdAt: try timestamp("2026-11-30T17:03:12.345678+00:00"), deletedAt: nil,
-                                timeSensitive: true, repeats: .weekly, weekday: 3, onceOn: nil))
+                                amount: "1 cup", timeSensitive: true, photoPaths: ["care/5e1a7b2c/bowl.jpg"],
+                                repeats: .weekly, weekday: 3, onceOn: nil))
+    }
+
+    @Test func homeAccess() throws {
+        let row = try checkRow(homeRow, table: "home_access", as: HomeAccess.self)
+        #expect(row.wifiPassword == "meow")
+    }
+
+    @Test func petUpdate() throws {
+        let row = try checkRow(updateRow, table: "pet_updates", as: PetUpdate.self)
+        #expect(row.kind == .post)
+        #expect(row.postedBy == sitterID)
     }
 
     @Test func deletedCareTask() throws {
@@ -186,7 +218,7 @@ struct ModelCodingTests {
                                       claimedBy: sitterID, claimedAt: try timestamp("2026-11-30T13:01:00.5+00:00"),
                                       completedBy: sitterID,
                                       completedAt: try timestamp("2026-11-30T13:20:45.654321+00:00"),
-                                      note: "Ate it all"))
+                                      note: "Slowly today", answer: "Ate it all", photoPath: "care/5e1a7b2c/done.jpg"))
         #expect(row.id == OccurrenceID(taskID: breakfastID, day: date(2026, 11, 30)))
     }
 
@@ -217,6 +249,10 @@ struct EnumTests {
     @Test func petSize() throws { try checkUnknown(PetSize.self) }
     @Test func role() throws { try checkUnknown(Role.self) }
     @Test func taskKind() throws { try checkUnknown(TaskKind.self) }
+    @Test func petColor() throws { try checkUnknown(PetColor.self) }
+    @Test func vetPermission() throws { try checkUnknown(VetPermission.self) }
+    @Test func photoFrequency() throws { try checkUnknown(PhotoFrequency.self) }
+    @Test func updateKind() throws { try checkUnknown(UpdateKind.self) }
 
     @Test func unknownValueDoesNotFailTheRow() throws {
         let row = try decode(Pet.self, petRow.replacingOccurrences(of: #""species":"cat""#,
@@ -231,5 +267,8 @@ struct EnumTests {
         #expect(try sqlValues(of: "role") == Role.allCases.dropFirst().map(\.rawValue))
         #expect(try sqlValues(of: "kind") == TaskKind.allCases.dropFirst().map(\.rawValue))
         #expect(try sqlValues(of: "repeats") == Repeats.allCases.dropFirst().map(\.rawValue))
+        #expect(try sqlValues(of: "color") == PetColor.allCases.dropFirst().map(\.rawValue))
+        #expect(try sqlValues(of: "vet_permission") == VetPermission.allCases.dropFirst().map(\.rawValue))
+        #expect(try sqlValues(of: "photo_frequency") == PhotoFrequency.allCases.dropFirst().map(\.rawValue))
     }
 }

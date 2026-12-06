@@ -53,6 +53,11 @@ The backend is the Supabase project `bouba` (the dev project).
 - **Photos**: a private `photos` bucket, with files at `pets/<pet id>/…` (owners write, the team reads) and `people/<person id>/…` (you write, people who can see you read).
 - **Live updates**: Realtime is on for `pets`, `pet_relations`, `care_tasks` and `task_occurrences`.
 
-`supabase/migrations/0003_task_schedule.sql` lets a task repeat daily, weekly (on one weekday) or once (on one day), and marks it time sensitive. Claims and completions are refused with `not_scheduled` on a day the task doesn't happen. Its new function parameters have defaults, so builds from before it keep working.
+`supabase/migrations/0003_features.sql` adds the database side of the features the app still keeps on the phone: vet permission, emergency contacts and a color on pets; amounts and photos on tasks; answers and photos on completions; sitter dates and permissions; home access; updates; and notifications.
+The app doesn't read or write those yet, except Time sensitive.
+`supabase/migrations/0004_task_schedule.sql` lets a task repeat daily, weekly (on one weekday) or once (on one day).
+Claims and completions are refused with `not_scheduled` on a day the task doesn't happen.
+Its new function parameters have defaults, so builds from before it keep working.
+`supabase/tests/task_schedule.sql` checks it as real signed-in users and rolls everything back: `supabase db query --remote -f supabase/tests/task_schedule.sql`.
 
 To change it, add a migration and push it: `supabase link --project-ref qlubjvzgxsgffqrkqrns` once, then `supabase db push`.
