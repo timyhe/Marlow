@@ -59,13 +59,9 @@ struct PetAvatarSheet: View {
     @State private var pickedColor: Int
     @State private var showCamera = false
     @State private var showLibrary = false
-    @State private var libraryItem: PhotosPickerItem?
     /// Set once the camera or library hands back a photo, so the sheet closes when the picker has gone
     /// (closing it while the picker is still on screen does nothing).
     @State private var pickedPhoto = false
-    /// A photo waiting to be confirmed when `savePhoto` is set.
-    @State private var stagedPhoto: UIImage?
-    @State private var isSaving = false
 
     init(species: Species, color: Int, allowsColorChange: Bool = true,
          onPhoto: @escaping (UIImage) -> Void, onColor: @escaping (Int) -> Void = { _ in },
@@ -106,26 +102,32 @@ struct PetAvatarSheet: View {
         .presentationDragIndicator(.hidden)
         .solidSheet()
         .fullScreenCover(isPresented: $showCamera, onDismiss: { if pickedPhoto && savePhoto == nil { dismiss() } }) {
-            CameraPicker { image in
-                handlePickedPhoto(image)
-            }
-            .ignoresSafeArea()
-        }
-        .photosPicker(isPresented: $showLibrary, selection: $libraryItem, matching: .images)
-        .onChange(of: libraryItem) { _, item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    handlePickedPhoto(image)
-                    if savePhoto == nil && !showLibrary { dismiss() }
+            if let savePhoto {
+                SavingCameraPicker { image in
+                    await savePhoto(image)
                 }
-                libraryItem = nil
+                .ignoresSafeArea()
+            } else {
+                CameraPicker { image in
+                    handlePickedPhoto(image)
+                }
+                .ignoresSafeArea()
             }
         }
-        .onChange(of: showLibrary) { _, showing in
-            if !showing && pickedPhoto && savePhoto == nil { dismiss() }
+        .sheet(isPresented: $showLibrary) {
+            if let savePhoto {
+                SavingPhotoPicker { image in
+                    await savePhoto(image)
+                }
+                .ignoresSafeArea()
+            } else {
+                LibraryPhotoPicker { image in
+                    handlePickedPhoto(image)
+                    dismiss()
+                }
+                .ignoresSafeArea()
+            }
         }
-        .interactiveDismissDisabled(isSaving)
     }
 
     @ToolbarContentBuilder
@@ -142,39 +144,11 @@ struct PetAvatarSheet: View {
                 }
                 .tint(Color.boubaOrange)
             }
-        } else if savePhoto != nil {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Close", icon: "cross") { dismiss() }
-                    .tint(Color.primary)
-                    .disabled(isSaving)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(action: confirmPhoto) {
-                    if isSaving {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label("Save", image: "check")
-                    }
-                }
-                .tint(Color.boubaOrange)
-                .disabled(stagedPhoto == nil || isSaving)
-            }
         } else {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Close", icon: "cross") { dismiss() }
                     .tint(Color.primary)
             }
-        }
-    }
-
-    private func confirmPhoto() {
-        guard let stagedPhoto, let savePhoto else { return }
-        isSaving = true
-        Task {
-            let ok = await savePhoto(stagedPhoto)
-            isSaving = false
-            // The save handler may dismiss the hosting lightbox; fall back to dismissing the sheet.
-            if ok { dismiss() }
         }
     }
 
@@ -201,14 +175,10 @@ struct PetAvatarSheet: View {
         }
     }
 
-    /// A picked photo is staged for confirmation when `savePhoto` is set; otherwise it's applied at once.
+    /// A picked photo is applied immediately in the normal (non-save) flow.
     private func handlePickedPhoto(_ image: UIImage) {
-        if savePhoto != nil {
-            stagedPhoto = image
-        } else {
-            pickedPhoto = true
-            onPhoto(image)
-        }
+        pickedPhoto = true
+        onPhoto(image)
     }
 
     /// Slides in from the side it's going to, like a push, with a fade so the outgoing page doesn't linger.
@@ -239,6 +209,219 @@ struct PetAvatarSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(CardPressStyle())
+    }
+}
+
+// MARK: - Native photo pickers (profile save flow)
+
+/// Wraps the native photo picker so a selection is confirmed with a check button that shows loading
+/// while the photo is saved, then dismisses the whole lightbox flow on success.
+private struct SavingPhotoPicker: UIViewControllerRepresentable {
+    var onSave: (UIImage) async -> Bool
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> UINavigationController {
+        var config = PHPickerConfiguration(photoLibrary: .shared())
+        config.filter = .images
+        config.selectionLimit = 1
+        config.selection = .ordered
+        config.preferredAssetRepresentationMode = .current
+
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+
+        let nav = UINavigationController(rootViewController: picker)
+        picker.navigationItem.title = "Choose Photo"
+        picker.navigationItem.leftBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .close, target: context.coordinator, action: #selector(Coordinator.cancel))
+        let check = UIBarButtonItem(
+            image: UIImage(systemName: "checkmark"), style: .prominent,
+            target: context.coordinator, action: #selector(Coordinator.confirm))
+        check.tintColor = UIColor(Color.boubaOrange)
+        check.isEnabled = false
+        picker.navigationItem.rightBarButtonItem = check
+        context.coordinator.checkButton = check
+        context.coordinator.dismiss = { dismiss() }
+        return nav
+    }
+
+    func updateUIViewController(_ uiViewController: UINavigationController, context: Context) {
+        context.coordinator.onSave = onSave
+        context.coordinator.dismiss = { dismiss() }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onSave: onSave) }
+
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        var onSave: (UIImage) async -> Bool
+        var dismiss: () -> Void = {}
+        weak var checkButton: UIBarButtonItem?
+        private var selection: PHPickerResult?
+        private var isSaving = false
+
+        init(onSave: @escaping (UIImage) async -> Bool) { self.onSave = onSave }
+
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            selection = results.first
+            checkButton?.isEnabled = selection != nil
+        }
+
+        @objc func cancel() { guard !isSaving else { return }; dismiss() }
+
+        @objc func confirm() {
+            guard !isSaving, let selection else { return }
+            isSaving = true
+            let spinner = UIActivityIndicatorView(style: .medium)
+            spinner.startAnimating()
+            checkButton?.customView = spinner
+            checkButton?.isEnabled = false
+            Task { @MainActor in
+                let image = await Self.loadImage(from: selection)
+                guard let image else {
+                    isSaving = false
+                    checkButton?.customView = nil
+                    checkButton?.image = UIImage(systemName: "checkmark")
+                    checkButton?.isEnabled = self.selection != nil
+                    return
+                }
+                let ok = await onSave(image)
+                isSaving = false
+                if ok {
+                    dismiss()
+                } else {
+                    checkButton?.customView = nil
+                    checkButton?.image = UIImage(systemName: "checkmark")
+                    checkButton?.isEnabled = true
+                }
+            }
+        }
+
+        private static func loadImage(from result: PHPickerResult) async -> UIImage? {
+            await withCheckedContinuation { cont in
+                if result.itemProvider.canLoadObject(ofClass: UIImage.self) {
+                    result.itemProvider.loadObject(ofClass: UIImage.self) { obj, _ in
+                        cont.resume(returning: obj as? UIImage)
+                    }
+                } else {
+                    result.itemProvider.loadDataRepresentation(forTypeIdentifier: "public.image") { data, _ in
+                        cont.resume(returning: data.flatMap(UIImage.init(data:)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Presents the system camera and saves the captured photo with the same check-button loading behavior.
+private struct SavingCameraPicker: UIViewControllerRepresentable {
+    var onSave: (UIImage) async -> Bool
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        context.coordinator.dismiss = { dismiss() }
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {
+        context.coordinator.onSave = onSave
+        context.coordinator.dismiss = { dismiss() }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onSave: onSave) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        var onSave: (UIImage) async -> Bool
+        var dismiss: () -> Void = {}
+        private var isSaving = false
+        init(onSave: @escaping (UIImage) async -> Bool) { self.onSave = onSave }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            guard !isSaving, let image = info[.originalImage] as? UIImage else { return }
+            isSaving = true
+            // Show loading on the picker while saving.
+            let overlay = UIActivityIndicatorView(style: .large)
+            overlay.translatesAutoresizingMaskIntoConstraints = false
+            overlay.color = .white
+            let bg = UIView()
+            bg.backgroundColor = UIColor.black.withAlphaComponent(0.35)
+            bg.translatesAutoresizingMaskIntoConstraints = false
+            bg.addSubview(overlay)
+            picker.view.addSubview(bg)
+            NSLayoutConstraint.activate([
+                bg.leadingAnchor.constraint(equalTo: picker.view.leadingAnchor),
+                bg.trailingAnchor.constraint(equalTo: picker.view.trailingAnchor),
+                bg.topAnchor.constraint(equalTo: picker.view.topAnchor),
+                bg.bottomAnchor.constraint(equalTo: picker.view.bottomAnchor),
+                overlay.centerXAnchor.constraint(equalTo: bg.centerXAnchor),
+                overlay.centerYAnchor.constraint(equalTo: bg.centerYAnchor),
+            ])
+            overlay.startAnimating()
+            picker.view.isUserInteractionEnabled = false
+            Task { @MainActor in
+                let ok = await onSave(image)
+                isSaving = false
+                if ok {
+                    dismiss()
+                } else {
+                    bg.removeFromSuperview()
+                    picker.view.isUserInteractionEnabled = true
+                }
+            }
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            guard !isSaving else { return }
+            dismiss()
+        }
+    }
+}
+
+/// Simple library picker for the non-save (immediate) flow.
+private struct LibraryPhotoPicker: UIViewControllerRepresentable {
+    var onPick: (UIImage) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration(photoLibrary: .shared())
+        config.filter = .images
+        config.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: PHPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick, dismiss: { dismiss() }) }
+
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let onPick: (UIImage) -> Void
+        let dismiss: () -> Void
+        init(onPick: @escaping (UIImage) -> Void, dismiss: @escaping () -> Void) {
+            self.onPick = onPick; self.dismiss = dismiss
+        }
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            guard let result = results.first else { dismiss(); return }
+            if result.itemProvider.canLoadObject(ofClass: UIImage.self) {
+                result.itemProvider.loadObject(ofClass: UIImage.self) { [onPick, dismiss] obj, _ in
+                    DispatchQueue.main.async {
+                        if let image = obj as? UIImage { onPick(image) }
+                        else { dismiss() }
+                    }
+                }
+            } else {
+                result.itemProvider.loadDataRepresentation(forTypeIdentifier: "public.image") { [onPick, dismiss] data, _ in
+                    DispatchQueue.main.async {
+                        if let data, let image = UIImage(data: data) { onPick(image) }
+                        else { dismiss() }
+                    }
+                }
+            }
+        }
     }
 }
 
