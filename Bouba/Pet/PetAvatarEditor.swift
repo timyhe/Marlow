@@ -47,6 +47,9 @@ struct PetAvatarSheet: View {
     var allowsColorChange = true
     var onPhoto: (UIImage) -> Void
     var onColor: (Int) -> Void
+    /// When set, picking a photo stages it and the check button saves it (with a loading state)
+    /// instead of applying it immediately. Used for profile photo updates.
+    var savePhoto: ((UIImage) async -> Bool)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -60,14 +63,19 @@ struct PetAvatarSheet: View {
     /// Set once the camera or library hands back a photo, so the sheet closes when the picker has gone
     /// (closing it while the picker is still on screen does nothing).
     @State private var pickedPhoto = false
+    /// A photo waiting to be confirmed when `savePhoto` is set.
+    @State private var stagedPhoto: UIImage?
+    @State private var isSaving = false
 
     init(species: Species, color: Int, allowsColorChange: Bool = true,
-         onPhoto: @escaping (UIImage) -> Void, onColor: @escaping (Int) -> Void = { _ in }) {
+         onPhoto: @escaping (UIImage) -> Void, onColor: @escaping (Int) -> Void = { _ in },
+         savePhoto: ((UIImage) async -> Bool)? = nil) {
         self.species = species
         self.color = color
         self.allowsColorChange = allowsColorChange
         self.onPhoto = onPhoto
         self.onColor = onColor
+        self.savePhoto = savePhoto
         _pickedColor = State(initialValue: color)
     }
 
@@ -91,35 +99,15 @@ struct PetAvatarSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .navigationTitle(showingColor ? "Change color" : "Edit photo")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if showingColor {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Back", icon: "chevron-left") { setShowingColor(false) }
-                            .tint(Color.primary)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", icon: "check") {
-                            onColor(pickedColor)
-                            dismiss()
-                        }
-                        .tint(Color.boubaOrange)
-                    }
-                } else {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Close", icon: "cross") { dismiss() }
-                            .tint(Color.primary)
-                    }
-                }
-            }
+            .toolbar { toolbarContent }
         }
         .presentationDetents([.height(showingColor ? Self.colorHeight : (allowsColorChange ? Self.optionsHeight : Self.photoOptionsHeight))])
         .background(SheetHeight(height: showingColor ? Self.colorHeight : (allowsColorChange ? Self.optionsHeight : Self.photoOptionsHeight)))
         .presentationDragIndicator(.hidden)
         .solidSheet()
-        .fullScreenCover(isPresented: $showCamera, onDismiss: { if pickedPhoto { dismiss() } }) {
+        .fullScreenCover(isPresented: $showCamera, onDismiss: { if pickedPhoto && savePhoto == nil { dismiss() } }) {
             CameraPicker { image in
-                pickedPhoto = true
-                onPhoto(image)
+                handlePickedPhoto(image)
             }
             .ignoresSafeArea()
         }
@@ -128,15 +116,65 @@ struct PetAvatarSheet: View {
             guard let item else { return }
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    onPhoto(image)
-                    pickedPhoto = true
-                    if !showLibrary { dismiss() }
+                    handlePickedPhoto(image)
+                    if savePhoto == nil && !showLibrary { dismiss() }
                 }
                 libraryItem = nil
             }
         }
         .onChange(of: showLibrary) { _, showing in
-            if !showing && pickedPhoto { dismiss() }
+            if !showing && pickedPhoto && savePhoto == nil { dismiss() }
+        }
+        .interactiveDismissDisabled(isSaving)
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        if showingColor {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Back", icon: "chevron-left") { setShowingColor(false) }
+                    .tint(Color.primary)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done", icon: "check") {
+                    onColor(pickedColor)
+                    dismiss()
+                }
+                .tint(Color.boubaOrange)
+            }
+        } else if savePhoto != nil {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Close", icon: "cross") { dismiss() }
+                    .tint(Color.primary)
+                    .disabled(isSaving)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(action: confirmPhoto) {
+                    if isSaving {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("Save", image: "check")
+                    }
+                }
+                .tint(Color.boubaOrange)
+                .disabled(stagedPhoto == nil || isSaving)
+            }
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Close", icon: "cross") { dismiss() }
+                    .tint(Color.primary)
+            }
+        }
+    }
+
+    private func confirmPhoto() {
+        guard let stagedPhoto, let savePhoto else { return }
+        isSaving = true
+        Task {
+            let ok = await savePhoto(stagedPhoto)
+            isSaving = false
+            // The save handler may dismiss the hosting lightbox; fall back to dismissing the sheet.
+            if ok { dismiss() }
         }
     }
 
@@ -160,6 +198,16 @@ struct PetAvatarSheet: View {
     private func setShowingColor(_ on: Bool) {
         withAnimation(reduceMotion ? .boubaFade : .snappy) {
             showingColor = on
+        }
+    }
+
+    /// A picked photo is staged for confirmation when `savePhoto` is set; otherwise it's applied at once.
+    private func handlePickedPhoto(_ image: UIImage) {
+        if savePhoto != nil {
+            stagedPhoto = image
+        } else {
+            pickedPhoto = true
+            onPhoto(image)
         }
     }
 
