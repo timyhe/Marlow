@@ -215,7 +215,9 @@ struct PetProfileView: View {
             let editor: (() -> AnyView)? = store.isOwner ? {
                 AnyView(PetAvatarSheet(species: pet.species, color: pet.paletteIndex,
                                        allowsColorChange: false) { image in
-                    Task { await store.updatePet(pet, photo: image) }
+                    Task {
+                        if await store.updatePet(pet, photo: image) { lightbox = nil }
+                    }
                 })
             } : nil
             lightbox = LightboxItem(photos: [photo], index: 0, editSheet: editor)

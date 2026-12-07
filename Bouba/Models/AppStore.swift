@@ -600,11 +600,12 @@ final class AppStore {
 
     /// Saves a pet's details, and a new photo if there is one. The old photo is deleted once the
     /// new one is saved.
-    func updatePet(_ pet: Pet, photo: UIImage?) async {
+    @discardableResult
+    func updatePet(_ pet: Pet, photo: UIImage?) async -> Bool {
         var pet = pet
         let oldPath = pets.first { $0.id == pet.id }?.photoPath
         if let photo {
-            guard let path = await uploadPhoto(photo, in: .pets, of: pet.id.rawValue) else { return }
+            guard let path = await uploadPhoto(photo, in: .pets, of: pet.id.rawValue) else { return false }
             pet.photoPath = path
         }
         let saved = await write {
@@ -613,6 +614,7 @@ final class AppStore {
             try await self.backend.updatePet(pet)
         }
         if saved, let oldPath, oldPath != pet.photoPath { await backend.removePhotos([oldPath]) }
+        return saved
     }
 
     func deletePet(_ id: PetID) async {
