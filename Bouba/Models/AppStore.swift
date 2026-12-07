@@ -499,7 +499,8 @@ final class AppStore {
     }
 
     /// Saves how a task you completed went: a note, a one-tap answer and up to three photos.
-    func setDetails(note: String, answer: String, photos: [Photo], on task: CareTask, day: LocalDate) async {
+    @discardableResult
+    func setDetails(note: String, answer: String, photos: [Photo], on task: CareTask, day: LocalDate) async -> Bool {
         let id = OccurrenceID(taskID: task.id, day: day)
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let oldPaths = occurrences[id]?.photoPaths ?? []
@@ -511,6 +512,7 @@ final class AppStore {
             try await self.backend.setDetails(note: note, answer: answer, photoPaths: staged.paths, on: id)
         }
         if saved { await backend.removePhotos(oldPaths.filter { !staged.paths.contains($0) }) }
+        return saved
     }
 
     // MARK: Routine

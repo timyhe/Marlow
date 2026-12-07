@@ -86,9 +86,12 @@ struct EmergencySheet: View {
                     }
                 }
 
-                if hasVet(pet) {
+                if hasVet(pet) || pet.vetPermission != nil {
                     // No heading: the clinic row inside says what this card is.
                     InfoCard(title: "") {
+                        if let permission = pet.vetPermission {
+                            KeyValueRow(symbol: permission.symbol, label: "Emergency response", value: permission.label)
+                        }
                         if !pet.vetClinic.isEmpty {
                             KeyValueRow(symbol: "cross-box", label: "Clinic", value: pet.vetClinic)
                         }
@@ -109,10 +112,6 @@ struct EmergencySheet: View {
                         }
                     }
                 }
-                if let permission = pet.vetPermission {
-                    VetPermissionCard(permission: permission)
-                }
-
                 // Contacts besides the owners: a neighbor, a backup sitter.
                 EmergencyContactsCard(contacts: pet.contacts)
 

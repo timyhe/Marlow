@@ -21,6 +21,7 @@ struct ActivityView: View {
 
     @State private var showNotifications = false
     @State private var detailTask: CareTask?
+    @State private var taskToEdit: CareTask?
     @State private var showNewTask = false
     @State private var toast: CompletionToast?
     /// How far the completion toast has been dragged down; up drags are damped.
@@ -302,6 +303,9 @@ struct ActivityView: View {
             .sheet(isPresented: $showNotifications) { NotificationsSheet().solidSheet() }
             .taskDetailSheet($detailTask, day: store.day)
             .sheet(isPresented: $showNewTask) { TaskEditorSheet(task: nil, petID: store.pet.id).solidSheet() }
+            .sheet(item: $taskToEdit) { task in
+                TaskEditorSheet(task: task, petID: task.petID).solidSheet()
+            }
             .sheet(item: $noteFor) { info in
                 CompletionNoteSheet(taskID: info.taskID, day: info.day)
                 .solidSheet()
@@ -310,6 +314,7 @@ struct ActivityView: View {
             .onChange(of: store.pet.id) {
                 toast = nil
                 detailTask = nil
+                taskToEdit = nil
             }
             // Outside the bottom overlay, so its pills and toasts sit above the custom tab bar.
             .tabBarInset()
@@ -563,6 +568,7 @@ struct ActivityView: View {
             onComplete: { complete(task, on: day) },
             onUndo: { undo(task, on: day) },
             onAddDetails: { noteFor = CompletionToast(taskID: task.id, day: day) },
+            onEdit: { taskToEdit = task },
             onOpen: { detailTask = task }
         )
     }
@@ -589,6 +595,7 @@ struct ActivityView: View {
             onComplete: { complete(task, on: day) },
             onUndo: { undo(task, on: day) },
             onAddDetails: { noteFor = CompletionToast(taskID: task.id, day: day) },
+            onEdit: { taskToEdit = task },
             onOpen: { detailTask = task }
         )
     }
@@ -991,6 +998,7 @@ struct TaskCard: View {
     var onComplete: () -> Void
     var onUndo: () -> Void
     var onAddDetails: () -> Void
+    var onEdit: () -> Void
     var onOpen: () -> Void
 
     @Environment(AppStore.self) private var store
@@ -1020,7 +1028,7 @@ struct TaskCard: View {
         // The whole card opens the task; the info and action buttons inside take their own taps.
         Button(action: tap(onOpen)) { content }
             .buttonStyle(CardPressStyle())
-            .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete, onUndo: onUndo, onAddDetails: onAddDetails)
+            .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete, onUndo: onUndo, onAddDetails: onAddDetails, onEdit: onEdit)
             // The Complete button that takes the tap lies over its drawing, outside the context menu. Under the menu,
             // a touch set off the menu's lift, which grew the card just as the button shrank and cancelled it out.
             .overlayPreferenceValue(CompleteButtonBounds.self) { bounds in
@@ -1314,6 +1322,7 @@ struct TaskRow: View {
     var onComplete: () -> Void
     var onUndo: () -> Void
     var onAddDetails: () -> Void
+    var onEdit: () -> Void
     var onOpen: () -> Void
 
     static let iconSize: CGFloat = 44
@@ -1379,7 +1388,7 @@ struct TaskRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(CardPressStyle())
-        .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete, onUndo: onUndo, onAddDetails: onAddDetails)
+        .taskQuickActions(task, pet: pet, day: day, onComplete: onComplete, onUndo: onUndo, onAddDetails: onAddDetails, onEdit: onEdit)
     }
 
     private var showsLate: Bool { isLate && !isDone && !isClaimed }
@@ -1437,11 +1446,11 @@ struct TaskRow: View {
 // MARK: - Quick actions
 
 extension View {
-    /// Long-press a task card or row for its quick actions, with a sharp haptic as the menu opens: I'm on it and Mark as
-    /// complete before it's done, Add photo or note and Mark as not done after.
+    /// Long-press a task card or row for its quick actions, with a sharp haptic as the menu opens.
     func taskQuickActions(_ task: CareTask, pet: Pet, day: LocalDate, onComplete: @escaping () -> Void,
-                          onUndo: @escaping () -> Void, onAddDetails: @escaping () -> Void) -> some View {
-        modifier(TaskQuickActions(task: task, pet: pet, day: day, onComplete: onComplete, onUndo: onUndo, onAddDetails: onAddDetails))
+                          onUndo: @escaping () -> Void, onAddDetails: @escaping () -> Void,
+                          onEdit: @escaping () -> Void) -> some View {
+        modifier(TaskQuickActions(task: task, pet: pet, day: day, onComplete: onComplete, onUndo: onUndo, onAddDetails: onAddDetails, onEdit: onEdit))
     }
 }
 
@@ -1452,6 +1461,7 @@ private struct TaskQuickActions: ViewModifier {
     var onComplete: () -> Void
     var onUndo: () -> Void
     var onAddDetails: () -> Void
+    var onEdit: () -> Void
 
     @Environment(AppStore.self) private var store
 
@@ -1470,6 +1480,11 @@ private struct TaskQuickActions: ViewModifier {
         content
             // No actions, no menu. Hold to undo on a done card lies over it, outside the menu (see TaskCard).
             .contextMenu {
+                if store.canEditTasks(of: task.petID) {
+                    Button(action: onEdit) {
+                        Label("Edit task", image: "pencil")
+                    }
+                }
                 if canClaim {
                     Button {
                         Haptics.play(.boubaPrimary)
@@ -1504,7 +1519,7 @@ private struct TaskQuickActions: ViewModifier {
             .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
             // The haptic comes from a UIKit recognizer running alongside the menu's own: a SwiftUI long-press gesture
             // here stopped the menu from opening at all.
-            .gesture(MenuPressHaptic(isEnabled: canClaim || canComplete || isDone))
+            .gesture(MenuPressHaptic(isEnabled: store.canEditTasks(of: task.petID) || canClaim || canComplete || isDone))
     }
 }
 

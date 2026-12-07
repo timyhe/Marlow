@@ -38,12 +38,13 @@ struct EditablePetAvatar: View {
 
 // MARK: - Sheet
 
-/// Take photo, Choose photo or Change color, as rows in one card. Change color opens a page in the sheet
-/// with the avatar over the swatches. A new photo or color is handed back and the sheet closes.
+/// Choose a photo (and optionally take one or change color) from a compact action card.
+/// A new photo or color is handed back and the sheet closes.
 struct PetAvatarSheet: View {
     let species: Species
     /// The color the avatar has now, an index into `Pet.palette`.
     let color: Int
+    var allowsColorChange = true
     var onPhoto: (UIImage) -> Void
     var onColor: (Int) -> Void
 
@@ -60,17 +61,19 @@ struct PetAvatarSheet: View {
     /// (closing it while the picker is still on screen does nothing).
     @State private var pickedPhoto = false
 
-    init(species: Species, color: Int, onPhoto: @escaping (UIImage) -> Void, onColor: @escaping (Int) -> Void) {
+    init(species: Species, color: Int, allowsColorChange: Bool = true,
+         onPhoto: @escaping (UIImage) -> Void, onColor: @escaping (Int) -> Void = { _ in }) {
         self.species = species
         self.color = color
+        self.allowsColorChange = allowsColorChange
         self.onPhoto = onPhoto
         self.onColor = onColor
         _pickedColor = State(initialValue: color)
     }
 
     private static let optionsHeight: CGFloat = 262
+    private static let photoOptionsHeight: CGFloat = 210
     private static let colorHeight: CGFloat = 336
-    private static let optionsDetent = PresentationDetent.height(optionsHeight)
 
     var body: some View {
         NavigationStack {
@@ -109,8 +112,8 @@ struct PetAvatarSheet: View {
                 }
             }
         }
-        .presentationDetents([Self.optionsDetent])
-        .background(SheetHeight(height: showingColor ? Self.colorHeight : Self.optionsHeight))
+        .presentationDetents([.height(showingColor ? Self.colorHeight : (allowsColorChange ? Self.optionsHeight : Self.photoOptionsHeight))])
+        .background(SheetHeight(height: showingColor ? Self.colorHeight : (allowsColorChange ? Self.optionsHeight : Self.photoOptionsHeight)))
         .presentationDragIndicator(.hidden)
         .solidSheet()
         .fullScreenCover(isPresented: $showCamera, onDismiss: { if pickedPhoto { dismiss() } }) {
@@ -145,8 +148,10 @@ struct PetAvatarSheet: View {
                 .opacity(CameraPicker.isAvailable ? 1 : 0.4)
             Hairline()
             row("Choose photo", icon: "photos") { showLibrary = true }
-            Hairline()
-            row("Change color", icon: "drop", opens: true) { setShowingColor(true) }
+            if allowsColorChange {
+                Hairline()
+                row("Change color", icon: "drop", opens: true) { setShowingColor(true) }
+            }
         }
         .rowCard(bottom: 10)
     }

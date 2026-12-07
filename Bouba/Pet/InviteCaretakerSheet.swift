@@ -260,6 +260,8 @@ struct TextInviteButton: View {
     var isPrimary = true
     /// The button's words; by default it names who the text goes to.
     var title: String?
+    /// Optional fixed height for pairing with another full-width button.
+    var minHeight: CGFloat? = nil
 
     @State private var composing = false
 
@@ -284,8 +286,8 @@ struct TextInviteButton: View {
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .foregroundStyle(isPrimary ? Color.white : Color.primary)
-            .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: minHeight)
     }
 }
 
@@ -412,13 +414,33 @@ struct MemberSheet: View {
                 SitterSettingsCards(terms: terms)
             }
 
-            if !member.isJoined, isOwner, let phone = member.person.phone {
-                FormGroup("") {
-                    TextInviteButton(name: member.person.displayName, phone: phone, petName: pet.name)
-                }
-            }
+            if !member.isJoined, isOwner {
+                VStack(spacing: 12) {
+                    if let phone = member.person.phone {
+                        TextInviteButton(name: member.person.displayName, phone: phone, petName: pet.name,
+                                         minHeight: 56)
+                    }
 
-            if !isLastOwner {
+                    if !isLastOwner {
+                        Button { confirmRemove = true } label: {
+                            HStack(spacing: 8) {
+                                Image("cross-circle").foregroundStyle(Color.dangerText)
+                                Text("Withdraw invite").foregroundStyle(Color.dangerText)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(CardButtonStyle(minHeight: 56))
+                        .confirmationDialog("Withdraw invite?", isPresented: $confirmRemove, titleVisibility: .visible) {
+                            Button("Withdraw invite", role: .destructive) {
+                                dismiss()
+                                Task { await store.remove(member.id, from: petID) }
+                            }
+                        } message: {
+                            Text("They'll stop seeing \(pet.name)'s routine. You can invite them again anytime.")
+                        }
+                    }
+                }
+            } else if !isLastOwner {
                 CardRows {
                     Button(role: .destructive) { confirmRemove = true } label: {
                         Label(removeTitle(member, isMe: isMe, pet: pet), image: isMe ? "sign-out" : "cross-circle")

@@ -17,12 +17,13 @@ final class Connectivity {
     }
 }
 
-/// "No internet connection" when the network drops (or the app opens without one), then gone on its own,
-/// like `SignedInToast`, or sooner with a swipe up. The root places it at the top of every screen.
+/// "No internet connection" when the network drops (or the app opens without one). It stays until manually
+/// dismissed with a swipe up or the VoiceOver action. The root places it at the top of every screen.
 struct OfflineToast: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var connectivity = Connectivity()
     @State private var shown = false
+    @State private var dismissed = false
     /// How far the toast has been dragged up; down drags are damped.
     @State private var drag: CGFloat = 0
 
@@ -49,20 +50,22 @@ struct OfflineToast: View {
         }
         .task(id: connectivity.isOnline) {
             guard !connectivity.isOnline else {
-                withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) { shown = false }
+                // A later loss of connection should be announced again.
+                dismissed = false
                 return
             }
+            guard !dismissed else { return }
             // A blip while switching from Wi-Fi to cellular isn't worth a toast.
             guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            guard !connectivity.isOnline, !dismissed else { return }
             drag = 0
             withAnimation(reduceMotion ? .boubaFade : .boubaToast) { shown = true }
             AccessibilityNotification.Announcement("No internet connection").post()
-            guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
-            dismiss()
         }
     }
 
     private func dismiss() {
+        dismissed = !connectivity.isOnline
         withAnimation(reduceMotion ? .boubaFade : .boubaToastExit) { shown = false }
     }
 

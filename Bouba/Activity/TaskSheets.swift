@@ -117,13 +117,13 @@ struct TaskDetailSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    /// Without history there's nothing more to show, so the sheet stays at its content's own height, however tall
-    /// (long notes included), instead of dragging up to empty space. Only content too tall for the screen opens full.
-    /// With history it opens small and drags up to full for the history below. Read once as it presents; the sheet
-    /// ignores later changes to its detents.
+    /// Completed tasks and tasks with history can expand to full height. Other short tasks hug their content.
+    /// The detents are read once as the sheet presents, so completed tasks include `.large` from the start;
+    /// this keeps expansion available after details are added in the nested sheet.
     private var detents: Set<PresentationDetent> {
         let hasHistory = store.completions(of: taskID).contains { $0.day != day }
-        guard let fitted = fittedHeight, !hasHistory else { return [smallDetent, .large] }
+        let isCompleted = store.occurrence(taskID, on: day)?.completedBy != nil
+        guard let fitted = fittedHeight, !hasHistory, !isCompleted else { return [smallDetent, .large] }
         return fitted < Self.screenHeight * Self.maxFittedFraction ? [.height(fitted)] : [.large]
     }
 
@@ -154,7 +154,6 @@ private struct TaskDetailBody: View {
     @State private var lightbox: LightboxItem?
     /// Sheets for the manual time action and its audit details.
     @State private var showTimeInfo = false
-    @State private var editingTime = false
     /// "I'll do it" and the "on it" banner share one frame, so claiming grows the button into the banner.
     /// Mark complete and the green "Done" banner do the same.
     @Namespace private var claimMorph
@@ -295,19 +294,13 @@ private struct TaskDetailBody: View {
                     FlowLayout(spacing: 4, verticalSpacing: 6) {
                         if by == me {
                             Button { onWriteNote() } label: {
-                                Text(occurrence.hasDetails ? "Edit details" : "Add details")
-                                    .fixedSize(horizontal: true, vertical: false)
-                            }
-                        }
-                        if by == me && !occurrence.isTimeEdited {
-                            Button { editingTime = true } label: {
-                                Text("Edit time")
+                                Text(occurrence.hasDetails ? "Edit details" : "Add photo or note")
                                     .fixedSize(horizontal: true, vertical: false)
                             }
                         }
                         if store.canUndo(occurrence, petID: pet.id) {
                             Button { confirmUndo = true } label: {
-                                Text("Not done")
+                                Text("Mark as not done")
                                     .fixedSize(horizontal: true, vertical: false)
                             }
                                 // On the button, so the confirmation points at it rather than at the sheet.
@@ -325,10 +318,6 @@ private struct TaskDetailBody: View {
                 }
                 .padding(14)
                 .background(Color.boubaGreen.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .sheet(isPresented: $editingTime) {
-                    CompletionTimeSheet(task: task, day: day, pet: pet, current: occurrence.completedAt ?? Date())
-                        .solidSheet()
-                }
                 .sheet(isPresented: $showTimeInfo) {
                     CompletionTimeInfoSheet(task: task, day: day, occurrence: occurrence, by: by, me: me)
                         .solidSheet()
@@ -535,7 +524,7 @@ struct TaskEditorSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Time sensitive")
                             // Says what "on time" means, so owner and sitter read it the same way.
-                            Text("Must be done within 30 minutes of the scheduled time")
+                            Text("Must be done within 30 minutes of scheduled time")
                                 .font(.boubaSecondary(.subhead))
                                 .foregroundStyle(Color.textSecondary)
                         }
@@ -811,20 +800,60 @@ struct CompletionNoteSheet: View {
     @State private var note = ""
     @State private var answer = ""
     @State private var photos: [Photo] = []
+    @State private var completedAt = Date()
     @State private var loaded = false
+
+    private var completionTimeRange: ClosedRange<Date> {
+        guard let task = store.task(taskID), let pet = store.pets.first(where: { $0.id == task.petID }) else {
+            return Date.distantPast...Date()
+        }
+        let start = day.start(in: pet.zone)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = pet.zone
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        let end = min(Date(), nextDay.addingTimeInterval(-60))
+        return start...max(start, end)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("How did it go?").font(.bouba(.body, .semibold))
-                answerAndPhotos
-                TextField("Anything worth sharing?", text: $note, axis: .vertical).font(.alloInput)
-                    .lineLimit(3...8)
-                    .fieldStyle()
-                Spacer()
-            }
-            .padding(20)
+                VStack(alignment: .leading, spacing: 16) {
+                    answerOptions
+                    FormGroup("Notes") {
+                        TextField("Anything worth sharing?", text: $note, axis: .vertical)
+                            .lineLimit(3...8)
+                            .fieldStyle()
+                    }
+                    FormGroup("Photos") {
+                        EditablePhotoGrid(photos: $photos, emptyTitle: "Add photos")
+                    }
+                    if let task = store.task(taskID), let pet = store.pets.first(where: { $0.id == task.petID }) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Edit time")
+                                .formHeaderStyle()
+                                .foregroundStyle(Color.textTertiary)
+                                .padding(.horizontal, 16)
+                            CardRows {
+                                HStack(spacing: 12) {
+                                    Text("Completed at")
+                                        .font(.bouba(.callout, .medium))
+                                        .foregroundStyle(Color.ink)
+                                    Spacer(minLength: 8)
+                                    DatePicker("Completed at", selection: $completedAt, in: completionTimeRange, displayedComponents: .hourAndMinute)
+                                        .labelsHidden()
+                                        .environment(\.timeZone, pet.zone)
+                                }
+                                .formRow()
+                            }
+                        }
+                        Text("The care team will see that the time has been edited.")
+                            .font(.boubaSecondary(.footnote))
+                            .foregroundStyle(Color.textTertiary)
+                            .padding(.horizontal, 16)
+                    }
+                }
+                .padding(20)
             }
             .navigationTitle(store.task(taskID)?.title ?? "Note")
             .navigationBarTitleDisplayMode(.inline)
@@ -836,9 +865,25 @@ struct CompletionNoteSheet: View {
                     Button("Save", icon: "check") {
                         if let task = store.task(taskID) {
                             let (note, answer, photos) = (note, answer, photos)
-                            Task { await store.setDetails(note: note, answer: answer, photos: photos, on: task, day: day) }
+                            let completedAt = completedAt
+                            Task {
+                                let detailsSaved = await store.setDetails(note: note, answer: answer, photos: photos, on: task, day: day)
+                                guard detailsSaved else { return }
+                                var timeSaved = true
+                                if let occurrence = store.occurrence(taskID, on: day),
+                                   let pet = store.pets.first(where: { $0.id == task.petID }) {
+                                    var calendar = Calendar(identifier: .gregorian)
+                                    calendar.timeZone = pet.zone
+                                    let old = occurrence.completedAt ?? completedAt
+                                    let oldParts = calendar.dateComponents([.hour, .minute], from: old)
+                                    let newParts = calendar.dateComponents([.hour, .minute], from: completedAt)
+                                    if oldParts.hour != newParts.hour || oldParts.minute != newParts.minute {
+                                        timeSaved = await store.setCompletionTime(completedAt, task: taskID, on: day)
+                                    }
+                                }
+                                if timeSaved { dismiss() }
+                            }
                         }
-                        dismiss()
                     }
                     .tint(Color.boubaOrange)
                 }
@@ -850,14 +895,15 @@ struct CompletionNoteSheet: View {
                 note = occurrence.note
                 answer = occurrence.answer
                 photos = occurrence.photoPaths.map { Photo(path: $0) }
+                completedAt = occurrence.completedAt ?? Date()
             }
         }
         // The keyboard would cover the answers and photos, so the note isn't focused on open.
         .presentationDetents([.large])
     }
 
-    /// The task's quick answers as chips, then up to three photos.
-    @ViewBuilder private var answerAndPhotos: some View {
+    /// The task's quick answers as chips.
+    @ViewBuilder private var answerOptions: some View {
         if let options = store.task(taskID)?.kind.quickOptions, !options.isEmpty {
             FlowLayout {
                 ForEach(options, id: \.self) { o in
@@ -865,10 +911,6 @@ struct CompletionNoteSheet: View {
                 }
             }
         }
-        // Up to three, like task photos: a one-photo picker closes the moment a photo is tapped,
-        // with no Add button, which felt abrupt next to the update sheet's picker.
-        EditablePhotoGrid(photos: $photos, emptyTitle: "Add photos")
-            .padding(.vertical, 6)
     }
 }
 
@@ -880,77 +922,6 @@ extension TaskDetailBody {
         guard let edited = occurrence.completedTimeEditedAt else { return "" }
         let when = Calendar.current.isDateInToday(edited) ? edited.timeString : "\(edited.relativeDay) at \(edited.timeString)"
         return "\(who) changed the done time at \(when). It was ticked off later than it was done."
-    }
-}
-
-// MARK: - Completion time sheets
-
-/// For a task ticked off late: when it was actually done, on the task's day and not in the future.
-/// Saved as set by hand, so the team can see the time was changed.
-private struct CompletionTimeSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let task: CareTask
-    let day: LocalDate
-    let pet: Pet
-    @State private var time: Date
-    @State private var isSaving = false
-
-    init(task: CareTask, day: LocalDate, pet: Pet, current: Date) {
-        self.task = task
-        self.day = day
-        self.pet = pet
-        _time = State(initialValue: current)
-    }
-
-    /// The task's day in the pet's time zone, up to now if that's today.
-    private var range: ClosedRange<Date> {
-        let start = day.start(in: pet.zone)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = pet.zone
-        let nextDay = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-        let end = min(Date(), nextDay.addingTimeInterval(-60))
-        return start...max(start, end)
-    }
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 4) {
-                DatePicker("Done at", selection: $time, in: range, displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .environment(\.timeZone, pet.zone)
-                Text("Everyone on \(pet.name)'s team will see that the time was changed.")
-                    .font(.boubaSecondary(.footnote))
-                    .foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            .padding(.top, 12)
-            .padding(.bottom, 4)
-            .navigationTitle("When was it done?")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", icon: "cross") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", icon: "check") {
-                        guard !isSaving else { return }
-                        let boundedTime = min(max(time, range.lowerBound), range.upperBound)
-                        Task {
-                            isSaving = true
-                            let saved = await store.setCompletionTime(boundedTime, task: task.id, on: day)
-                            isSaving = false
-                            if saved { dismiss() }
-                        }
-                    }
-                    .tint(Color.boubaOrange)
-                    .disabled(isSaving)
-                }
-            }
-        }
-        .presentationDetents([.height(340)])
     }
 }
 

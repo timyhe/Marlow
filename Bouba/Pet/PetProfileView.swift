@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 
 /// Everything a caretaker needs to know: personality, food rules, vet, and who's on the team.
 /// Owners edit it and manage the team from here.
@@ -9,7 +10,8 @@ struct PetProfileView: View {
     @State private var showInvite = false
     @State private var selectedMember: Member?
     @State private var showMeet = false
-    @State private var removal: PetRemoval?
+    @State private var lightbox: LightboxItem?
+    @Namespace private var photoTransition
 
     var body: some View {
         let pet = store.pet
@@ -92,8 +94,6 @@ struct PetProfileView: View {
                         .buttonStyle(CardButtonStyle(minHeight: 56))
                     }
 
-                    // Owners can delete here; a sitter leaves from the pet's menu on Me, not from the profile.
-                    if store.isOwner(of: pet.id) { removeButton(pet) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
@@ -103,10 +103,10 @@ struct PetProfileView: View {
             .background(Color.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
             .tabBarInset()
-            .petRemovalConfirmation($removal)
             .sheet(isPresented: $showEdit) { EditPetSheet(pet: pet).solidSheet() }
             .sheet(isPresented: $showInvite) { InviteCaretakerSheet(pet: pet).solidSheet() }
             .sheet(item: $selectedMember) { member in MemberSheet(petID: pet.id, personID: member.id).solidSheet() }
+            .photoLightbox($lightbox, zoomSourceID: "pet-profile-avatar", in: photoTransition)
             .fullScreenCover(isPresented: $showMeet) {
                 NavigationStack { MeetThePetView(petID: pet.id, onFinish: { showMeet = false }) }
             }
@@ -164,21 +164,6 @@ struct PetProfileView: View {
         .card(padding: 18)
     }
 
-    /// Delete, for an owner.
-    private func removeButton(_ pet: Pet) -> some View {
-        let removal = PetRemoval.for(pet, in: store)
-        return Button { self.removal = removal } label: {
-            // Colored inside the label so the card style's black icon tint doesn't win.
-            Label {
-                Text(removal.title)
-            } icon: {
-                Image(removal.icon).foregroundStyle(Color.dangerText)
-            }
-            .foregroundStyle(Color.dangerText)
-        }
-        .buttonStyle(CardButtonStyle(minHeight: 56))
-    }
-
     /// The name large on the left with the breed and age under it, the photo on the right, and
     /// for owners, Edit pet and Share invite below.
     private func header(_ pet: Pet) -> some View {
@@ -215,17 +200,31 @@ struct PetProfileView: View {
         .padding(.horizontal, 4)
     }
 
-    /// The photo beside the name. For an owner it also opens Edit.
-    @ViewBuilder private func avatar(_ pet: Pet) -> some View {
-        if store.isOwner {
-            Button { showEdit = true } label: {
-                PetAvatar(pet: pet, size: 72)
+    /// The photo beside the name opens full screen. Owners can edit it from the lightbox.
+    private func avatar(_ pet: Pet) -> some View {
+        Button {
+            let photo: Photo
+            if let path = pet.photoPath {
+                photo = Photo(path: path)
+            } else {
+                let renderer = ImageRenderer(content: PetAvatar(pet: pet, size: 512))
+                renderer.scale = 2
+                guard let image = renderer.uiImage else { return }
+                photo = Photo(image: image)
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("Edit \(pet.name)'s photo and details")
-        } else {
+            let editor: (() -> AnyView)? = store.isOwner ? {
+                AnyView(PetAvatarSheet(species: pet.species, color: pet.paletteIndex,
+                                       allowsColorChange: false) { image in
+                    Task { await store.updatePet(pet, photo: image) }
+                })
+            } : nil
+            lightbox = LightboxItem(photos: [photo], index: 0, editSheet: editor)
+        } label: {
             PetAvatar(pet: pet, size: 72)
+                .matchedTransitionSource(id: "pet-profile-avatar", in: photoTransition)
         }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("View \(pet.name)'s photo")
     }
 
     /// A gray secondary button, half the header's width.
@@ -302,6 +301,7 @@ struct PetProfileView: View {
 struct EditPetSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var removal: PetRemoval?
     @State private var draft: Pet
     @State private var birth: BirthDate
     private let originalBirth: BirthDate
@@ -384,8 +384,13 @@ struct EditPetSheet: View {
                 infoCard
                     // 16pt below the species card, tighter than the form's 24pt section gap.
                     .padding(.top, -8)
+
+                if store.isOwner(of: draft.id) {
+                    removeButton
+                }
             }
             .onAppear(perform: loadDetails)
+            .petRemovalConfirmation($removal, onDone: { dismiss() })
             // A breed belongs to one species, so a new species starts with none.
             .onChange(of: draft.species) { draft.breed = "" }
             .navigationTitle("Edit \(draft.name)")
@@ -462,6 +467,19 @@ struct EditPetSheet: View {
     }
 
     private var canSave: Bool { !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && !birth.isInFuture }
+
+    private var removeButton: some View {
+        let removal = PetRemoval.for(draft, in: store)
+        return Button { self.removal = removal } label: {
+            Label {
+                Text(removal.title)
+            } icon: {
+                Image(removal.icon).foregroundStyle(Color.dangerText)
+            }
+            .foregroundStyle(Color.dangerText)
+        }
+        .buttonStyle(CardButtonStyle(minHeight: 56))
+    }
 
     /// About, Foods to avoid, Getting in and Emergency info as rows, like the Me tab's Theme card.
     private var infoCard: some View {

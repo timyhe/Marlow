@@ -41,12 +41,24 @@ struct LightboxItem: Identifiable {
     let id = UUID()
     let photos: [Photo]
     var index: Int
+    /// Optional editor presented from the lightbox, for photos that can be changed here.
+    var editSheet: (() -> AnyView)? = nil
 }
 
 extension View {
     /// Presents a black, full-screen lightbox while `item` is set.
     func photoLightbox(_ item: Binding<LightboxItem?>) -> some View {
         fullScreenCover(item: item) { PhotoLightbox(item: $0, presented: item) }
+    }
+
+    /// Presents the lightbox with a system zoom transition from a matched source view.
+    func photoLightbox<ID: Hashable>(_ item: Binding<LightboxItem?>,
+                                     zoomSourceID: ID,
+                                     in namespace: Namespace.ID) -> some View {
+        fullScreenCover(item: item) {
+            PhotoLightbox(item: $0, presented: item)
+                .navigationTransition(.zoom(sourceID: zoomSourceID, in: namespace))
+        }
     }
 }
 
@@ -61,6 +73,7 @@ struct PhotoLightbox: View {
     @State private var index: Int
     /// How far the photo has been dragged up or down to dismiss it.
     @State private var dragOffset: CGFloat = 0
+    @State private var showingEdit = false
 
     init(item: LightboxItem, presented: Binding<LightboxItem?>) {
         self.item = item
@@ -83,10 +96,21 @@ struct PhotoLightbox: View {
                         .accessibilityLabel("Photo \(i + 1) of \(item.photos.count)")
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: item.photos.count > 1 && dragOffset == 0 ? .automatic : .never))
+            .tabViewStyle(.page(indexDisplayMode: .never))
             .ignoresSafeArea()
             .offset(y: dragOffset)
             .scaleEffect(1 - dragProgress * 0.12)
+
+            if item.photos.count > 1 {
+                VStack {
+                    Spacer()
+                    LightboxPageIndicator(selection: $index, count: item.photos.count,
+                                          reduceMotion: reduceMotion)
+                        .padding(.bottom, item.editSheet == nil ? 36 : 100)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .opacity(1 - dragProgress * 2)
+            }
 
             Button { dismiss() } label: {
                 Image("cross")
@@ -101,10 +125,33 @@ struct PhotoLightbox: View {
             .opacity(1 - dragProgress * 2)
             .accessibilityLabel("Close")
             .accessibilityAction(.escape) { dismiss() }
+
+            if item.editSheet != nil {
+                VStack {
+                    Spacer()
+                    Button { showingEdit = true } label: {
+                        Text("Edit photo")
+                            .font(.bouba(.body, .semibold))
+                            .foregroundStyle(Color.controlInk)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 52)
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.glassLabel)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .padding(.horizontal, 8)
+                        .padding(.bottom, 32)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .opacity(1 - dragProgress * 2)
+            }
         }
         // Clear, so the screen underneath shows through as the black fades during a drag.
         .presentationBackground(.clear)
         .statusBarHidden()
+        .sheet(isPresented: $showingEdit) {
+            if let editSheet = item.editSheet { editSheet() }
+        }
     }
 
     /// Far or fast enough flings the photo off in the drag's direction and closes; otherwise it springs back.
@@ -137,6 +184,46 @@ struct PhotoLightbox: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .task { if let path = photo.path { await PhotoCache.shared.load(path) } }
         }
+    }
+}
+
+/// Tappable image positions, with the current page shown as a pill.
+private struct LightboxPageIndicator: View {
+    @Binding var selection: Int
+    let count: Int
+    let reduceMotion: Bool
+    @Namespace private var selectionNamespace
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<count, id: \.self) { page in
+                let isSelected = selection == page
+                Button {
+                    withAnimation(reduceMotion ? nil : .boubaMove) { selection = page }
+                } label: {
+                    ZStack {
+                        if isSelected {
+                            Capsule()
+                                .fill(Color.ink)
+                                .matchedGeometryEffect(id: "selected-page", in: selectionNamespace)
+                                .frame(width: 18, height: 6)
+                        } else {
+                            Circle()
+                                .fill(Color.textSecondary)
+                                .frame(width: 6, height: 6)
+                        }
+                    }
+                        .frame(width: 18, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(InstantSelectStyle())
+                .accessibilityLabel("Photo \(page + 1) of \(count)")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(6)
+        .background(Color.fieldFill.opacity(0.92), in: Capsule())
+        .animation(reduceMotion ? nil : .boubaMove, value: selection)
     }
 }
 
@@ -191,6 +278,9 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
 
         dismissPan.delegate = self
         addGestureRecognizer(dismissPan)
+        // At the fitted size, the lightbox owns vertical drags for dismissal. Letting the
+        // scroll view pan too moves its content underneath the lightbox's drag offset.
+        panGestureRecognizer.isEnabled = false
     }
 
     /// Drag to dismiss only starts on an unzoomed photo, and only when the drag is mostly vertical,
@@ -230,7 +320,13 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
-    func scrollViewDidZoom(_ scrollView: UIScrollView) { center() }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        center()
+        let canPanImage = zoomScale > minimumZoomScale + 0.01
+        if panGestureRecognizer.isEnabled != canPanImage {
+            panGestureRecognizer.isEnabled = canPanImage
+        }
+    }
 
     /// Keeps the image centered while it's smaller than the screen.
     private func center() {

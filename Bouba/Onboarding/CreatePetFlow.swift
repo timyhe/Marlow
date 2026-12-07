@@ -53,6 +53,7 @@ struct CreatePetFlow: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.onboardingSwipeBack) private var swipeBack
+    @Namespace private var weightUnitThumb
     var isSheet = false
 
     @State private var step = 0
@@ -729,11 +730,40 @@ struct CreatePetFlow: View {
             title("How big is \(displayName)?")
 
             if species == .dog || species == .cat {
-                Picker("Units", selection: $weightUnit) {
-                    ForEach(WeightUnit.allCases, id: \.self) { Text($0.label).tag($0) }
+                HStack(spacing: 4) {
+                    ForEach(WeightUnit.allCases, id: \.self) { unit in
+                        let isSelected = weightUnit == unit
+                        Button {
+                            weightUnit = unit
+                        } label: {
+                            Text(unit.label)
+                                .font(.bouba(.callout, isSelected ? .semibold : .medium))
+                                .foregroundStyle(isSelected ? Color.primary : Color.controlInk)
+                                .contentTransition(.identity)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 11)
+                                .background {
+                                    if isSelected {
+                                        Capsule()
+                                            .fill(Color.cardFill)
+                                            .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+                                            .matchedGeometryEffect(id: "weight-unit-thumb", in: weightUnitThumb)
+                                    }
+                                }
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(InstantSelectStyle())
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
                 }
-                .pickerStyle(.segmented)
+                .padding(4)
+                .background(Capsule().fill(Color.fieldFill))
                 .frame(maxWidth: .infinity)
+                .animation(reduceMotion ? nil : .boubaMove, value: weightUnit)
+                .boubaFeedback(.boubaSelect, trigger: weightUnit)
             }
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
@@ -802,7 +832,7 @@ struct CreatePetFlow: View {
                                     .foregroundStyle(Color.textSecondary)
                             }
                             Spacer()
-                            Image(isOn ? "check-circle" : "plus-circle")
+                            Image(isOn ? "check-circle" : "circle")
                                 .font(.system(size: 24))
                                 .foregroundStyle(isOn ? Color.boubaOrange : Color(.systemGray3))
                                 .instantSelection()
