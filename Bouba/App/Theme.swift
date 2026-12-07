@@ -215,6 +215,11 @@ extension ShapeStyle where Self == Color {
     /// disabled): 7.6:1 on `fieldFill` in light mode and 8.4:1 in dark, so AAA at any size.
     static var controlInk: Color { adaptive(light: (76, 76, 82), dark: (200, 200, 206)) }
 
+    /// Page dots over the black photo lightbox.
+    static var lightboxPageIndicatorBackground: Color { .white.opacity(0.08) }
+    static var lightboxPageIndicatorSelected: Color { .white }
+    static var lightboxPageIndicatorUnselected: Color { .white.opacity(0.55) }
+
     /// Tertiary gray for low-priority metadata such as timestamps: 3.3:1 on white, 4.7:1 on black, so
     /// keep it to short, supporting text that never carries meaning on its own.
     static var textTertiary: Color { adaptive(light: (140, 140, 146), dark: (118, 118, 124)) }
@@ -336,6 +341,8 @@ extension Animation {
     static let boubaToastExit = Animation.spring(duration: 0.25, bounce: 0)
     /// Full-screen changes, like onboarding sliding away.
     static let boubaScreen = Animation.spring(duration: 0.5, bounce: 0)
+    /// A new task growing down into its place in the routine.
+    static let boubaInsert = Animation.spring(duration: 0.42, bounce: 0.16)
     /// Reduce Motion stand-in for movement: a short fade.
     static let boubaFade = Animation.easeOut(duration: 0.2)
     /// `boubaMove`, or `boubaFade` when Reduce Motion is on, for call sites without the environment value at hand.

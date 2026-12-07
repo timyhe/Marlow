@@ -540,7 +540,10 @@ struct ActivityView: View {
     private func taskGrid(_ tasks: [CareTask], on date: Date, live: Bool) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             ForEach(tasks) { task in
-                if live { trackedCard(task) } else { taskCard(task, on: date) }
+                Group {
+                    if live { trackedCard(task) } else { taskCard(task, on: date) }
+                }
+                .transition(.scale(scale: 0.82, anchor: .top))
             }
         }
     }
@@ -551,7 +554,10 @@ struct ActivityView: View {
         return VStack(spacing: 0) {
             ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
                 if index > 0 { Hairline() }
-                if live { tracked(taskRow(task, on: date), id: task.id) } else { taskRow(task, on: date) }
+                Group {
+                    if live { tracked(taskRow(task, on: date), id: task.id) } else { taskRow(task, on: date) }
+                }
+                    .transition(.scale(scale: 0.82, anchor: .top))
             }
         }
         .background(Color.cardFill, in: shape)

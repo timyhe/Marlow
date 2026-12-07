@@ -192,10 +192,9 @@ private struct LightboxPageIndicator: View {
     @Binding var selection: Int
     let count: Int
     let reduceMotion: Bool
-    @Namespace private var selectionNamespace
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             ForEach(0..<count, id: \.self) { page in
                 let isSelected = selection == page
                 Button {
@@ -204,16 +203,15 @@ private struct LightboxPageIndicator: View {
                     ZStack {
                         if isSelected {
                             Capsule()
-                                .fill(Color.ink)
-                                .matchedGeometryEffect(id: "selected-page", in: selectionNamespace)
+                                .fill(Color.lightboxPageIndicatorSelected)
                                 .frame(width: 18, height: 6)
                         } else {
                             Circle()
-                                .fill(Color.textSecondary)
+                                .fill(Color.lightboxPageIndicatorUnselected)
                                 .frame(width: 6, height: 6)
                         }
                     }
-                        .frame(width: 18, height: 24)
+                        .frame(width: isSelected ? 18 : 6, height: 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(InstantSelectStyle())
@@ -221,8 +219,9 @@ private struct LightboxPageIndicator: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(6)
-        .background(Color.fieldFill.opacity(0.92), in: Capsule())
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .background(Color.lightboxPageIndicatorBackground, in: Capsule())
         .animation(reduceMotion ? nil : .boubaMove, value: selection)
     }
 }

@@ -526,12 +526,14 @@ final class AppStore {
         task.photoPaths = staged.paths
         let new = task
         let added = await write {
-            tasks.append(CareTask(id: TaskID(), petID: pet, kind: new.kind, title: new.title,
-                                  instructions: new.instructions, dueTime: new.dueTime,
-                                  createdAt: Date(), deletedAt: nil, amount: new.amount,
-                                  timeSensitive: new.timeSensitive, photoPaths: new.photoPaths,
-                                  repeats: new.repeats, weekday: new.repeats == .weekly ? new.weekday : nil,
-                                  onceOn: new.repeats == .once ? new.onceOn : nil))
+            withAnimation(.boubaInsert) {
+                tasks.append(CareTask(id: TaskID(), petID: pet, kind: new.kind, title: new.title,
+                                      instructions: new.instructions, dueTime: new.dueTime,
+                                      createdAt: Date(), deletedAt: nil, amount: new.amount,
+                                      timeSensitive: new.timeSensitive, photoPaths: new.photoPaths,
+                                      repeats: new.repeats, weekday: new.repeats == .weekly ? new.weekday : nil,
+                                      onceOn: new.repeats == .once ? new.onceOn : nil))
+            }
         } _: {
             try await self.upload(staged)
             try await self.backend.createTask(on: pet, new)
@@ -568,7 +570,9 @@ final class AppStore {
     func deleteTask(_ id: TaskID) async {
         let photos = task(id)?.photoPaths ?? []
         let deleted = await write {
-            tasks.removeAll { $0.id == id }
+            withAnimation(.boubaInsert) {
+                tasks.removeAll { $0.id == id }
+            }
         } _: {
             try await self.backend.deleteTask(id)
         }
