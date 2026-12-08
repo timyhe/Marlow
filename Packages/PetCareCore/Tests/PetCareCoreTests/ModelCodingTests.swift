@@ -59,7 +59,8 @@ let occurrenceRow = #"""
 {"task_id":"9c2b8a7d-6e5f-4a3b-8c1d-0e9f8a7b6c01","day":"2026-11-30",
  "claimed_by":"0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a02","claimed_at":"2026-11-30T13:01:00.5+00:00",
  "completed_by":"0b7f3c1e-2d4a-4e5f-8a9b-1c2d3e4f5a02","completed_at":"2026-11-30T13:20:45.654321+00:00",
- "note":"Slowly today","answer":"Ate it all","photo_paths":["care/5e1a7b2c/done.jpg"]}
+ "note":"Slowly today","answer":"Ate it all","photo_paths":["care/5e1a7b2c/done.jpg"],
+ "completed_time_edited_at":"2026-11-30T14:02:00+00:00","actual_completed_at":"2026-11-30T13:50:10.5+00:00"}
 """#
 
 let homeRow = #"""
@@ -150,7 +151,7 @@ struct ModelCodingTests {
     @Test func sqlColumnsAreRead() throws {
         #expect(try sqlColumns(of: "task_occurrences") ==
                 ["task_id", "day", "claimed_by", "claimed_at", "completed_by", "completed_at", "note",
-                 "answer", "photo_paths"])
+                 "answer", "photo_paths", "completed_time_edited_at", "actual_completed_at"])
     }
 
     @Test func person() throws {
@@ -226,7 +227,10 @@ struct ModelCodingTests {
                                       claimedBy: sitterID, claimedAt: try timestamp("2026-11-30T13:01:00.5+00:00"),
                                       completedBy: sitterID,
                                       completedAt: try timestamp("2026-11-30T13:20:45.654321+00:00"),
-                                      note: "Slowly today", answer: "Ate it all", photoPaths: ["care/5e1a7b2c/done.jpg"]))
+                                      note: "Slowly today", answer: "Ate it all", photoPaths: ["care/5e1a7b2c/done.jpg"],
+                                      completedTimeEditedAt: try timestamp("2026-11-30T14:02:00+00:00"),
+                                      actualCompletedAt: try timestamp("2026-11-30T13:50:10.5+00:00")))
+        #expect(row.isTimeEdited)
         #expect(row.id == OccurrenceID(taskID: breakfastID, day: date(2026, 11, 30)))
     }
 
