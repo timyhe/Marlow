@@ -7,7 +7,7 @@ SwiftUI iOS app (iOS 26+) on Supabase. README.md explains features, folders, dat
 - After UI changes, run `scripts/design-check.sh`.
 
 ## Build and run
-- Build: `xcodebuild -project Bouba.xcodeproj -scheme Bouba -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -quiet build`
+- Build: `xcodebuild -project Bouba.xcodeproj -scheme Bouba -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -quiet build`
 - Bundle id `com.prototype.bouba`. Test sign-in: +1 555-555-0101 to 0110, code `111111`.
 - Core tests: `swift test --package-path Packages/PetCareCore`
 - The debug panel (swipe in from the right edge) switches variants without code changes.
