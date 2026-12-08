@@ -63,7 +63,7 @@ Claims and completions are refused with `not_scheduled` on a day the task doesn'
 `supabase/migrations/0005_colors_and_completion_photos.sql` allows ten avatar colors and up to three photos on a completion.
 `supabase/migrations/0006_completion_time.sql` lets whoever completed a task change its done time (`set_completion_time`), marked as set by hand.
 `supabase/migrations/0007_reset_completion_time.sql` keeps the time it was first ticked off, so `reset_completion_time` can put it back; undoing a completion clears both.
-`supabase/tests/` has scripts that check these as real signed-in users and roll everything back, such as `supabase db query --remote -f supabase/tests/task_schedule.sql`.
+`supabase/tests/` has scripts that check these as real signed-in users and roll everything back, such as `supabase db query --remote -f supabase/tests/smoke.sql` for the core flow from sign-in to completing a task.
 
 Push notifications aren't set up: the bell only updates while the app is open.
 
