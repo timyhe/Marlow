@@ -473,6 +473,7 @@ final class AppStore {
         let undone = await write {
             setOccurrence(id) {
                 $0.completedBy = nil; $0.completedAt = nil; $0.note = ""; $0.answer = ""; $0.photoPaths = []
+                $0.completedTimeEditedAt = nil; $0.actualCompletedAt = nil
             }
         } _: {
             try await self.backend.undoCompletion(id)
