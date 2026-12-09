@@ -1,6 +1,6 @@
-# Bouba design rules
+# Marlow design rules
 
-Rules learned from corrections. Each one holds app-wide unless it names a screen. Tokens live in `Bouba/App/Theme.swift`, shared components in `Bouba/Shared/Components.swift`, and icon rules in `design/ICONS.md`.
+Rules learned from corrections. Each one holds app-wide unless it names a screen. Tokens live in `Marlow/App/Theme.swift`, shared components in `Marlow/Shared/Components.swift`, and icon rules in `design/ICONS.md`.
 
 Run `scripts/design-check.sh` after UI changes. It flags violations that can be found in code. Mark a deliberate exception with `// design-check: allow (<reason>)` on the flagged line.
 
@@ -41,15 +41,15 @@ Run `scripts/design-check.sh` after UI changes. It flags violations that can be 
   <!-- 2026-12-05: "make it consistent if we want black on gray or gray on gray for buttons, figure out what's accessible then meet in the middle" -->
   <!-- 2026-11-27: copy/share "make them gray" · 2026-12-02: "make the ellipses gray" -->
 
-- **Selected: a `boubaOrange` outline or check, a light orange fill, and `boubaOrangeText` for the text. Unselected: gray icon and text.**
+- **Selected: a `marlowOrange` outline or check, a light orange fill, and `marlowOrangeText` for the text. Unselected: gray icon and text.**
   <!-- 2026-12-04: "add a light orange background on the selected state" · "make the text a dark orange when selected" · 2026-12-02: non-selected "make the icon and text gray" -->
 
-- **Text on a tinted fill uses the dark shade of that tint (`onGreenTint`, `boubaOrangeText`), never ink or black.**
+- **Text on a tinted fill uses the dark shade of that tint (`onGreenTint`, `marlowOrangeText`), never ink or black.**
   <!-- 2026-11-27: "black text on green banners, can you make it a dark green instead?" -->
 
 ## Typography
 
-- **Text always uses a `BoubaTextStyle` role (`.bouba` / `.boubaFont`). Gray text uses `.boubaSecondary`. No text goes below Allo 450. When something reads thin, make it heavier (text, chevrons, strokes).**
+- **Text always uses a `MarlowTextStyle` role (`.marlow` / `.marlowFont`). Gray text uses `.marlowSecondary`. No text goes below Allo 450. When something reads thin, make it heavier (text, chevrons, strokes).**
   Why: Allo reads thin on screen.
   <!-- 2026-11-27: "this isn't using our text styles properly" · "too thin in places" · 2026-12-04: "the chevron icon is too thin across the board" -->
 
@@ -61,7 +61,7 @@ Run `scripts/design-check.sh` after UI changes. It flags violations that can be 
   Why: the value is what people come to read.
   <!-- 2026-12-01: "the titles should be a lighter gray and the content should be black" -->
 
-- **Side-by-side rows (label on the left, value or picker on the right, as in the Edit pet card, `MenuRow` and Me's setting rows): the label is ink, the value is `boubaSecondary` in `textSecondary`.**
+- **Side-by-side rows (label on the left, value or picker on the right, as in the Edit pet card, `MenuRow` and Me's setting rows): the label is ink, the value is `marlowSecondary` in `textSecondary`.**
   Why: the label says what the row is; the value is a setting, read at a glance. The stacked `KeyValueRow` above is the exception: there the content is the point.
   <!-- 2026-12-05: "the content on the right should be secondary, not the title/label" · "this should be the pattern for all instances of this" -->
 
@@ -75,7 +75,7 @@ Run `scripts/design-check.sh` after UI changes. It flags violations that can be 
   Why: separate motions at once feel overwhelming and dizzying.
   <!-- 2026-12-01: "should feel like they're all moving on one plane" · 2026-12-04: checkboxes "should be enjoined with the list" -->
 
-- **All motion uses the `Animation.bouba*` springs. Character animation (the mascot) uses springs with bounce, never linear curves.**
+- **All motion uses the `Animation.marlow*` springs. Character animation (the mascot) uses springs with bounce, never linear curves.**
   Why: linear motion reads as mechanical.
   <!-- 2026-12-04: "the in and out of the tongue is too linear" · "the tail wag feels too mechanical" -->
 
@@ -88,14 +88,14 @@ Run `scripts/design-check.sh` after UI changes. It flags violations that can be 
   Why: a tap with no visible press feels unresponsive.
   <!-- 2026-11-27: "they only shrink when i long press" · 2026-12-04: "the same shrink animation" -->
 
-- **Play haptics only through `Haptics.play` / `.boubaFeedback` with a `BoubaHaptic`. Never use `UIImpactFeedbackGenerator` or `.sensoryFeedback` directly.** Use `boubaPrimary` for the main CTA, `boubaSelect` for picking, `boubaTick` for small adjustments and thresholds, and `boubaError` for failures.
+- **Play haptics only through `Haptics.play` / `.marlowFeedback` with a `MarlowHaptic`. Never use `UIImpactFeedbackGenerator` or `.sensoryFeedback` directly.** Use `marlowPrimary` for the main CTA, `marlowSelect` for picking, `marlowTick` for small adjustments and thresholds, and `marlowError` for failures.
   Why: "all the haptics should be subtle, soft ones," with "the primary cta… heavier."
   <!-- 2026-11-27 -->
 
-- **Selection changes, tab switches, drawer open/close and gesture commit thresholds each play a `BoubaHaptic`.**
+- **Selection changes, tab switches, drawer open/close and gesture commit thresholds each play a `MarlowHaptic`.**
   Why: the haptic confirms the action, standing in for an animation.
 
-- **Drag gestures follow the finger 1:1, can be interrupted, play `boubaTick` at the commit threshold, and start only on real movement (a tap on a card never turns into a swipe). Anything a gesture opens, the reverse gesture closes.**
+- **Drag gestures follow the finger 1:1, can be interrupted, play `marlowTick` at the commit threshold, and start only on real movement (a tap on a card never turns into a swipe). Anything a gesture opens, the reverse gesture closes.**
   <!-- 2026-11-27: "partially swipe… haptic for when i hit the swipe threshold" · 2026-12-02: "swipe back gesture… needs to be interruptible" -->
 
 - **Show the pressed and selected state before a sheet or drawer dismisses. Results appear before the surface that produced them closes.**
@@ -137,6 +137,6 @@ See `design/ICONS.md`. In short: custom symbols only, never SF Symbols.
   Why: "they're not useful."
   <!-- 2026-12-03/04: "Remove the titles from the cards" · "remove the little text underneath the text inputs"; supersedes 2026-12-01 "add labels above the fields" -->
 
-- **Copy names the pet and the people, never "Bouba" or "your pet". Keep it short, in sentence case.**
+- **Copy names the pet and the people, never "Marlow" or "your pet". Keep it short, in sentence case.**
   Why: personal and warmer.
-  <!-- 2026-12-04: "replace 'anything else Bouba needs' with the name of the pet" -->
+  <!-- 2026-12-04: "replace 'anything else Marlow needs' with the name of the pet" -->

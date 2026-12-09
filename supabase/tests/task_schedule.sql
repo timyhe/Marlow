@@ -63,7 +63,7 @@ select pg_temp.as_user(pg_temp.id('owner'));
 
 -- A pet whose routine carries schedules, the way the app's create_pet sends them.
 select pg_temp.set_id('pet', public.create_pet(
-  'Bouba', 'dog', 'Shiba', '2022-03-15', 'medium', 'America/New_York', '{}', '', '[]', '', '', '',
+  'Marlow', 'dog', 'Shiba', '2022-03-15', 'medium', 'America/New_York', '{}', '', '[]', '', '', '',
   jsonb_build_array(
     jsonb_build_object('kind', 'food', 'title', 'Breakfast', 'due_time', '08:00'),
     jsonb_build_object('kind', 'medication', 'title', 'Pill', 'due_time', '09:00',

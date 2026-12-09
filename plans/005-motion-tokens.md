@@ -9,11 +9,11 @@
 
 ## Problem
 
-Every animation timing in the app is typed by hand at its call site. They nearly agree, but not quite: `spring(0.25, bounce 0)`, `snappy(duration: 0.25)` (which has a small built-in bounce), `easeOut(0.15)` and `spring(0.3, bounce 0)` all do the same jobs in different places. Nothing stops the next screen from inventing a sixth variant. Fonts and colors already live as shared values in `Bouba/App/Theme.swift`; motion should too.
+Every animation timing in the app is typed by hand at its call site. They nearly agree, but not quite: `spring(0.25, bounce 0)`, `snappy(duration: 0.25)` (which has a small built-in bounce), `easeOut(0.15)` and `spring(0.3, bounce 0)` all do the same jobs in different places. Nothing stops the next screen from inventing a sixth variant. Fonts and colors already live as shared values in `Marlow/App/Theme.swift`; motion should too.
 
 ## Target
 
-### New values in `Bouba/App/Theme.swift`
+### New values in `Marlow/App/Theme.swift`
 
 Add this section at the end of the file:
 
@@ -22,15 +22,15 @@ Add this section at the end of the file:
 
 extension Animation {
     /// Press feedback on buttons and cards. Lands within 100–160ms.
-    static let boubaPress = Animation.spring(duration: 0.15, bounce: 0)
+    static let marlowPress = Animation.spring(duration: 0.15, bounce: 0)
     /// Something moving to a new spot: selection tiles, the picker thumb, day and month pages, small pills.
-    static let boubaMove = Animation.spring(duration: 0.25, bounce: 0)
+    static let marlowMove = Animation.spring(duration: 0.25, bounce: 0)
     /// Toasts arriving. Toasts may run longer than other UI.
-    static let boubaToast = Animation.spring(duration: 0.45, bounce: 0)
+    static let marlowToast = Animation.spring(duration: 0.45, bounce: 0)
     /// Full-screen changes, like onboarding sliding away.
-    static let boubaScreen = Animation.spring(duration: 0.5, bounce: 0)
+    static let marlowScreen = Animation.spring(duration: 0.5, bounce: 0)
     /// Reduce Motion stand-in for movement: a short fade.
-    static let boubaFade = Animation.easeOut(duration: 0.2)
+    static let marlowFade = Animation.easeOut(duration: 0.2)
 }
 ```
 
@@ -40,20 +40,20 @@ Each "Expected now" string is what the line should contain once plans 002–004 
 
 | # | File (≈line) | Expected now | Replace with |
 |---|---|---|---|
-| 1 | `Bouba/Shared/Components.swift` (≈66, `PressableStyle`) | `.animation(.spring(duration: 0.15, bounce: 0)) { content in` | `.animation(.boubaPress) { content in` |
-| 2 | `Bouba/Shared/Components.swift` (≈93, `PressScale`) | `.animation(.spring(duration: 0.15, bounce: 0)) { content in` | `.animation(.boubaPress) { content in` |
-| 3 | `Bouba/Shared/Components.swift` (`SegmentedPicker`, end of body) | `.animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: selection)` | `.animation(reduceMotion ? nil : .boubaMove, value: selection)` |
-| 4 | `Bouba/Activity/ActivityView.swift` (≈64) | `.animation(.snappy(duration: 0.25), value: store.selectedDate)` | `.animation(.boubaMove, value: store.selectedDate)` |
-| 5 | `Bouba/Activity/ActivityView.swift` (`onEnded`, `else` branch) | `withAnimation(.spring(duration: 0.25, bounce: 0)) { dayDrag = 0 }` | `withAnimation(.boubaMove) { dayDrag = 0 }` |
-| 6 | `Bouba/Activity/ActivityView.swift` (≈113) | `.animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.2, bounce: 0),` followed by `value: Calendar.current.isDateInToday(store.selectedDate))` | `.animation(reduceMotion ? .boubaFade : .boubaMove,` (keep the `value:` line) |
-| 7 | `Bouba/Activity/ActivityView.swift` (≈115) | `.animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.2, bounce: 0),` followed by `value: showsNextTaskPill)` | `.animation(reduceMotion ? .boubaFade : .boubaMove,` (keep the `value:` line) |
-| 8 | `Bouba/Activity/ActivityView.swift` (≈117) | `.animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0),` followed by `value: welcomePet?.id)` | `.animation(reduceMotion ? .boubaFade : .boubaToast,` (keep the `value:` line) |
-| 9 | `Bouba/Activity/ActivityView.swift` (≈660, `CardButtonStyle`) | `.animation(.easeOut(duration: 0.15), value: configuration.isPressed)` | `.animation(.boubaPress, value: configuration.isPressed)` |
-| 10 | `Bouba/Activity/ActivityView.swift` (≈715, `WeekStrip`) | `.animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0), value: store.selectedDate)` | `.animation(reduceMotion ? nil : .boubaMove, value: store.selectedDate)` |
-| 11 | `Bouba/Onboarding/CreatePetFlow.swift` (≈761) | `let animation = Animation.spring(duration: 0.25, bounce: 0)` | `let animation = Animation.boubaMove` |
-| 12 | `Bouba/App/BoubaApp.swift` (≈40) | `.animation(.spring(duration: 0.5, bounce: 0), value: store.hasOnboarded)` | `.animation(.boubaScreen, value: store.hasOnboarded)` |
+| 1 | `Marlow/Shared/Components.swift` (≈66, `PressableStyle`) | `.animation(.spring(duration: 0.15, bounce: 0)) { content in` | `.animation(.marlowPress) { content in` |
+| 2 | `Marlow/Shared/Components.swift` (≈93, `PressScale`) | `.animation(.spring(duration: 0.15, bounce: 0)) { content in` | `.animation(.marlowPress) { content in` |
+| 3 | `Marlow/Shared/Components.swift` (`SegmentedPicker`, end of body) | `.animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: selection)` | `.animation(reduceMotion ? nil : .marlowMove, value: selection)` |
+| 4 | `Marlow/Activity/ActivityView.swift` (≈64) | `.animation(.snappy(duration: 0.25), value: store.selectedDate)` | `.animation(.marlowMove, value: store.selectedDate)` |
+| 5 | `Marlow/Activity/ActivityView.swift` (`onEnded`, `else` branch) | `withAnimation(.spring(duration: 0.25, bounce: 0)) { dayDrag = 0 }` | `withAnimation(.marlowMove) { dayDrag = 0 }` |
+| 6 | `Marlow/Activity/ActivityView.swift` (≈113) | `.animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.2, bounce: 0),` followed by `value: Calendar.current.isDateInToday(store.selectedDate))` | `.animation(reduceMotion ? .marlowFade : .marlowMove,` (keep the `value:` line) |
+| 7 | `Marlow/Activity/ActivityView.swift` (≈115) | `.animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.2, bounce: 0),` followed by `value: showsNextTaskPill)` | `.animation(reduceMotion ? .marlowFade : .marlowMove,` (keep the `value:` line) |
+| 8 | `Marlow/Activity/ActivityView.swift` (≈117) | `.animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0),` followed by `value: welcomePet?.id)` | `.animation(reduceMotion ? .marlowFade : .marlowToast,` (keep the `value:` line) |
+| 9 | `Marlow/Activity/ActivityView.swift` (≈660, `CardButtonStyle`) | `.animation(.easeOut(duration: 0.15), value: configuration.isPressed)` | `.animation(.marlowPress, value: configuration.isPressed)` |
+| 10 | `Marlow/Activity/ActivityView.swift` (≈715, `WeekStrip`) | `.animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0), value: store.selectedDate)` | `.animation(reduceMotion ? nil : .marlowMove, value: store.selectedDate)` |
+| 11 | `Marlow/Onboarding/CreatePetFlow.swift` (≈761) | `let animation = Animation.spring(duration: 0.25, bounce: 0)` | `let animation = Animation.marlowMove` |
+| 12 | `Marlow/App/MarlowApp.swift` (≈40) | `.animation(.spring(duration: 0.5, bounce: 0), value: store.hasOnboarded)` | `.animation(.marlowScreen, value: store.hasOnboarded)` |
 
-Note: row 11's line is in `Bouba/Shared/RangeCalendar.swift`, not CreatePetFlow.swift (corrected at execution).
+Note: row 11's line is in `Marlow/Shared/RangeCalendar.swift`, not CreatePetFlow.swift (corrected at execution).
 
 **Intentional feel changes** (the only ones):
 - #3: the picker thumb goes from 0.3s to 0.25s, matching the week-strip tile.
@@ -70,15 +70,15 @@ Everything else keeps its exact current value.
 
 ## Repo conventions to follow
 
-- Shared values are static members on SwiftUI types in `Bouba/App/Theme.swift`, under a `// MARK: - <Section>` header. Exemplar: the colors section, `extension ShapeStyle where Self == Color { … }` at `Theme.swift:169-171`.
-- Names use the `bouba` prefix (`Color.boubaOrange`, `Font.bouba(...)`, `BoubaHaptic.boubaPrimary`).
+- Shared values are static members on SwiftUI types in `Marlow/App/Theme.swift`, under a `// MARK: - <Section>` header. Exemplar: the colors section, `extension ShapeStyle where Self == Color { … }` at `Theme.swift:169-171`.
+- Names use the `marlow` prefix (`Color.marlowOrange`, `Font.marlow(...)`, `MarlowHaptic.marlowPrimary`).
 
 ## Steps
 
 1. Precondition: open `plans/README.md` and confirm 002, 003 and 004 are marked DONE. Also confirm row #1's "Expected now" string exists in `Components.swift`. If either check fails, STOP and report.
-2. Append the `// MARK: - Motion` block from **Target** to the end of `Bouba/App/Theme.swift`.
+2. Append the `// MARK: - Motion` block from **Target** to the end of `Marlow/App/Theme.swift`.
 3. Apply rows 1–12 of the table, one at a time. If any "Expected now" string isn't found exactly, STOP and report which row. Don't guess.
-4. Run `grep -rnE "\.spring\(duration|easeOut\(duration: 0\.(15|2)\)" Bouba --include='*.swift'`. The only remaining hits should be the definitions in `Theme.swift` plus the "leave" items above.
+4. Run `grep -rnE "\.spring\(duration|easeOut\(duration: 0\.(15|2)\)" Marlow --include='*.swift'`. The only remaining hits should be the definitions in `Theme.swift` plus the "leave" items above.
 
 ## Boundaries
 
@@ -89,7 +89,7 @@ Everything else keeps its exact current value.
 
 ## Verification
 
-- **Mechanical**: `xcodebuild -project Bouba.xcodeproj -scheme Bouba -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/bouba-dd build -quiet; echo "exit=$?"` → `exit=0`. Then the grep from step 4.
+- **Mechanical**: `xcodebuild -project Marlow.xcodeproj -scheme Marlow -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/marlow-dd build -quiet; echo "exit=$?"` → `exit=0`. Then the grep from step 4.
 - **Feel check** (simulator, Debug → Slow Animations on):
   - Tap between days in the week strip. The white tile and the day's content start and stop together, and neither overshoots.
   - Leave today. "Back to today" fades in. Scroll so the next task goes off screen; "Next task" fades in.

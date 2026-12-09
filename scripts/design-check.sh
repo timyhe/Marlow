@@ -13,10 +13,10 @@ check() { # message, pattern, files to skip...
     file=${line%%:*}; rest=${line#*:}; ln=${rest%%:*}
     echo "$PWD/$file:$ln: warning: $msg"
     count=$((count + 1))
-  done < <(grep -rnE "$pat" Bouba --include='*.swift' "${ex[@]}")
+  done < <(grep -rnE "$pat" Marlow --include='*.swift' "${ex[@]}")
 }
-# Haptics only through Haptics / BoubaHaptic (DESIGN.md › Interaction)
-check "play haptics with Haptics.play / .boubaFeedback (DESIGN.md › Interaction)" \
+# Haptics only through Haptics / MarlowHaptic (DESIGN.md › Interaction)
+check "play haptics with Haptics.play / .marlowFeedback (DESIGN.md › Interaction)" \
   'UIImpactFeedbackGenerator|UISelectionFeedbackGenerator|UINotificationFeedbackGenerator|\.sensoryFeedback\(' Components.swift
 # Flat fills; gradients only for glow/fade effects (DESIGN.md › Surfaces)
 check "fills are flat; gradients only for glow/fade effects (DESIGN.md › Surfaces)" \
@@ -24,8 +24,8 @@ check "fills are flat; gradients only for glow/fade effects (DESIGN.md › Surfa
 # Colors come from Theme.swift tokens (DESIGN.md › Color)
 check "use an adaptive token from Theme.swift (DESIGN.md › Color)" \
   'Color\(red:|UIColor\(red:' Theme.swift SittingDog.swift NoteScan.swift ColorIcons.swift  # illustrations keep fixed art colors
-# State changes snap or use Animation.bouba* springs (DESIGN.md › Motion)
-check "no fade-ins or non-spring curves for state changes; use Animation.bouba* (DESIGN.md › Motion)" \
+# State changes snap or use Animation.marlow* springs (DESIGN.md › Motion)
+check "no fade-ins or non-spring curves for state changes; use Animation.marlow* (DESIGN.md › Motion)" \
   '\.transition\(\.opacity\)|\.easeInOut|\.linear\b'
 echo "design-check: $count warning(s)"
 [ "$count" -eq 0 ]

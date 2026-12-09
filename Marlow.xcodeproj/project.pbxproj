@@ -1,0 +1,424 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B0BA00000000000000000101 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA00000000000000000103 /* Supabase */; };
+		B0BA00000000000000000102 /* PetCareCore in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA00000000000000000104 /* PetCareCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B0BA00000000000000000207 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B0BA00000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B0BA00000000000000000006;
+			remoteInfo = Marlow;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		B0BA00000000000000000001 /* Marlow.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Marlow.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0BA00000000000000000201 /* MarlowUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MarlowUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		B0BA00000000000000000202 /* MarlowUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MarlowUITests;
+			sourceTree = "<group>";
+		};
+		B0BA00000000000000000002 /* Marlow */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Marlow;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B0BA00000000000000000203 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0BA00000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B0BA00000000000000000101 /* Supabase in Frameworks */,
+				B0BA00000000000000000102 /* PetCareCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B0BA00000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				B0BA00000000000000000002 /* Marlow */,
+				B0BA00000000000000000202 /* MarlowUITests */,
+				B0BA00000000000000000005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B0BA00000000000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B0BA00000000000000000001 /* Marlow.app */,
+				B0BA00000000000000000201 /* MarlowUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B0BA00000000000000000206 /* MarlowUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0BA0000000000000000020B /* Build configuration list for PBXNativeTarget "MarlowUITests" */;
+			buildPhases = (
+				B0BA00000000000000000205 /* Sources */,
+				B0BA00000000000000000203 /* Frameworks */,
+				B0BA00000000000000000204 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B0BA00000000000000000208 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B0BA00000000000000000202 /* MarlowUITests */,
+			);
+			name = MarlowUITests;
+			productName = MarlowUITests;
+			productReference = B0BA00000000000000000201 /* MarlowUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		B0BA00000000000000000006 /* Marlow */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0BA0000000000000000000B /* Build configuration list for PBXNativeTarget "Marlow" */;
+			buildPhases = (
+				B0BA00000000000000000007 /* Sources */,
+				B0BA00000000000000000003 /* Frameworks */,
+				B0BA00000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B0BA00000000000000000002 /* Marlow */,
+			);
+			name = Marlow;
+			packageProductDependencies = (
+				B0BA00000000000000000103 /* Supabase */,
+				B0BA00000000000000000104 /* PetCareCore */,
+			);
+			productName = Marlow;
+			productReference = B0BA00000000000000000001 /* Marlow.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B0BA00000000000000000009 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					B0BA00000000000000000006 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					B0BA00000000000000000206 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = B0BA00000000000000000006;
+					};
+				};
+			};
+			buildConfigurationList = B0BA0000000000000000000A /* Build configuration list for PBXProject "Marlow" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = B0BA00000000000000000004;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B0BA00000000000000000105 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				B0BA00000000000000000106 /* XCLocalSwiftPackageReference "Packages/PetCareCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B0BA00000000000000000005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B0BA00000000000000000006 /* Marlow */,
+				B0BA00000000000000000206 /* MarlowUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B0BA00000000000000000204 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0BA00000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B0BA00000000000000000205 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0BA00000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B0BA00000000000000000208 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B0BA00000000000000000006 /* Marlow */;
+			targetProxy = B0BA00000000000000000207 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		B0BA00000000000000000209 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.marlow.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Marlow;
+			};
+			name = Debug;
+		};
+		B0BA0000000000000000020A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.marlow.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Marlow;
+			};
+			name = Release;
+		};
+		B0BA0000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		B0BA0000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		B0BA0000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J6595G8XC6;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Marlow;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Marlow uses the camera so you can share photos of the pet you're caring for.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_FILE = "Marlow-Info.plist";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.marlow;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B0BA0000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J6595G8XC6;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Marlow;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Marlow uses the camera so you can share photos of the pet you're caring for.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_FILE = "Marlow-Info.plist";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prototype.marlow;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B0BA0000000000000000000A /* Build configuration list for PBXProject "Marlow" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0BA0000000000000000000C /* Debug */,
+				B0BA0000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B0BA0000000000000000000B /* Build configuration list for PBXNativeTarget "Marlow" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0BA0000000000000000000E /* Debug */,
+				B0BA0000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B0BA0000000000000000020B /* Build configuration list for PBXNativeTarget "MarlowUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0BA00000000000000000209 /* Debug */,
+				B0BA0000000000000000020A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B0BA00000000000000000106 /* XCLocalSwiftPackageReference "Packages/PetCareCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/PetCareCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B0BA00000000000000000105 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B0BA00000000000000000103 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B0BA00000000000000000105 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+		B0BA00000000000000000104 /* PetCareCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PetCareCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = B0BA00000000000000000009 /* Project object */;
+}
