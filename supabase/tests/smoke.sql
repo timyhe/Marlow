@@ -82,7 +82,7 @@ select pg_temp.ok('update_profile sets my name',
   (select name from people where phone = '+15550100001') = 'Brian');
 
 select pg_temp.set_id('pet', public.create_pet(
-  'Bouba', 'dog', 'Shiba', '2022-03-15', 'medium', 'America/New_York', '{grapes}', '', '[]',
+  'Marlow', 'dog', 'Shiba', '2022-03-15', 'medium', 'America/New_York', '{grapes}', '', '[]',
   '', '', '',
   '[{"kind":"food","title":"Breakfast","due_time":"08:00"},
     {"kind":"walk","title":"Evening walk","due_time":"18:00"}]'));
@@ -139,7 +139,7 @@ select pg_temp.as_user(pg_temp.id('sitter'));
 select pg_temp.ok('before accepting: no pet visible, one invite in my_invites()',
   (select count(*) from pets) = 0
   and (select count(*) from public.my_invites()) = 1
-  and (select pet_name || ' from ' || invited_by_name from public.my_invites()) = 'Bouba from Brian');
+  and (select pet_name || ' from ' || invited_by_name from public.my_invites()) = 'Marlow from Brian');
 
 select public.accept_invite(pg_temp.id('pet'));
 

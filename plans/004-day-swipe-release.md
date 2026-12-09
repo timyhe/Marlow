@@ -20,7 +20,7 @@ There are two problems:
 - **Velocity dropped on cancel.** When a swipe doesn't commit and the content springs back, the spring starts from a standstill even if the finger was already moving back toward center. The return feels disconnected from the finger.
 
 ```swift
-// Bouba/Activity/ActivityView.swift:76-99 — current
+// Marlow/Activity/ActivityView.swift:76-99 — current
 .gesture(HorizontalSwipe(
     onChanged: { dx in
         if !swiping { swiping = true }
@@ -85,7 +85,7 @@ onEnded: { dx, speed in
 
 ## Steps
 
-1. In `Bouba/Activity/ActivityView.swift`, in the `onEnded:` closure of `HorizontalSwipe`, replace the single line
+1. In `Marlow/Activity/ActivityView.swift`, in the `onEnded:` closure of `HorizontalSwipe`, replace the single line
    `withAnimation(.spring(duration: 0.35, bounce: 0)) { dayDrag = 0 }`
    with the `if next == nil, abs(dayDrag) >= 1 { … } else { … }` block from **Target**, exactly.
 2. Leave `swipeArmed = false`, the comment and the `DispatchQueue.main.async` block exactly as they are, after the new block.
@@ -99,7 +99,7 @@ onEnded: { dx, speed in
 
 ## Verification
 
-- **Mechanical**: `xcodebuild -project Bouba.xcodeproj -scheme Bouba -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/bouba-dd build -quiet; echo "exit=$?"` → `exit=0`.
+- **Mechanical**: `xcodebuild -project Marlow.xcodeproj -scheme Marlow -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/marlow-dd build -quiet; echo "exit=$?"` → `exit=0`.
 - **Feel check**, on a **real iPhone** (gestures can't be judged with a mouse):
   - Commit a swipe slowly past the threshold and release. The new day slides in and stops dead, with no drift after it lands.
   - Flick quickly to the next day. Same: no drift after landing.

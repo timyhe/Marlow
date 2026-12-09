@@ -10,14 +10,14 @@
 
 `SegmentedPicker` writes the new selection inside `withAnimation`. That makes the **whole state change** animated, not just the thumb. So every screen bound to the picker also animates with this bouncy spring:
 
-- **History** (`Bouba/History/HistoryView.swift:89`): changing the filter makes the timeline rows fade and slide into their new places.
-- **Me** (`Bouba/Me/MeView.swift:33`): switching between Owner and Caretaker re-animates everything that depends on `store.role` across the app.
-- **Pet profile edit** (`Bouba/Pet/PetProfileView.swift:261`): changing size.
+- **History** (`Marlow/History/HistoryView.swift:89`): changing the filter makes the timeline rows fade and slide into their new places.
+- **Me** (`Marlow/Me/MeView.swift:33`): switching between Owner and Caretaker re-animates everything that depends on `store.role` across the app.
+- **Pet profile edit** (`Marlow/Pet/PetProfileView.swift:261`): changing size.
 
 Changing a filter or role should swap content instantly. Only the thumb should slide, to show where the selection went. The `bounce: 0.15` also makes this the one selection indicator that overshoots. The week strip's sliding tile, which plays the same role, uses `bounce: 0`.
 
 ```swift
-// Bouba/Shared/Components.swift:867-910 — current
+// Marlow/Shared/Components.swift:867-910 — current
 struct SegmentedPicker<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(label: String, value: Value)]
@@ -82,7 +82,7 @@ Button {
 
 ## Repo conventions to follow
 
-- Exemplar for a sliding selection indicator scoped with `.animation(_:value:)`: `Bouba/Activity/ActivityView.swift:715`:
+- Exemplar for a sliding selection indicator scoped with `.animation(_:value:)`: `Marlow/Activity/ActivityView.swift:715`:
   ```swift
   selectionTile
       .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0), value: store.selectedDate)
@@ -91,7 +91,7 @@ Button {
 
 ## Steps
 
-1. In `Bouba/Shared/Components.swift`, in `struct SegmentedPicker`, add this below `@Environment(\.colorScheme) private var colorScheme`:
+1. In `Marlow/Shared/Components.swift`, in `struct SegmentedPicker`, add this below `@Environment(\.colorScheme) private var colorScheme`:
    ```swift
    @Environment(\.accessibilityReduceMotion) private var reduceMotion
    ```
@@ -114,7 +114,7 @@ Button {
 
 ## Verification
 
-- **Mechanical**: `xcodebuild -project Bouba.xcodeproj -scheme Bouba -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/bouba-dd build -quiet; echo "exit=$?"` → `exit=0`.
+- **Mechanical**: `xcodebuild -project Marlow.xcodeproj -scheme Marlow -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/marlow-dd build -quiet; echo "exit=$?"` → `exit=0`.
 - **Feel check** (simulator, sample pet loaded):
   - History tab: tap each filter. The white thumb slides to the new segment and stops without overshooting. The timeline below changes **instantly**, with no rows fading or sliding.
   - Me tab: switch Owner ↔ Caretaker. The thumb slides; the rest of the screen updates instantly.

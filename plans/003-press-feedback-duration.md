@@ -8,12 +8,12 @@
 
 ## Problem
 
-Two of the app's three press styles shrink on a 0.25s spring. Press feedback should land in 100–160ms. Past that, the shrink trails the finger and the tap feels soft. `CardPressStyle` (which uses `PressScale`) wraps every task card on the Activity screen (`Bouba/Activity/ActivityView.swift:560`), the most-tapped surface in the app. `PressableStyle` covers the add-task tile, photo tiles and several onboarding buttons.
+Two of the app's three press styles shrink on a 0.25s spring. Press feedback should land in 100–160ms. Past that, the shrink trails the finger and the tap feels soft. `CardPressStyle` (which uses `PressScale`) wraps every task card on the Activity screen (`Marlow/Activity/ActivityView.swift:560`), the most-tapped surface in the app. `PressableStyle` covers the add-task tile, photo tiles and several onboarding buttons.
 
-The third style already gets this right: `CardButtonStyle` at `Bouba/Activity/ActivityView.swift:659-660` uses `.easeOut(duration: 0.15)`.
+The third style already gets this right: `CardButtonStyle` at `Marlow/Activity/ActivityView.swift:659-660` uses `.easeOut(duration: 0.15)`.
 
 ```swift
-// Bouba/Shared/Components.swift:61-70 — current
+// Marlow/Shared/Components.swift:61-70 — current
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -28,7 +28,7 @@ struct PressableStyle: ButtonStyle {
 ```
 
 ```swift
-// Bouba/Shared/Components.swift:91-95 — current (inside private struct PressScale)
+// Marlow/Shared/Components.swift:91-95 — current (inside private struct PressScale)
 var body: some View {
     label
         .animation(.spring(duration: 0.25, bounce: 0)) { content in
@@ -46,12 +46,12 @@ Both press styles use `.spring(duration: 0.15, bounce: 0)`. Nothing else changes
 
 ## Repo conventions to follow
 
-- Springs in this app are written `.spring(duration: X, bounce: 0)`, e.g. `Bouba/Activity/ActivityView.swift:715`.
+- Springs in this app are written `.spring(duration: X, bounce: 0)`, e.g. `Marlow/Activity/ActivityView.swift:715`.
 - The scoped `.animation(_:) { content in … }` form is deliberate. It animates only the press, not selection changes that happen on release. Keep that form.
 
 ## Steps
 
-1. In `Bouba/Shared/Components.swift`, in `struct PressableStyle`, replace `.animation(.spring(duration: 0.25)) { content in` with `.animation(.spring(duration: 0.15, bounce: 0)) { content in`.
+1. In `Marlow/Shared/Components.swift`, in `struct PressableStyle`, replace `.animation(.spring(duration: 0.25)) { content in` with `.animation(.spring(duration: 0.15, bounce: 0)) { content in`.
 2. In `private struct PressScale`, replace `.animation(.spring(duration: 0.25, bounce: 0)) { content in` with `.animation(.spring(duration: 0.15, bounce: 0)) { content in`.
 
 ## Boundaries
@@ -63,7 +63,7 @@ Both press styles use `.spring(duration: 0.15, bounce: 0)`. Nothing else changes
 
 ## Verification
 
-- **Mechanical**: `xcodebuild -project Bouba.xcodeproj -scheme Bouba -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/bouba-dd build -quiet; echo "exit=$?"` → `exit=0`.
+- **Mechanical**: `xcodebuild -project Marlow.xcodeproj -scheme Marlow -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/marlow-dd build -quiet; echo "exit=$?"` → `exit=0`.
 - **Feel check** (on a **real iPhone** if possible; the simulator's mouse clicks don't feel like a finger):
   - Press and hold a task card on Activity. It shrinks to 0.97 almost instantly, without visibly easing in.
   - Quick-tap a task card while the page is still. You still see a brief shrink (the minimum hold still works).

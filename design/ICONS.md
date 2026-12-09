@@ -1,4 +1,4 @@
-# Bouba icons
+# Marlow icons
 
 ## Origin
 
@@ -20,7 +20,7 @@
 The source geometry lives in `design/icon-pipeline/icons.mjs`, written as stroke centerlines. `build.mjs` turns each icon into one outlined path with nonzero winding, using CanvasKit (Skia) for stroking and booleans and a custom pass that fixes contour direction. It then writes two things:
 
 - `design/icons/<name>.svg`: a preview copy, `currentColor`, 24-unit viewBox.
-- `Bouba/Assets.xcassets/Icons/<name>.symbolset`: an SF Symbols template (v3) with the same outline in Ultralight-S, Regular-S and Black-S. So the icons don't change with font weight.
+- `Marlow/Assets.xcassets/Icons/<name>.symbolset`: an SF Symbols template (v3) with the same outline in Ultralight-S, Regular-S and Black-S. So the icons don't change with font weight.
 
 Rebuild the shipped set with `cd design/icon-pipeline && npm install && npm run build:solid` (see Solid variant below). Each build deletes and rewrites the whole `Icons` folder.
 

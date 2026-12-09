@@ -1,4 +1,4 @@
-// Source geometry for every Bouba icon, on the 24-unit canvas.
+// Source geometry for every Marlow icon, on the 24-unit canvas.
 // Ops run in order: s() adds a 1.75 round stroke, f() adds a fill, x() subtracts a fill,
 // xs() subtracts a stroke, shape() unites fills (minus subs) and adds the result's stroke.
 import svgpath from "svgpath";

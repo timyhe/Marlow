@@ -1,4 +1,4 @@
-// Bouba icon pipeline: source ops -> one outlined path -> SVG + SF Symbols template.
+// Marlow icon pipeline: source ops -> one outlined path -> SVG + SF Symbols template.
 import CanvasKitInit from "canvaskit-wasm";
 import svgpath from "svgpath";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -154,7 +154,7 @@ function template(d) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3300" height="2200">
- <!--glyph: "", point size: 100.0, template writer version: "Bouba icon pipeline"-->
+ <!--glyph: "", point size: 100.0, template writer version: "Marlow icon pipeline"-->
  <g id="Notes">
   <rect height="2200" id="artboard" style="fill:white;opacity:1" width="3300" x="0" y="0"/>
   <text id="template-version" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;" transform="matrix(1 0 0 1 3036 1933)">Template v.3.0</text>

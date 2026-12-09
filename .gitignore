@@ -11,7 +11,7 @@ xcuserdata/
 # Icon pipeline dependencies
 node_modules
 
-# Screenshots from BoubaUITests (attached to PRs, not committed)
+# Screenshots from MarlowUITests (attached to PRs, not committed)
 screenshots/
 
 # Lavish review pages and their copied assets (local only)

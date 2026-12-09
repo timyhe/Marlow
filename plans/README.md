@@ -1,6 +1,6 @@
 # Animation plans
 
-Written from an animation audit of the Bouba iOS prototype (SwiftUI, iOS 26) on 2026-12-01, against commit `6386969` on branch `custom-icons-and-motion`. Start executors from that branch. Each plan quotes the code as it was at that commit, and tells the executor to stop if the code no longer matches.
+Written from an animation audit of the Marlow iOS prototype (SwiftUI, iOS 26) on 2026-12-01, against commit `6386969` on branch `custom-icons-and-motion`. Start executors from that branch. Each plan quotes the code as it was at that commit, and tells the executor to stop if the code no longer matches.
 
 Each plan is self-contained: give one file to any agent and it has everything it needs. When a plan lands, change its status here and in the plan file to DONE.
 
@@ -25,5 +25,5 @@ Each plan is self-contained: give one file to any agent and it has everything it
 
 ## Not planned (from the audit)
 
-- Optional: a short horizontal shake on the invite-code field when the code is wrong (`Bouba/Onboarding/JoinAndMeet.swift:68`). Additive, for a rare screen.
+- Optional: a short horizontal shake on the invite-code field when the code is wrong (`Marlow/Onboarding/JoinAndMeet.swift:68`). Additive, for a rare screen.
 - Possibly fine, needs a device check rather than a plan: task completion animates with `.snappy` at its default length (`ActivityView.swift:271`), and the text cursor in the phone field fades in and out as it blinks.

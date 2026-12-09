@@ -11,7 +11,7 @@
 Finishing onboarding slides the whole Welcome flow down off the screen. It is the largest movement in the app, and it ignores the Reduce Motion setting. Every other large movement in the app (day pages, toasts, onboarding steps, month pages) already falls back to a fade when Reduce Motion is on.
 
 ```swift
-// Bouba/App/BoubaApp.swift:22-40 — current
+// Marlow/App/MarlowApp.swift:22-40 — current
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -49,11 +49,11 @@ Keep `.animation(.spring(duration: 0.5, bounce: 0), value: store.hasOnboarded)` 
 ## Repo conventions to follow
 
 - Reduce Motion is read with `@Environment(\.accessibilityReduceMotion) private var reduceMotion`.
-- Exemplar: `Bouba/Activity/ActivityView.swift:61` — `.transition(reduceMotion ? .opacity : .push(from: store.dateSlideEdge))`.
+- Exemplar: `Marlow/Activity/ActivityView.swift:61` — `.transition(reduceMotion ? .opacity : .push(from: store.dateSlideEdge))`.
 
 ## Steps
 
-1. In `Bouba/App/BoubaApp.swift`, inside `struct RootView`, add this property directly below `@Environment(\.dynamicTypeSize) private var dynamicTypeSize`:
+1. In `Marlow/App/MarlowApp.swift`, inside `struct RootView`, add this property directly below `@Environment(\.dynamicTypeSize) private var dynamicTypeSize`:
    ```swift
    @Environment(\.accessibilityReduceMotion) private var reduceMotion
    ```
@@ -77,7 +77,7 @@ Keep `.animation(.spring(duration: 0.5, bounce: 0), value: store.hasOnboarded)` 
 ## Verification
 
 - **Mechanical**: from the repo root run
-  `xcodebuild -project Bouba.xcodeproj -scheme Bouba -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/bouba-dd build -quiet; echo "exit=$?"` — expect `exit=0`. The project has no test target.
+  `xcodebuild -project Marlow.xcodeproj -scheme Marlow -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/marlow-dd build -quiet; echo "exit=$?"` — expect `exit=0`. The project has no test target.
 - **Feel check** (simulator):
   - Reduce Motion OFF: finish onboarding with "Try a sample pet". The Welcome flow still slides straight down off the screen.
   - Turn on Settings → Accessibility → Motion → Reduce Motion, then replay onboarding from the Me tab and finish it again. The Welcome flow fades out in place, with no vertical movement. Replaying fades it back in.

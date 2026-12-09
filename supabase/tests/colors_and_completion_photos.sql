@@ -63,7 +63,7 @@ values (pg_temp.id('owner'), '00000000-0000-0000-0000-000000000000', 'authentica
 select pg_temp.as_user(pg_temp.id('owner'));
 
 select pg_temp.set_id('pet', public.create_pet(
-  'Bouba', 'dog', 'Shiba', '2022-03-15', 'medium', 'America/New_York', '{}', '', '[]', '', '', '',
+  'Marlow', 'dog', 'Shiba', '2022-03-15', 'medium', 'America/New_York', '{}', '', '[]', '', '', '',
   '[{"kind":"food","title":"Breakfast","due_time":"08:00"}]', color => 'brown'));
 select pg_temp.ok('a pet can be one of the new colors',
   (select color from pets where id = pg_temp.id('pet')) = 'brown');

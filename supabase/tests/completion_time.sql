@@ -69,7 +69,7 @@ values (pg_temp.id('owner'), '00000000-0000-0000-0000-000000000000', 'authentica
 select pg_temp.as_user(pg_temp.id('owner'));
 select public.update_profile('Owner', null);
 select pg_temp.set_id('pet', public.create_pet(
-  'Bouba', 'dog', '', '2022-03-15', 'medium', 'America/New_York', '{}', '', '[]', '', '', '', '[]'));
+  'Marlow', 'dog', '', '2022-03-15', 'medium', 'America/New_York', '{}', '', '[]', '', '', '', '[]'));
 select pg_temp.set_id('task', public.create_task(pg_temp.id('pet'), 'food', 'Breakfast', '', '08:00'));
 select public.invite(pg_temp.id('pet'), '+15550100082', 'Sitter', 'sitter');
 
