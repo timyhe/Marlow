@@ -8,6 +8,8 @@ struct MeView: View {
     @State private var removal: PetRemoval?
     @State private var confirmSignOut = false
     @State private var showEditHome = false
+    /// The pet open in Edit pet, from its row's menu.
+    @State private var editingPet: Pet?
     @State private var showThemePicker = false
     @State private var showLayoutPicker = false
 
@@ -65,9 +67,13 @@ struct MeView: View {
                                     Text("\(store.isOwner(of: pet.id) ? "Owner" : "Sitter") · \(pet.breed.isEmpty ? pet.species.label : pet.breed)")
                                         .font(.marlowSecondary(.subhead))
                                         .foregroundStyle(Color.textSecondary)
+                                        .lineLimit(1)
                                 }
-                                Spacer()
+                                Spacer(minLength: 0)
                                 Menu {
+                                    if store.isOwner(of: pet.id) {
+                                        Button("Edit pet", icon: "pencil-line") { editingPet = pet }
+                                    }
                                     PetRemovalMenuItem(pet: pet) { removal = $0 }
                                 } label: {
                                     // The same three dots as the pet drawer's menu.
@@ -143,6 +149,7 @@ struct MeView: View {
             .sheet(isPresented: $showLayoutPicker) {
                 SettingSheet(title: "Activity layout") { ActivityLayoutPicker() }
             }
+            .sheet(item: $editingPet) { EditPetSheet(pet: $0).solidSheet() }
             .sheet(isPresented: $showEditHome) {
                 EditSharedHomeSheet().solidSheet()
             }

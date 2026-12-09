@@ -480,22 +480,35 @@ private struct PetColorPage: View {
 
 /// Stacked on another sheet (Edit pet), SwiftUI kept the sheet controller's first detent when ours changed, so the
 /// sheet never grew for Change color. This hands the height to the controller itself, as onboarding gets for free.
+/// The task detail sheet uses it too: its content grows after an edit made in a sheet stacked on top of it.
 struct SheetHeight: UIViewRepresentable {
-    let height: CGFloat
+    /// The sheet's height; nil opens it at full height only.
+    let height: CGFloat?
+    /// Also offers full height above `height`. A sheet already at full height stays there.
+    var expandable = false
 
     func makeUIView(context: Context) -> UIView { UIView() }
 
     func updateUIView(_ view: UIView, context: Context) {
         let height = height
+        let expandable = expandable
         DispatchQueue.main.async {
             var responder: UIResponder? = view
             while let next = responder?.next {
                 if let controller = next as? UIViewController, let sheet = controller.sheetPresentationController {
-                    let id = UISheetPresentationController.Detent.Identifier("Height:\(height)")
-                    guard sheet.selectedDetentIdentifier != id else { return }
+                    typealias Detent = UISheetPresentationController.Detent
+                    var detents: [Detent] = []
+                    if let height {
+                        detents.append(.custom(identifier: Detent.Identifier("Height:\(height)")) { _ in height })
+                    }
+                    if height == nil || expandable { detents.append(.large()) }
+                    let ids = detents.map(\.identifier)
+                    let keepLarge = sheet.selectedDetentIdentifier == .large && ids.contains(.large)
+                    let selected = keepLarge ? Detent.Identifier.large : ids[0]
+                    guard sheet.detents.map(\.identifier) != ids || sheet.selectedDetentIdentifier != selected else { return }
                     sheet.animateChanges {
-                        sheet.detents = [.custom(identifier: id) { _ in height }]
-                        sheet.selectedDetentIdentifier = id
+                        sheet.detents = detents
+                        sheet.selectedDetentIdentifier = selected
                     }
                     return
                 }

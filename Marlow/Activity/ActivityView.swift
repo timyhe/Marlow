@@ -1093,9 +1093,9 @@ struct TaskCard: View {
                     .font(.marlow(.callout, .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                Text(statusText)
+                statusLine
                     .font(.marlowSecondary(.subhead))
-                    .foregroundStyle(isLate && !isClaimed ? Color.dangerText : Color.textSecondary)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1117,6 +1117,12 @@ struct TaskCard: View {
     }
 
     private var hasAction: Bool { isDone || !isFuture }
+
+    /// The status line, with only "Late" in red: the time and the dot keep the line's gray.
+    private var statusLine: Text {
+        guard isLate, !isClaimed, !isDone else { return Text(statusText) }
+        return Text("\(Text("Late").foregroundStyle(Color.dangerText)) · \(task.timeString)")
+    }
 
     private var statusText: String {
         if let occurrence, let at = occurrence.completedAt, let by = occurrence.completedBy {
@@ -1372,15 +1378,16 @@ struct TaskRow: View {
                                 .font(.system(size: 13))
                                 .foregroundStyle(statusColor)
                         }
-                        Text(statusText)
+                        statusLine
                             .font(.marlowSecondary(.subhead))
-                            .foregroundStyle(showsLate ? Color.dangerText : Color.textSecondary)
+                            .foregroundStyle(Color.textSecondary)
                             .lineLimit(1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentTransition(.identity)
-                // Empty ↔ checked swaps instantly. The group keeps the swipe's glide on its position, so
+                // Nothing outside animates it: checking runs the mark's own fill and draw (see `CheckboxMark`),
+                // unchecking swaps instantly. The group keeps the swipe's glide on its position, so
                 // it moves with its row instead of jumping ahead of it.
                 checkbox
                     .transaction { $0.animation = nil }
@@ -1399,6 +1406,12 @@ struct TaskRow: View {
 
     private var showsLate: Bool { isLate && !isDone && !isClaimed }
 
+    /// The status line, with only "Late" in red: the time and the dot keep the line's gray.
+    private var statusLine: Text {
+        guard showsLate else { return Text(statusText) }
+        return Text("\(Text("Late").foregroundStyle(Color.dangerText)) · \(task.timeString)")
+    }
+
     private var statusColor: Color {
         if isDone { return .marlowGreen }
         return showsLate ? .dangerText : .textTertiary
@@ -1414,38 +1427,67 @@ struct TaskRow: View {
     }
 
     /// Filled ink with a check once done, an empty outline before; none on future days, like the grid.
+    /// One button for both states, so completing animates the same mark: the fill, then the check drawing in.
     @ViewBuilder private var checkbox: some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-        if let occurrence, isDone {
+        if isDone || !isFuture {
             // Only whoever did it, or an owner, can undo it.
-            let canUndo = store.canUndo(occurrence, petID: pet.id)
-            Button(action: tap { confirmUndo = true }) {
-                Image("check")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Color.onInk)
-                    .frame(width: 26, height: 26)
-                    .background(Color.ink, in: shape)
+            let canUndo = occurrence.map { store.canUndo($0, petID: pet.id) } ?? false
+            Button(action: tap { if isDone { confirmUndo = true } else { onComplete() } }) {
+                CheckboxMark(checked: isDone)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
-            .disabled(!canUndo)
-            .accessibilityLabel(canUndo ? "Completed. Tap to undo" : "Completed")
+            .disabled(isDone && !canUndo)
+            .accessibilityLabel(isDone ? (canUndo ? "Completed. Tap to undo" : "Completed") : "Complete \(task.title)")
             // On the checkbox itself: hung on the row, which is a button around this one, it never showed.
             .confirmationDialog("Mark \(task.title) as not done?", isPresented: $confirmUndo, titleVisibility: .visible) {
                 Button("Mark as not done", role: .destructive, action: onUndo)
             }
-        } else if !isFuture {
-            Button(action: tap(onComplete)) {
-                shape
-                    .strokeBorder(Color(.systemGray3), lineWidth: 1.5)
-                    .frame(width: 26, height: 26)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("Complete \(task.title)")
         }
+    }
+}
+
+/// The list row's checkbox: a gray outline, or an ink fill with the check cut in `onInk`. Checking it fills the box
+/// from the middle, then quickly draws the check stroke by stroke. Unchecking swaps back at once.
+private struct CheckboxMark: View {
+    let checked: Bool
+    private static let size: CGFloat = 26
+    /// The check icon's 24-unit canvas at the 14pt symbol size it replaced (about 1.3 × 14pt).
+    private static let canvas: CGFloat = 18.2
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        ZStack {
+            shape.strokeBorder(Color(.systemGray3), lineWidth: 1.5)
+            shape
+                .fill(Color.ink)
+                .scaleEffect(checked ? 1 : 0.5)
+                .opacity(checked ? 1 : 0)
+                .animation(checked ? .marlowPress : nil, value: checked)
+            CheckStroke()
+                .trim(from: 0, to: checked ? 1 : 0)
+                // The icon's 2.25-unit stroke (ICONS.md › CHEVRON_W), round ends as in the set.
+                .stroke(Color.onInk, style: StrokeStyle(lineWidth: 2.25 * Self.canvas / 24, lineCap: .round, lineJoin: .round))
+                .frame(width: Self.canvas, height: Self.canvas)
+                // Starts as the fill lands, and draws quickly.
+                .animation(checked ? .marlowMove.delay(0.1) : nil, value: checked)
+        }
+        .frame(width: Self.size, height: Self.size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The `check` icon's centerline (icons.mjs: M5 12.5 L9.6 17 L19 7.5 on a 24-unit canvas), for drawing it in.
+private struct CheckStroke: Shape {
+    func path(in rect: CGRect) -> Path {
+        let k = rect.width / 24
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }
+        var path = Path()
+        path.move(to: pt(5, 12.5))
+        path.addLine(to: pt(9.6, 17))
+        path.addLine(to: pt(19, 7.5))
+        return path
     }
 }
 

@@ -60,6 +60,8 @@ struct TaskDetailSheet: View {
     /// The content's height, measured before presenting, so short tasks open hugging it.
     var contentHeight: CGFloat? = nil
 
+    /// The content's height as laid out in the sheet, so the sheet follows it when an edit adds or removes details.
+    @State private var liveHeight: CGFloat?
     @State private var editing = false
     @State private var writingNote = false
 
@@ -77,6 +79,7 @@ struct TaskDetailSheet: View {
                     ScrollView {
                         TaskDetailBody(task: task, day: day,
                                        onWriteNote: { writingNote = true })
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { liveHeight = $0 }
                     }
                     // The content's own 20pt bottom padding is the margin, so skip the bottom safe area.
                     .ignoresSafeArea(.container, edges: .bottom)
@@ -114,33 +117,41 @@ struct TaskDetailSheet: View {
             if scheduled == false { dismiss() }
         }
         .presentationDetents(detents)
+        // SwiftUI keeps the detents the sheet opened with (and ignores changes while the editor is stacked on top),
+        // so the controller gets them directly: the sheet grows or shrinks with its content after an edit.
+        .background(SheetHeight(height: sheetHeight, expandable: expandable))
         .presentationDragIndicator(.visible)
     }
 
-    /// Completed tasks and tasks with history can expand to full height. Other short tasks hug their content.
-    /// The detents are read once as the sheet presents, so completed tasks include `.large` from the start;
-    /// this keeps expansion available after details are added in the nested sheet.
+    /// Completed tasks and tasks with history can expand to full height. Other tasks hug their content.
+    private var expandable: Bool {
+        store.completions(of: taskID).contains { $0.day != day }
+            || store.occurrence(taskID, on: day)?.completedBy != nil
+    }
+
+    /// The small detent's height: hugging the content, capped at half the screen when it can expand.
+    /// Nil once the content is taller than a hugging sheet gets, so it opens at full height.
+    private var sheetHeight: CGFloat? {
+        guard let fitted = fittedHeight else { return Self.screenHeight / 2 }
+        if expandable { return min(fitted, (Self.screenHeight / 2).rounded()) }
+        return fitted < Self.screenHeight * Self.maxFittedFraction ? fitted : nil
+    }
+
     private var detents: Set<PresentationDetent> {
-        let hasHistory = store.completions(of: taskID).contains { $0.day != day }
-        let isCompleted = store.occurrence(taskID, on: day)?.completedBy != nil
-        guard let fitted = fittedHeight, !hasHistory, !isCompleted else { return [smallDetent, .large] }
-        return fitted < Self.screenHeight * Self.maxFittedFraction ? [.height(fitted)] : [.large]
+        guard let height = sheetHeight else { return [.large] }
+        return expandable ? [.height(height), .large] : [.height(height)]
     }
 
     /// The tallest a hugging sheet gets, as a share of the screen, before it opens full height instead: about where
     /// the full-height sheet's top sits, below the status bar.
     private static let maxFittedFraction: CGFloat = 0.9
 
-    private var fittedHeight: CGFloat? { contentHeight.map { ($0 + Self.chromeHeight).rounded() } }
+    private var fittedHeight: CGFloat? {
+        (liveHeight ?? contentHeight).map { ($0 + Self.chromeHeight).rounded() }
+    }
 
     private static var screenHeight: CGFloat {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }.first ?? 874
-    }
-
-    /// Opens small: hugging short content, or at half height when there's more, then drags up to full.
-    private var smallDetent: PresentationDetent {
-        guard let fitted = fittedHeight else { return .medium }
-        return fitted < Self.screenHeight / 2 ? .height(fitted) : .medium
     }
 }
 

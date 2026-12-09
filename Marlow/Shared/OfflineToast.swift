@@ -18,12 +18,15 @@ final class Connectivity {
 }
 
 /// "No internet connection" when the network drops (or the app opens without one). It stays until manually
-/// dismissed with a swipe up or the VoiceOver action. The root places it at the top of every screen.
+/// dismissed with a swipe up or the VoiceOver action, or until the connection comes back: then it turns into
+/// "Internet connection restored" with a green check for a moment and goes. The root places it at the top of every screen.
 struct OfflineToast: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var connectivity = Connectivity()
     @State private var shown = false
     @State private var dismissed = false
+    /// The connection came back while the toast was up: it shows the restored state, then leaves.
+    @State private var restored = false
     /// How far the toast has been dragged up; down drags are damped.
     @State private var drag: CGFloat = 0
 
@@ -31,11 +34,14 @@ struct OfflineToast: View {
         ZStack {
             if shown {
                 HStack(spacing: 10) {
-                    OfflineIcon()
-                    Text("No internet connection")
+                    OfflineIcon(restored: restored)
+                    Text(restored ? "Internet connection restored" : "No internet connection")
                         .font(.marlow(.callout, .semibold))
                         .lineLimit(1)
+                        .contentTransition(.identity)
                 }
+                // The new state appears at once, with a pop, rather than fading.
+                .changePop(on: restored)
                 // The icon sits centered in the capsule's round end: as far from the left as from the top.
                 .padding(.leading, 12)
                 .padding(.trailing, 18)
@@ -52,6 +58,13 @@ struct OfflineToast: View {
             guard !connectivity.isOnline else {
                 // A later loss of connection should be announced again.
                 dismissed = false
+                guard shown, !restored else { return }
+                var noAnimation = Transaction()
+                noAnimation.disablesAnimations = true
+                withTransaction(noAnimation) { restored = true }
+                AccessibilityNotification.Announcement("Internet connection restored").post()
+                guard (try? await Task.sleep(for: .seconds(2))) != nil, connectivity.isOnline else { return }
+                withAnimation(reduceMotion ? .marlowFade : .marlowToastExit) { shown = false }
                 return
             }
             guard !dismissed else { return }
@@ -59,7 +72,15 @@ struct OfflineToast: View {
             guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
             guard !connectivity.isOnline, !dismissed else { return }
             drag = 0
-            withAnimation(reduceMotion ? .marlowFade : .marlowToast) { shown = true }
+            if shown {
+                // Lost again while it still said restored: back to the offline state in place.
+                var noAnimation = Transaction()
+                noAnimation.disablesAnimations = true
+                withTransaction(noAnimation) { restored = false }
+            } else {
+                restored = false
+                withAnimation(reduceMotion ? .marlowFade : .marlowToast) { shown = true }
+            }
             AccessibilityNotification.Announcement("No internet connection").post()
         }
     }
@@ -89,9 +110,10 @@ struct OfflineToast: View {
     }
 }
 
-/// A gray Wi-Fi signal with a red cross badge in its bottom-right corner. The signal is cut back around the
-/// badge so the two stay apart, as ICONS.md's modifier badges are.
+/// A gray Wi-Fi signal with a red cross badge in its bottom-right corner, or a green check badge once the
+/// connection is restored. The signal is cut back around the badge so the two stay apart, as ICONS.md's modifier badges are.
 private struct OfflineIcon: View {
+    var restored = false
     private let badge: CGFloat = 13
     private let cut: CGFloat = 16
     private let corner = CGSize(width: 1, height: 1)
@@ -111,9 +133,9 @@ private struct OfflineIcon: View {
                     .compositingGroup()
             }
             .overlay(alignment: .bottomTrailing) {
-                Image("cross-circle")
+                Image(restored ? "check-circle" : "cross-circle")
                     .font(.system(size: 10))
-                    .foregroundStyle(Color.dangerText)
+                    .foregroundStyle(restored ? Color.marlowGreenText : Color.dangerText)
                     .frame(width: badge, height: badge)
                     .offset(corner)
             }

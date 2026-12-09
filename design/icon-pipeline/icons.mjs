@@ -92,6 +92,10 @@ const EYE = "M2.5 12C4.5 7.9 8 5.5 12 5.5C16 5.5 19.5 7.9 21.5 12C19.5 16.1 16 1
 const PHONE = "M7.5 3.5H8.6C9.2 3.5 9.7 3.9 9.9 4.5L10.9 7.7C11.1 8.3 10.9 8.9 10.4 9.3L9 10.4C10 12.6 11.4 14 13.6 15L14.7 13.6C15.1 13.1 15.7 12.9 16.3 13.1L19.5 14.1C20.1 14.3 20.5 14.8 20.5 15.4V16.5C20.5 18.7 18.7 20.5 16.5 20.5C9.3 20.5 3.5 14.7 3.5 7.5C3.5 5.3 5.3 3.5 7.5 3.5Z";
 const DOOR_FRAME = "M6.5 20.5V6C6.5 4.6 7.6 3.5 9 3.5H15C16.4 3.5 17.5 4.6 17.5 6V20.5";
 const FLOOR = "M4 20.5H20";
+// The open door swings toward you, so in perspective its free edge runs down past the floor line and its bottom
+// corner shows beneath it. The floor stops behind the leaf. (2026-12-09: "the edge of the door should be revealed beneath the bottom")
+const DOOR_LEAF = "M6.5 4.3L12.6 6C13.2 6.2 13.6 6.7 13.6 7.3V20.9C13.6 21.6 13.1 22.1 12.4 22L6.5 20.5";
+const FLOOR_AJAR = "M4 20.5H6.5M13.6 20.5H20";
 // bowl: a wide pet bowl that flares toward its base, its top edge the front of the rim (sagging in the middle,
 // for a touch of depth), under a small lumpy cloud of food with three clump curves. The food's bottom follows the rim, GAP clear.
 const BOWL = "M3.9 11.6C8.5 15.4 15.5 15.4 20.1 11.6L21.4 17.3C21.6 18 21.2 18.6 20.5 18.8C18 20.1 15.1 20.9 12 20.9C8.9 20.9 6 20.1 3.5 18.8C2.8 18.6 2.4 18 2.6 17.3Z"; // bottom bowed: corners 18.8, middle 20.9
@@ -179,7 +183,7 @@ export const icons = {
   // home
   house: [s(HOUSE), s("M9.5 20.5V15.5C9.5 14.1 10.6 13 12 13C13.4 13 14.5 14.1 14.5 15.5V20.5")],
   "door-closed": [s(DOOR_FRAME), s(FLOOR), f(circle(14.5, 12.5, 1.1))],
-  "door-open": [s(DOOR_FRAME), s(FLOOR), s("M6.5 4.3L12.6 6C13.2 6.2 13.6 6.7 13.6 7.3V18.9C13.6 19.5 13.2 20 12.6 20.1L6.5 20.5"), f(circle(11.6, 13.3, 1))],
+  "door-open": [s(DOOR_FRAME), s(FLOOR_AJAR), s(DOOR_LEAF), f(circle(11.6, 13.9, 1))],
   lock: [s("M8 10.6V8.2C8 5.9 9.8 4 12 4C14.2 4 16 5.9 16 8.2V10.6"), s(rrect(4.8, 10.6, 14.4, 9.8, 3.2)), s("M12 14.6V16.4")],
   key: [f(rot(circle(6.3, 12, 5.3), 45)), f(rot(KEY_BLADE, 45)), k(sw(rot(KEY_BLADE, 45), 0.7)), x(rot(circle(4.9, 12, 1.8), 45))],
   wifi: [
@@ -267,7 +271,7 @@ const TRASH_CAN = "M6.2 6.5L7 18C7.1 19.4 8.2 20.5 9.6 20.5H14.4C15.8 20.5 16.9 
 export const solids = {
   circle: null, // null = keep the line drawing: the unselected radio stays hollow
   "door-closed": [s(DOOR_FRAME + "Z"), s(FLOOR), f(circle(14.5, 12.5, 1.1))],
-  "door-open": [s(DOOR_FRAME), s(FLOOR), s("M6.5 4.3L12.6 6C13.2 6.2 13.6 6.7 13.6 7.3V18.9C13.6 19.5 13.2 20 12.6 20.1L6.5 20.5Z"), f(circle(11.6, 13.3, 1))],
+  "door-open": [s(DOOR_FRAME), s(FLOOR_AJAR), s(DOOR_LEAF + "Z"), f(circle(11.6, 13.9, 1))],
   share: [s(rrect(5, 9.5, 14, 11, 3)), k(xs(SHARE_ARROW)), k(s(SHARE_ARROW))],
   trash: [s(TRASH_CAN), s("M4.5 6.5H19.5"), s("M9.5 6.5V5.5C9.5 4.4 10.4 3.5 11.5 3.5H12.5C13.6 3.5 14.5 4.4 14.5 5.5V6.5"), s("M10.2 10.5V16.5M13.8 10.5V16.5")],
   paste: [...fills["clipboard-fill"].slice(0, 3), xs(PASTE_ARROW, W)],

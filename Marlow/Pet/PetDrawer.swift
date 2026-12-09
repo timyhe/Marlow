@@ -17,6 +17,8 @@ struct PetDrawerHost: ViewModifier {
     @State private var screenWidth: CGFloat = 393
     @State private var showEmergency = false
     @State private var showAddPet = false
+    /// The pet open in Edit pet, from the selected row's menu.
+    @State private var editingPet: Pet?
     /// The pet waiting on the leave or delete confirmation.
     @State private var removal: PetRemoval?
     /// The deleted pet's row while it folds away; the pet stays in the list until the fold ends.
@@ -89,6 +91,7 @@ struct PetDrawerHost: ViewModifier {
                               onEmergency: { showEmergency = true },
                               onAddPet: addPet,
                               onProfile: openProfile,
+                              onEdit: { editingPet = $0 },
                               onPick: pick,
                               onRemove: { removal = $0 })
                         .frame(width: drawerWidth)
@@ -109,6 +112,7 @@ struct PetDrawerHost: ViewModifier {
             }
             .petRemovalConfirmation($removal, deletePet: delete)
             .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
+            .sheet(item: $editingPet) { EditPetSheet(pet: $0).solidSheet() }
             .sheet(isPresented: $showAddPet) {
                 NavigationStack { CreatePetFlow(isSheet: true) }
                     .solidSheet()
@@ -277,6 +281,7 @@ private struct PetDrawer: View {
     var onEmergency: () -> Void
     var onAddPet: () -> Void
     var onProfile: () -> Void
+    var onEdit: (Pet) -> Void
     var onPick: (Pet) -> Void
     var onRemove: (PetRemoval) -> Void
 
@@ -409,6 +414,9 @@ private struct PetDrawer: View {
     private var moreMenu: some View {
         Menu {
             Button("Pet profile", icon: store.pet.species.symbol + "-line", action: onProfile)
+            if store.isOwner(of: store.pet.id) {
+                Button("Edit pet", icon: "pencil-line") { onEdit(store.pet) }
+            }
             PetRemovalMenuItem(pet: store.pet, action: onRemove)
         } label: {
             HStack(spacing: 3) {

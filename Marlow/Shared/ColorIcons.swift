@@ -16,6 +16,7 @@ enum ColorIcons {
         "bone": bone, "comb": comb, "sparkles": sparkles, "star": star, "cat": cat, "fish": fish,
         "heart": heart, "bird": bird, "paw": paw, "rabbit": rabbit, "tortoise": tortoise,
         "carrot": carrot, "leaf": leaf, "house": house, "paper-plane": paperPlane, "litter": litter,
+        "door-open": doorOpen, "door-closed": doorClosed,
     ]
 }
 
@@ -410,6 +411,48 @@ extension ColorIcons {
             g.fill(rrect(x, 14.4, 2.6, 2.6, 0.6), hex(0x8CCBFF))
             g.line(P("M\(x + 1.3) 14.6V16.8M\(x + 0.2) 15.7H\(x + 2.4)"), .white, 0.5)
         }
+    }
+
+    /// The cream doorframe and gray step the two doors share.
+    private static func doorFrame(_ g: GraphicsContext) {
+        let step = rrect(3.6, 19.7, 16.8, 1.8, 0.9)
+        g.fill(step, hex(0xCFC8BF))
+        g.fill(step.edge(0, -0.8), hex(0xB5ADA2))
+        let frame = rrect(5.6, 2.6, 12.8, 17.6, 2.4)
+        g.fill(frame, hex(0xF2EBE0))
+        g.fill(frame.edge(-1, -0.6), hex(0xDDD3C4))
+    }
+
+    /// A wooden door swung open toward you on its left hinges, warm light in the doorway behind it.
+    /// Its free edge shows the door's thickness and runs down past the step, as the line icon's does.
+    fileprivate static func doorOpen(_ g: GraphicsContext) {
+        doorFrame(g)
+        let doorway = rrect(7.4, 4.4, 9.2, 15.8, 1.2)
+        g.fill(doorway, hex(0xFFE09A))
+        g.inside(doorway) { g in
+            // The door's shadow falls across the light on the hinge side.
+            g.fill(P("M6 4L15.2 6.4V22H6Z"), hex(0xF5C463))
+        }
+        // The edge: the door's thickness, a darker strip along the free side.
+        g.fill(P("M13.4 6.2L14.9 6.9C15.2 7.1 15.4 7.4 15.4 7.8V21.6C15.4 22.2 15 22.5 14.4 22.4L13.4 22.2Z"), hex(0x8A4E2C))
+        let leaf = P("M6.5 4.3L12.9 5.9C13.6 6.1 14 6.6 14 7.3V21.4C14 22.1 13.5 22.6 12.8 22.5L7.6 21.5C7 21.4 6.5 20.9 6.5 20.3Z")
+        g.fill(leaf, hex(0xC97C45))
+        g.fill(leaf.edge(-1, -1), hex(0xAE6535))
+        g.fill(P("M8.2 7.2L11.9 8.1C12.1 8.2 12.2 8.3 12.2 8.5V11.5C12.2 11.8 12 11.9 11.7 11.9L8.4 11.5C8.2 11.5 8 11.3 8 11.1V7.6C8 7.3 8.1 7.2 8.2 7.2Z"), hex(0xB36A39))
+        g.fill(circle(12.2, 14.4, 0.8), hex(0xF5C64E))
+        g.fill(circle(12, 14.2, 0.3), .white.opacity(0.6))
+    }
+
+    /// A shut wooden door with two panels and a brass knob.
+    fileprivate static func doorClosed(_ g: GraphicsContext) {
+        doorFrame(g)
+        let door = rrect(7.4, 4.4, 9.2, 15.8, 1.2)
+        g.fill(door, hex(0xC97C45))
+        g.fill(door.edge(-1, -1), hex(0xAE6535))
+        g.fill(rrect(9, 6, 5, 4.8, 0.8), hex(0xB36A39))
+        g.fill(rrect(9, 12.4, 5, 6.2, 0.8), hex(0xB36A39))
+        g.fill(circle(15.1, 11.6, 0.8), hex(0xF5C64E))
+        g.fill(circle(14.9, 11.4, 0.3), .white.opacity(0.6))
     }
 
     /// A white paper plane with its folds in shade.
