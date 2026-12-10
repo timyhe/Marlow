@@ -1564,7 +1564,6 @@ private struct TaskQuickActions: ViewModifier {
                     }
                 }
             }
-            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
             // The haptic comes from a UIKit recognizer running alongside the menu's own: a SwiftUI long-press gesture
             // here stopped the menu from opening at all.
             .gesture(MenuPressHaptic(isEnabled: store.canEditTasks(of: task.petID) || canClaim || canComplete || isDone))

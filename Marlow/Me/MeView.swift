@@ -296,7 +296,9 @@ private struct EditProfileView: View {
                     photoPicker
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Name").font(.marlow(.body, .semibold))
+                        Text("Name")
+                            .foregroundStyle(Color.textSecondary)
+                            .font(.marlow(.body, .semibold))
                         TextField("Your name", text: $name)
                             .textContentType(.givenName)
                             .textInputAutocapitalization(.words)
@@ -315,7 +317,9 @@ private struct EditProfileView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Phone number").font(.marlow(.body, .semibold))
+                        Text("Phone number")
+                            .foregroundStyle(Color.textSecondary)
+                            .font(.marlow(.body, .semibold))
                         SignInPhoneField(text: $phone, focused: $phoneFocused) { error = nil }
                     }
 
