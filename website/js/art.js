@@ -41,6 +41,13 @@ const dogEye = (cx, cy) => {
 const EYE = "#603422";
 const W = (o) => `rgba(255,255,255,${o})`;
 
+/** A four-pointed sparkle centred on (cx, cy): the app's `sparkle(_:_:_:)`. */
+const sparkleD = (cx, cy, r) => {
+  const k = r * 0.16;
+  return `M${cx} ${cy - r}C${cx + k} ${cy - k} ${cx + k} ${cy - k} ${cx + r} ${cy}C${cx + k} ${cy + k} ${cx + k} ${cy + k} ${cx} ${cy + r}` +
+    `C${cx - k} ${cy + k} ${cx - k} ${cy + k} ${cx - r} ${cy}C${cx - k} ${cy - k} ${cx - k} ${cy - k} ${cx} ${cy - r}Z`;
+};
+
 const art = {
   ball(d) {
     const b = circle(12, 12, 9.2);
@@ -207,6 +214,68 @@ const art = {
     d.push(`<mask id="${m}"><g fill="#fff">${rrect(12.6, 5.5, 7.4, 2.2, 1.1)}${rrect(6.5, 4.1, 7, 5, 1.6)}</g><g fill="#000">${rrect(8.2, 5, 1.2, 3.2, 0.6)}${rrect(10.6, 5, 1.2, 3.2, 0.6)}</g></mask>`);
     s += rot(-20, `<g mask="url(#${m})"><rect width="24" height="24" fill="#5B6CE0"/><g transform="translate(0 -1)">${fill(rrect(12.6, 5.5, 7.4, 2.2, 1.1) + rrect(6.5, 4.1, 7, 5, 1.6), "#7C8CF8")}</g></g>` +
       fill(rrect(14.2, 5.9, 4, 0.6, 0.3), W(0.5)), 10, 6.6);
+    return s;
+  },
+  // Drawn for the website's feature-card stickers; not in the app yet.
+  pencil(d) {
+    const body = rect(6.2, 9.6, 10.8, 4.8);
+    return rot(-45,
+      fill(rrect(2.2, 9.6, 3.4, 4.8, 1.4), "#F48A9A") + fill(rect(4.4, 9.6, 1.2, 4.8), "#F48A9A") +
+      fill(rect(4.6, 9.4, 2.2, 5.2), "#C3C8D0") + fill(rect(4.6, 13, 2.2, 1.6), "#A3A9B3") + line("M5.7 9.6V14.4", "#A3A9B3", 0.5) +
+      fill(body, "#FFC83D") + inside(body, fill(rect(0, 12.8, 24, 2), "#F2A51F") + fill(rect(0, 11.15, 24, 0.5), "#F7B92E"), d) +
+      fill(P("M17 9.6L21.4 12L17 14.4Z"), "#F6D7A7") + inside(P("M17 9.6L21.4 12L17 14.4Z"), fill(rect(0, 12.8, 24, 2), "#E6BF86"), d) +
+      fill(P("M19.9 11.2L21.6 12L19.9 12.8Z"), "#46464C") + fill(rrect(7.4, 10.2, 5, 0.7, 0.35), W(0.6)));
+  },
+  envelope(d) {
+    const env = rrect(2.4, 5.4, 19.2, 13.4, 2.4);
+    return shaded(env, "#FBF7F0", "#E4DBCB", 1.2, 1.4, d) +
+      inside(env, fill(P("M2.4 18.8L10.6 12.2H13.4L21.6 18.8Z"), "#F1E9DB"), d) +
+      inside(env, fill(P("M1.6 5.4L12 13.6L22.4 5.4V4H1.6Z"), "#EEE5D5") + line("M2.6 6.2L12 13.4L21.4 6.2", "#D8CCB7", 0.9), d) +
+      shaded(circle(12, 13, 2.2), "#EF4E5A", "#C93444", 0.6, 0.6, d) + fill(circle(11.3, 12.3, 0.5), W(0.6));
+  },
+  bell(d) {
+    const b = P("M12 3.6C8.4 3.6 6.2 6.3 6.2 9.8V13.4L4.6 16.2C4.2 16.9 4.7 17.6 5.4 17.6H18.6C19.3 17.6 19.8 16.9 19.4 16.2L17.8 13.4V9.8C17.8 6.3 15.6 3.6 12 3.6Z");
+    return fill(circle(12, 3.4, 1.4), "#E59A12") +
+      shaded(circle(12, 19, 2.1), "#F0A21E", "#D08310", 0.6, 0.6, d) +
+      shaded(b, "#FFC83D", "#F0A21E", 2, 1.4, d) +
+      fill(rrect(4.8, 15.6, 14.4, 2, 1), "#F5B22C") + inside(b, fill(rect(0, 15.8, 24, 2), "#E9A01C"), d) +
+      line("M8.6 7.4C8.1 8.2 7.9 9.2 7.9 10.4V11.6", W(0.75), 1.3);
+  },
+  hand(d) {
+    // A raised hand in emoji yellow: four upright fingers, orange showing between them, the thumb sweeping out of the palm.
+    // The palm crease is drawn thinner (0.6) than the finger edges (0.8) so the two read the same.
+    const skin = "#FFD54A", shade = "#F29B3F";
+    const fingers = [[3, 5.2, 9.8], [6, 2.6, 11.4], [9, 1.6, 12.4], [12, 2.8, 11.2]];
+    let s = "";
+    for (const [x, y, h] of fingers.slice(1)) s += fill(rrect(x - 0.8, y + 0.6, 2.6, h, 1.3), shade);
+    s += fill(fingers.map(([x, y, h]) => rrect(x, y, 2.6, h, 1.3)).join(""), skin);
+    s += fill(P("M3 10H14.6V13C15.2 13 15.6 12.6 15.9 12C16.4 11 17 10 17.8 9.4C18.6 8.8 19.6 9 20.1 9.6C20.5 10.1 20.4 10.8 20 11.3L17.6 14.2C17.1 14.8 16.8 15.6 16.6 16.6C16 19.8 13.4 22 9.8 22C6 22 3 19.4 3 15.6Z"), skin);
+    return s + line("M14.8 13.4C11.8 13.6 9.6 15.8 9.4 19.6", shade, 0.6);
+  },
+  calendar(d) {
+    const page = rrect(3, 4.8, 18, 16.4, 3.2);
+    let s = shaded(page, "#FFFFFF", "#E3E3EA", 1, 1.2, d) +
+      inside(page, fill(rect(0, 0, 24, 9.6), "#F2545B") + fill(rect(0, 8.6, 24, 1), "#D93E47"), d);
+    for (const y of [12.6, 15.6, 18.4]) for (const x of [7.2, 10.4, 13.6, 16.8]) {
+      if (x === 13.6 && y === 15.6) continue;
+      s += fill(rrect(x - 0.9, y - 0.7, 1.8, 1.4, 0.5), "#CFCFD8");
+    }
+    s += fill(circle(13.6, 15.6, 1.7), "#FF7F3A");
+    s += fill(rrect(6.8, 2.6, 1.8, 4.4, 0.9) + rrect(15.4, 2.6, 1.8, 4.4, 0.9), "#7E7E88");
+    return s + fill(rrect(5, 6.4, 4, 0.8, 0.4), W(0.55));
+  },
+  siren(d) {
+    const dome = P("M6.6 17V12.2C6.6 9.1 9 6.6 12 6.6C15 6.6 17.4 9.1 17.4 12.2V17Z");
+    return line("M12 2.2V3.9M5.3 4.9L6.4 6M18.7 4.9L17.6 6M2.8 11.6H4.4M21.2 11.6H19.6", "#FFC83D", 1.5) +
+      shaded(dome, "#F2445A", "#CF2C44", 1.8, 0, d) + fill(rrect(8.8, 9.6, 1.6, 5.6, 0.8), W(0.6)) +
+      shaded(rrect(4.6, 16.4, 14.8, 4, 1.4), "#5E5E66", "#46464D", 0, 1.2, d) + fill(rrect(6, 17.2, 4, 0.7, 0.35), W(0.3));
+  },
+  "note-sparkle"(d) {
+    const note = rrect(3.6, 3, 13.4, 17.4, 2.4);
+    let s = shaded(note, "#FFF7DA", "#EADDAF", 1.2, 1.2, d) + line("M6.6 7.6H14M6.6 10.6H14M6.6 13.6H11", "#D4C38E", 1.1);
+    const big = P(sparkleD(16.6, 16.2, 5.6)), small = P(sparkleD(20.2, 10, 2.4));
+    s += fill(big, "#FFC530") + inside(big, fill(rect(16.6, 0, 8, 24), "#F5A31C"), d);
+    s += fill(small, "#FFD54F") + inside(small, fill(rect(20.2, 0, 4, 24), "#F5B42A"), d);
     return s;
   },
   "door-open"(d) {
