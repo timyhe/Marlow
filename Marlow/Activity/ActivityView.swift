@@ -1093,9 +1093,9 @@ struct TaskCard: View {
                     .font(.marlow(.callout, .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                statusLine
+                Text(statusText)
                     .font(.marlowSecondary(.subhead))
-                    .foregroundStyle(Color.textSecondary)
+                    .foregroundStyle(isLate && !isClaimed ? Color.dangerText : Color.textSecondary)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1117,12 +1117,6 @@ struct TaskCard: View {
     }
 
     private var hasAction: Bool { isDone || !isFuture }
-
-    /// The status line, with only "Late" in red: the time and the dot keep the line's gray.
-    private var statusLine: Text {
-        guard isLate, !isClaimed, !isDone else { return Text(statusText) }
-        return Text("\(Text("Late").foregroundStyle(Color.dangerText)) · \(task.timeString)")
-    }
 
     private var statusText: String {
         if let occurrence, let at = occurrence.completedAt, let by = occurrence.completedBy {
@@ -1378,9 +1372,9 @@ struct TaskRow: View {
                                 .font(.system(size: 13))
                                 .foregroundStyle(statusColor)
                         }
-                        statusLine
+                        Text(statusText)
                             .font(.marlowSecondary(.subhead))
-                            .foregroundStyle(Color.textSecondary)
+                            .foregroundStyle(showsLate ? Color.dangerText : Color.textSecondary)
                             .lineLimit(1)
                     }
                 }
@@ -1405,12 +1399,6 @@ struct TaskRow: View {
     }
 
     private var showsLate: Bool { isLate && !isDone && !isClaimed }
-
-    /// The status line, with only "Late" in red: the time and the dot keep the line's gray.
-    private var statusLine: Text {
-        guard showsLate else { return Text(statusText) }
-        return Text("\(Text("Late").foregroundStyle(Color.dangerText)) · \(task.timeString)")
-    }
 
     private var statusColor: Color {
         if isDone { return .marlowGreen }
