@@ -226,7 +226,12 @@ whenVisible($("#meet-dog"), (on) => meetDog.setRunning(on));
       let t, o = 1;
       if (isGone) { t = reduceMotion.matches ? "none" : "translateX(-600px) rotate(-18deg)"; o = 0; }
       else if (isTop) t = `translateX(${drag}px) rotate(${drag / 22}deg)`;
-      else { t = `translateY(${14 * depth}px) scale(${1 - 0.05 * depth})`; if (depth > 2) o = 0; }
+      else {
+        // Cards hug their content, so line each one's bottom up with the top card's before it peeks out below.
+        const lift = cards[page].offsetHeight - card.offsetHeight;
+        t = `translateY(${lift + 14 * depth}px) scale(${1 - 0.05 * depth})`;
+        if (depth > 2) o = 0;
+      }
       card.style.transform = t;
       card.style.opacity = o;
       card.style.zIndex = count - i;
