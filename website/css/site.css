@@ -65,7 +65,7 @@ html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-t
 
 body {
   margin: 0;
-  background: var(--page);
+  background: #fff;
   color: var(--ink);
   font-family: "Allo", ui-rounded, system-ui, sans-serif;
   font-variation-settings: "ROND" 100;
@@ -175,7 +175,7 @@ img, svg { display: block; }
   margin-inline: auto;
   padding: 8px 8px 8px 14px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--page) 72%, transparent);
+  background: color-mix(in srgb, #fff 72%, transparent);
   backdrop-filter: blur(20px) saturate(1.6);
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
   box-shadow: 0 0 0 0.5px transparent;
@@ -183,7 +183,7 @@ img, svg { display: block; }
 }
 .nav.scrolled .nav-bar { box-shadow: var(--shadow); background: color-mix(in srgb, var(--card) 78%, transparent); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; letter-spacing: -0.02em; color: var(--orange-shade); }
-.brand img { width: 34px; height: 34px; border-radius: 9px; }
+.brand-dog { --src: url(../assets/icons/dog.svg); width: 38px; height: 38px; color: var(--orange); }
 .nav-links { display: flex; gap: 4px; margin-left: auto; }
 .nav-links a {
   padding: 8px 14px;
@@ -252,11 +252,8 @@ article.card:has(> .card-sticker) { position: relative; }
 .app-status { position: absolute; inset: 0 0 auto; height: 54px; font: 600 17px/1 -apple-system, system-ui, sans-serif; }
 .app-time { position: absolute; left: 0; width: 140px; top: 21px; text-align: center; letter-spacing: -0.01em; }
 .app-island { position: absolute; left: 50%; top: 11px; width: 125px; height: 37px; margin-left: -62.5px; border-radius: 20px; background: #000; }
-.app-sys { position: absolute; right: 0; width: 140px; top: 20px; display: flex; justify-content: center; align-items: center; gap: 7px; }
-.app-sys .i { width: 18px; height: 18px; }
-.app-batt { width: 27px; height: 13px; border-radius: 4px; border: 1.2px solid rgba(0,0,0,0.35); padding: 1.5px; position: relative; }
-.app-batt span { display: block; height: 100%; border-radius: 2px; background: #000; }
-.app-batt::after { content: ""; position: absolute; right: -3.5px; top: 3.5px; width: 1.6px; height: 4px; border-radius: 0 1px 1px 0; background: rgba(0,0,0,0.35); }
+.app-sys { position: absolute; right: 0; width: 140px; top: 21px; display: flex; justify-content: center; align-items: center; gap: 6px; color: #000; }
+.app-sys svg { display: block; fill: currentColor; }
 
 /* Glass: the app's .glassEffect(.regular), approximated. */
 .app-glass {
@@ -521,6 +518,10 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .hint { margin-top: 20px; text-align: center; font-size: 14px; color: var(--text-2); font-weight: 470; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .hint .i { width: 16px; height: 16px; }
 
+/* Feature cards read like the app turned inside out: a gray card, and the UI on it in white, raised. */
+.step, .bento .card { background: #f6f6f9; box-shadow: none; }
+:is(.step, .bento .card) :is(.species button:not(.on), .person, .feed-row, .claim-card, .kv, .cal, .post, .field, .vet) { background: var(--card); box-shadow: var(--shadow); }
+
 /* MARK: Steps */
 
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -529,7 +530,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .step-num {
   display: grid; place-items: center;
   width: 36px; height: 36px; border-radius: 50%;
-  background: var(--orange-tint); color: var(--orange-text);
+  background: var(--orange); color: #fff;
   font-weight: 700; font-size: 16px;
 }
 .step p { color: var(--text-2); font-weight: 470; }
@@ -636,7 +637,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .mood { margin-left: auto; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--green-tint); color: var(--on-green-tint); }
 
 /* Note scan */
-.scan { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.scan { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
 .note-paper {
   position: relative;
   padding: 16px 14px;
@@ -662,7 +663,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
   animation: laser 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 @keyframes laser { 0% { top: -36px; } 70%, 100% { top: 100%; } }
-.fields { display: grid; gap: 8px; width: min(100%, 204px); justify-self: end; }
+.fields { display: grid; gap: 8px; }
 .field { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 14px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
 .field small { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); line-height: 1.2; margin-bottom: -2px; }
 .field span { font-size: 14px; line-height: 1.15; }
