@@ -4,6 +4,7 @@ Static marketing site: plain HTML, CSS and ES modules, with no build step and no
 
 ```
 index.html        The page
+privacy.html      Privacy policy, written from what the app and backend actually store
 css/site.css      Tokens mirror Marlow/App/Theme.swift; rules follow DESIGN.md (flat fills, layered card shadow, 0.5px hairlines, springs, press shrink)
 js/art.js         The sitting dog (awake or asleep) and colored icons, ported from SittingDog.swift and ColorIcons.swift
 js/site.js        Hero Activity screen (rebuilt from ActivityView.swift), stickers, demos (claim, contacts stack, door code, feed, note scan), scroll reveals
