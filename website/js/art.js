@@ -1,0 +1,462 @@
+// Marlow's illustrations for the web, ported from the app's Swift drawings:
+// - SittingDog: Marlow/Onboarding/SittingDog.swift (120-unit canvas, same paths, same motion)
+// - colorIcon:  Marlow/Shared/ColorIcons.swift (24-unit canvas, real-life colors)
+// Keep the numbers in step with those files when the app's drawings change.
+
+let uid = 0;
+const nextId = (p) => `${p}${++uid}`;
+
+// MARK: - Colored icons
+
+const circle = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+const ellipse = (x, y, rx, ry, rot = 0) =>
+  `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}/>`;
+const rrect = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+const rect = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+const P = (d) => `<path d="${d}"/>`;
+
+/** Fills shape markup (one element or several, read as a union). */
+const fill = (shape, color) => `<g fill="${color}">${shape}</g>`;
+const line = (d, color, w) =>
+  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+/** Draws `inner` clipped to `shape`. */
+function inside(shape, inner, defs) {
+  const id = nextId("c");
+  defs.push(`<clipPath id="${id}">${shape}</clipPath>`);
+  return `<g clip-path="url(#${id})">${inner}</g>`;
+}
+
+/** The shape in `base`, shaded on the side away from (dx, dy): the app's `edge(-dx, -dy)`, a crescent on the lower right. */
+function shaded(shape, base, shade, dx, dy, defs) {
+  return inside(shape, fill(shape, shade) + `<g transform="translate(${-dx} ${-dy})">${fill(shape, base)}</g>`, defs);
+}
+
+const rot = (deg, inner, cx = 12, cy = 12) => `<g transform="rotate(${deg} ${cx} ${cy})">${inner}</g>`;
+
+const dogEye = (cx, cy) => {
+  const r = 0.8, w = r * 1.5, h = r * 2.2;
+  return `<rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="${w / 2}"/>`;
+};
+const EYE = "#603422";
+const W = (o) => `rgba(255,255,255,${o})`;
+
+const art = {
+  ball(d) {
+    const b = circle(12, 12, 9.2);
+    return shaded(b, "#D8EE2E", "#B4CF14", 2, 2, d) +
+      inside(b, line("M4.2 6.2C8.4 9.2 8.4 14.8 4.2 17.8", "#fff", 1.4) + line("M19.8 6.2C15.6 9.2 15.6 14.8 19.8 17.8", "#fff", 1.4), d) +
+      fill(ellipse(9.6, 6.6, 1.6, 0.9, -30), W(0.55));
+  },
+  bowl(d) {
+    const food = P("M5.4 12C5.2 8.8 7.6 6.6 9.9 7.3C10.8 5.5 13.4 5.3 14.5 7C16.8 6.5 18.9 8.8 18.6 12Z");
+    let s = shaded(food, "#B57A43", "#96602F", 1.2, 1.2, d);
+    for (const [x, y] of [[8.4, 9.8], [11.6, 8.4], [15, 9.4], [10.2, 11.2], [13.6, 11.3], [16.6, 11.3]]) {
+      s += fill(rrect(x - 0.9, y - 0.75, 1.8, 1.5, 0.7), "#7E4E25") + fill(circle(x - 0.3, y - 0.3, 0.35), "#D39A62");
+    }
+    const body = P("M3.6 12.4H20.4L21.6 18.4C21.8 19.6 21 20.6 19.8 20.6H4.2C3 20.6 2.2 19.6 2.4 18.4Z");
+    s += fill(body, "#3B8EF0") + inside(body, fill(rect(0, 18.2, 24, 4), "#2B72D2"), d);
+    s += fill(rrect(2.8, 11.2, 18.4, 2.6, 1.3), "#70B2FF") + fill(rrect(4, 11.6, 6, 0.8, 0.4), W(0.6));
+    s += fill(rrect(10.2, 15.6, 3.6, 1.2, 0.6) + circle(10.2, 15.6, 0.75) + circle(10.2, 16.8, 0.75) +
+      circle(13.8, 15.6, 0.75) + circle(13.8, 16.8, 0.75), W(0.9));
+    return s;
+  },
+  drop(d) {
+    const p = P("M12 2.6C12 2.6 5 10.4 5 14.6C5 18.6 8.2 21.4 12 21.4C15.8 21.4 19 18.6 19 14.6C19 10.4 12 2.6 12 2.6Z");
+    return shaded(p, "#4BB0FF", "#2A8DE6", 2.2, 1.6, d) +
+      line("M8.2 14.2C8.2 16.2 9.4 17.8 11.2 18.2", W(0.85), 1.4) + fill(circle(8.6, 11.6, 0.75), W(0.85));
+  },
+  pill(d) {
+    const cap = rrect(3, 8, 18, 8, 4);
+    const halves = (l, r) => fill(rect(0, 0, 12, 24), l) + fill(rect(12, 0, 12, 24), r);
+    const shifted = inside(`<rect x="3" y="6.2" width="18" height="8" rx="4"/>`, halves("#EF4E5A", "#F6F3EF"), d);
+    return rot(-45, inside(cap, halves("#C93444", "#D5CFC6") + shifted, d) +
+      line("M12 8.2V15.8", "rgba(0,0,0,0.12)", 0.6) + line("M6.4 10.2H9.8", W(0.7), 1.1));
+  },
+  tree(d) {
+    const trunk = rrect(10.7, 13, 2.6, 8.4, 1);
+    const crown = circle(12, 7.8, 5.2) + circle(7.2, 11.4, 4.2) + circle(16.8, 11.4, 4.2) + circle(12, 12.6, 4.4);
+    return fill(ellipse(12, 21.4, 5, 0.9), "rgba(46,125,62,0.25)") + fill(trunk, "#9B6A40") + inside(trunk, fill(rect(12.2, 0, 4, 24), "#7C522F"), d) +
+      shaded(crown, "#4DB860", "#349647", 1.8, 2, d) +
+      line("M9.6 11.8C10.4 12.8 11.4 13.2 12.4 13.2", "#349647", 0.9) + line("M14 8.4C14.8 9 15.2 9.8 15.3 10.6", "#349647", 0.9) +
+      fill(circle(9.6, 6.8, 1.5), "#7DD489") + fill(circle(6.4, 10.2, 0.9), "#7DD489");
+  },
+  walk() {
+    const back = "#707075", front = "#9A9AA0";
+    return line("M12.4 8.8L9.6 10.8L8.4 13.6", back, 2.6) + line("M11.2 13.6L9.4 17L7 19.8", back, 3) +
+      line("M12.7 8.2L11.2 13.6", front, 3.6) + line("M11.2 13.6L14.2 16.4L15.6 20.2", front, 3) +
+      line("M12.4 8.8L15 11.2L17 11.6", front, 2.6) + fill(circle(13.8, 4.2, 2.3), front) +
+      fill(ellipse(16.4, 20.4, 1.6, 0.9), "#4E4E53") + fill(ellipse(6.4, 20.2, 1.6, 0.9, 30), "#4E4E53");
+  },
+  bone(d) {
+    const b = rrect(6, 10.3, 12, 3.4, 1) + circle(5.6, 9.6, 2.7) + circle(5.6, 14.4, 2.7) + circle(18.4, 9.6, 2.7) + circle(18.4, 14.4, 2.7);
+    return rot(-35, shaded(b, "#F3E5C6", "#D2B98A", 0, 1.7, d) + line("M8.4 11.3H15.2", W(0.85), 0.9) + fill(circle(5, 8.6, 0.8), W(0.75)));
+  },
+  comb(d) {
+    let teeth = "";
+    for (let i = 0; i < 7; i++) teeth += rrect(4 + i * 2.45, 9, 1.4, 10, 0.7);
+    const spine = rrect(3, 5.4, 18, 5.4, 2.4);
+    let s = fill(teeth, "#B4712F") + shaded(spine, "#D18C45", "#B4712F", 0, 1.4, d);
+    for (const [x, y, rx, ry] of [[6.6, 7.6, 1.3, 0.8], [11.2, 7.2, 0.9, 0.6], [15.4, 8, 1.4, 0.7], [18.4, 7, 0.7, 0.5]]) s += fill(ellipse(x, y, rx, ry, 15), "#8A5022");
+    return rot(-12, s + line("M5.4 6.6H9.6", "#F0B576", 0.8));
+  },
+  star(d) {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 4.2 : 9;
+      pts.push(`${(12 + r * Math.cos(a)).toFixed(2)},${(12.8 + r * Math.sin(a)).toFixed(2)}`);
+    }
+    const star = (c) => `<polygon points="${pts.join(" ")}" fill="${c}" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"/>`;
+    return star("#FFC83D") + inside(rect(12, 0, 12, 24), star("#F5A623"), d) + fill(ellipse(9.4, 10.4, 1.1, 0.7, -30), W(0.6));
+  },
+  cat(d) {
+    const head = P("M4.6 11L5 3.6C5.1 2.9 5.8 2.6 6.3 3.1L10.6 7.6ZM19.4 11L19 3.6C18.9 2.9 18.2 2.6 17.7 3.1L13.4 7.6Z") + ellipse(12, 14, 8.4, 6.9);
+    const st = "#D47A28";
+    return shaded(head, "#F5A04A", "#DE8634", 1.4, 1.6, d) +
+      fill(P("M6.3 6.4L6.6 4.6L8.6 6.8Z") + P("M17.7 6.4L17.4 4.6L15.4 6.8Z"), "#F6A9A6") +
+      line("M12 7.4V9.4", st, 1.1) + line("M9.9 7.8L10.4 9.3", st, 1.1) + line("M14.1 7.8L13.6 9.3", st, 1.1) +
+      line("M3.9 13.6H5.4", st, 1) + line("M20.1 13.6H18.6", st, 1) +
+      fill(circle(10.4, 16.5, 2.5) + circle(13.6, 16.5, 2.5), "#FFE8D2") +
+      fill(dogEye(8.85, 12.75) + dogEye(15.15, 12.75), EYE) +
+      fill(P("M10.9 14.6H13.1C13.5 14.6 13.7 15 13.4 15.3L12.4 16.1C12.2 16.3 11.8 16.3 11.6 16.1L10.6 15.3C10.3 15 10.5 14.6 10.9 14.6Z"), "#EF7A88");
+  },
+  fish(d) {
+    const fin = "#F26A1F", body = ellipse(10.6, 12, 7.4, 5.4);
+    return fill(P("M16 12L21.4 7.2C21.9 6.8 22.6 7.2 22.5 7.8L21.6 12L22.5 16.2C22.6 16.8 21.9 17.2 21.4 16.8Z") +
+      P("M8.2 7.6C9.4 4.8 13 4.6 14.6 7.6Z") + P("M9.6 16.4C10.4 18.6 12.4 19.2 13.6 17.2Z"), fin) +
+      fill(body, "#FF8A3A") +
+      inside(body, fill(ellipse(10.6, 16.4, 7.4, 3.2), "#FFB36A") + line("M12.2 11.4C13 12 13 12.8 12.2 13.4M14.6 10.6C15.4 11.4 15.4 12.6 14.6 13.4", "#E8661C", 0.8), d) +
+      line("M8.8 8.4C10.2 10.6 10.2 13.4 8.8 15.6", "#E8661C", 0.9) + fill(circle(6.4, 10.8, 1.5), "#fff") + fill(circle(6.1, 10.8, 0.8), "#2A1F1A");
+  },
+  heart(d) {
+    const h = P("M12 20.6C12 20.6 3 15.2 3 9C3 6 5.2 3.8 7.9 3.8C9.6 3.8 11.1 4.7 12 6.1C12.9 4.7 14.4 3.8 16.1 3.8C18.8 3.8 21 6 21 9C21 15.2 12 20.6 12 20.6Z");
+    return shaded(h, "#F2445A", "#CF2C44", 2, 2, d) + fill(ellipse(7.4, 8, 1.8, 1.1, -40), W(0.6));
+  },
+  bird(d) {
+    const body = P("M4.8 12.2C4.8 8 7.8 5 11.4 5C15 5 17.4 7.8 17.4 11.6C17.4 16.2 14.4 19.4 10.6 19.4C7.2 19.4 4.8 16.4 4.8 12.2Z");
+    return line("M9.8 18.8L9.4 21.2M12.2 18.8L12.4 21.2", "#F08A24", 1) +
+      fill(P("M16.6 12.2L21.4 13.6C21.9 13.8 21.9 14.5 21.4 14.6L16.2 15.4Z"), "#E9A812") +
+      fill(body, "#FFD43B") + inside(body, fill(ellipse(8.6, 16.6, 4.6, 3.6), "#FFE88E"), d) +
+      fill(P("M9.6 12.4C11.6 10.4 15.6 10.8 16.6 13.4C14.6 16.2 11 16 9.6 12.4Z"), "#F0B21A") +
+      line("M11.6 13.2C12.8 13.4 13.8 13.8 14.6 14.4", "#D99A0E", 0.7) +
+      fill(P("M5.2 9.2L2.4 10.4C2 10.6 2 11.1 2.4 11.3L5 12.2Z"), "#FF9A2E") +
+      fill(circle(8.2, 9.2, 1), "#2A1F1A") + fill(circle(8.5, 8.9, 0.32), "#fff");
+  },
+  paw(d) {
+    const palm = P("M12 11.6C15.6 11.6 18.4 15.2 18.4 17.6C18.4 19.6 16.8 20.6 15 20.6C13.8 20.6 13 20 12 20C11 20 10.2 20.6 9 20.6C7.2 20.6 5.6 19.6 5.6 17.6C5.6 15.2 8.4 11.6 12 11.6Z");
+    const parts = [ellipse(4.5, 11.4, 2.3, 2.7, -20), ellipse(9.2, 6.9, 2.3, 2.8, -8), ellipse(14.8, 6.9, 2.3, 2.8, 8), ellipse(19.5, 11.4, 2.3, 2.7, 20), palm];
+    let s = parts.map((p) => shaded(p, "#F59BB0", "#DE7893", 1.2, 1.2, d)).join("");
+    for (const [x, y] of [[3.8, 10.4], [8.6, 5.7], [14.2, 5.7], [18.8, 10.4], [9.6, 14]]) s += fill(circle(x, y, 0.55), W(0.6));
+    return s;
+  },
+  rabbit(d) {
+    const pink = "#F6A6B8";
+    const head = ellipse(8.8, 6.6, 2.4, 5.4, -10) + ellipse(15.2, 6.6, 2.4, 5.4, 10) + ellipse(12, 15.4, 7.4, 6.2);
+    return shaded(head, "#F2EEEA", "#CFC7BF", 1.4, 1.4, d) +
+      fill(ellipse(8.8, 6.8, 1.1, 3.8, -10) + ellipse(15.2, 6.8, 1.1, 3.8, 10), pink) +
+      `<g opacity="0.5">${fill(circle(7.6, 17, 1.3) + circle(16.4, 17, 1.3), pink)}</g>` +
+      fill(dogEye(9.35, 14.35) + dogEye(14.65, 14.35), EYE) +
+      fill(P("M11 16.2H13C13.4 16.2 13.6 16.6 13.3 16.9L12.4 17.6C12.2 17.8 11.8 17.8 11.6 17.6L10.7 16.9C10.4 16.6 10.6 16.2 11 16.2Z"), "#EF7A88") +
+      line("M12 17.7V18.6", "#B8ADA4", 0.7);
+  },
+  tortoise(d) {
+    const skin = "#B3BF63", sk = "#96A24A", plate = "#4A7D24";
+    const shell = P("M5 15.4C5 9.8 8.4 6.4 12.4 6.4C16.4 6.4 19.8 9.8 19.8 15.4Z");
+    return fill(rrect(6.2, 14.4, 2.8, 5.4, 1.4) + rrect(15.6, 14.4, 2.8, 5.4, 1.4) + P("M19.6 14.2L22 15.6L19.4 16.2Z"), sk) +
+      line("M4.6 13.6L6.8 15.2", skin, 2.8) + fill(circle(3.6, 12.8, 2.4), skin) + fill(circle(2.9, 12.2, 0.55), "#2A1F1A") +
+      shaded(shell, "#6FA83A", "#58902C", 1.4, 1.2, d) +
+      inside(shell, line("M9.8 11.8L12.4 9.6L15 11.8L14.2 14.8H10.6Z", plate, 0.9) +
+        line("M12.4 9.6V6M9.8 11.8L6.4 10.2M15 11.8L18.4 10.2M10.6 14.8L9.4 15.6M14.2 14.8L15.4 15.6", plate, 0.9), d) +
+      fill(ellipse(9.4, 8.8, 1.2, 0.6, -30), W(0.4)) + fill(rrect(4.2, 14.6, 16.4, 1.8, 0.9), "#A9893C");
+  },
+  carrot(d) {
+    const body = P("M8 7.8C8 5.8 16 5.8 16 7.8C16 11.2 13.4 17 12.6 20.4C12.4 21.3 11.6 21.3 11.4 20.4C10.6 17 8 11.2 8 7.8Z");
+    return rot(35, fill(P("M11.4 6.4C9 5 8 3.4 8.2 2.4C9.4 2.6 11 4 11.4 6.4Z") + P("M12.6 6.4C15 5 16 3.4 15.8 2.4C14.6 2.6 13 4 12.6 6.4Z"), "#369A49") +
+      fill(P("M12 6.4C10.8 3.8 11.2 1.8 12 1.2C12.8 1.8 13.2 3.8 12 6.4Z"), "#4CB860") +
+      shaded(body, "#FF8A2A", "#E56E14", 1.6, 0, d) +
+      line("M9 10H10.8M13.4 12.4H14.8M10.2 14.8H11.4M12.6 17.4H13.2", "#D96410", 0.9) +
+      line("M9.6 8.2C9.8 9.6 10.2 10.6 10.6 11.6", W(0.55), 0.9));
+  },
+  leaf(d) {
+    const leaf = P("M5.2 18.8C4.6 11 9.4 4.8 19.6 4.4C19.8 13 14 19.4 5.2 18.8Z"), v = "#9BE08E";
+    return line("M5.4 18.6L3.2 20.8", "#6E8F3A", 1.5) + fill(leaf, "#5CBF4E") +
+      inside(leaf, fill(P("M5.2 18.8L19.6 4.4L24 24H0Z"), "#45A23C"), d) +
+      line("M5.6 18.4L17.4 6.6", v, 1) + line("M9 15L8.8 11.6M9 15L12.4 15.2M12.2 11.8L12.4 8.6M12.2 11.8L15.4 12M15 9L15.4 6.6M15 9L17.6 9.2", v, 0.8);
+  },
+  house(d) {
+    const walls = rrect(4.8, 10.4, 14.4, 10.4, 1.6);
+    const roof = P("M2.8 11.4L11 4.1C11.6 3.6 12.4 3.6 13 4.1L21.2 11.4C21.8 12 21.4 12.8 20.6 12.8H3.4C2.6 12.8 2.2 12 2.8 11.4Z");
+    let s = fill(rrect(15.4, 4.4, 2.6, 5, 0.6), "#B4453A") + fill(walls, "#F7E6C8") + inside(walls, fill(rect(16.8, 0, 8, 24), "#E6CFA6"), d) +
+      fill(roof, "#E5564A") + inside(roof, fill(rect(0, 11.2, 24, 2), "#C4433A"), d) +
+      fill(rrect(10, 14.6, 4, 6.2, 1.2), "#A0683E") + fill(circle(13.1, 17.8, 0.45), "#F5C64E");
+    for (const x of [6.4, 15.2]) s += fill(rrect(x, 14.4, 2.6, 2.6, 0.6), "#8CCBFF") + line(`M${x + 1.3} 14.6V16.8M${x + 0.2} 15.7H${x + 2.4}`, "#fff", 0.5);
+    return s;
+  },
+  "paper-plane"() {
+    return fill(P("M21 3L10.4 13.6L12.4 21C12.6 21.6 13.4 21.7 13.7 21.1Z"), "#D3E0F0") +
+      fill(P("M21 3L10.4 13.6L10.8 18.6C10.9 19.2 11.5 19.3 11.8 18.9L14 16.2Z"), "#9EB4D0") +
+      fill(P("M21 3L2.8 10.4C2.2 10.7 2.3 11.5 2.9 11.7L10.4 13.6Z"), "#F7FAFE") + line("M21 3L10.4 13.6", "#B7C8DE", 0.6);
+  },
+  litter(d) {
+    const sand = P("M4.4 13.6C5 11.8 7.4 11 9.6 11.4C11.2 10.6 14 10.6 15.6 11.6C17.4 11.2 19.2 12 19.8 13.6Z");
+    let s = shaded(sand, "#E9D4A4", "#D4BB85", 1, 1, d);
+    for (const [x, y] of [[7.2, 12.4], [10.4, 11.8], [13.4, 12.6], [16.6, 12.4], [12, 13.2]]) s += fill(circle(x, y, 0.45), "#B8975C");
+    s += shaded(P("M2.8 14H21.2L20.4 18.8C20.2 19.8 19.4 20.5 18.4 20.5H5.6C4.6 20.5 3.8 19.8 3.6 18.8Z"), "#2BB0A3", "#1E9488", 1.6, 1.2, d);
+    s += shaded(rrect(2, 12.8, 20, 2.8, 1.4), "#4FCBBF", "#33B3A6", 0, 1, d) + fill(rrect(3.6, 13.4, 5, 0.7, 0.35), W(0.6));
+    const m = nextId("m");
+    d.push(`<mask id="${m}"><g fill="#fff">${rrect(12.6, 5.5, 7.4, 2.2, 1.1)}${rrect(6.5, 4.1, 7, 5, 1.6)}</g><g fill="#000">${rrect(8.2, 5, 1.2, 3.2, 0.6)}${rrect(10.6, 5, 1.2, 3.2, 0.6)}</g></mask>`);
+    s += rot(-20, `<g mask="url(#${m})"><rect width="24" height="24" fill="#5B6CE0"/><g transform="translate(0 -1)">${fill(rrect(12.6, 5.5, 7.4, 2.2, 1.1) + rrect(6.5, 4.1, 7, 5, 1.6), "#7C8CF8")}</g></g>` +
+      fill(rrect(14.2, 5.9, 4, 0.6, 0.3), W(0.5)), 10, 6.6);
+    return s;
+  },
+  "door-open"(d) {
+    const step = rrect(3.6, 19.7, 16.8, 1.8, 0.9), frame = rrect(5.6, 2.6, 12.8, 17.6, 2.4), doorway = rrect(7.4, 4.4, 9.2, 15.8, 1.2);
+    const leaf = P("M6.5 4.3L12.9 5.9C13.6 6.1 14 6.6 14 7.3V21.4C14 22.1 13.5 22.6 12.8 22.5L7.6 21.5C7 21.4 6.5 20.9 6.5 20.3Z");
+    return shaded(step, "#CFC8BF", "#B5ADA2", 0, 0.8, d) + shaded(frame, "#F2EBE0", "#DDD3C4", 1, 0.6, d) +
+      fill(doorway, "#FFE09A") + inside(doorway, fill(P("M6 4L15.2 6.4V22H6Z"), "#F5C463"), d) +
+      fill(P("M13.4 6.2L14.9 6.9C15.2 7.1 15.4 7.4 15.4 7.8V21.6C15.4 22.2 15 22.5 14.4 22.4L13.4 22.2Z"), "#8A4E2C") +
+      shaded(leaf, "#C97C45", "#AE6535", 1, 1, d) +
+      fill(P("M8.2 7.2L11.9 8.1C12.1 8.2 12.2 8.3 12.2 8.5V11.5C12.2 11.8 12 11.9 11.7 11.9L8.4 11.5C8.2 11.5 8 11.3 8 11.1V7.6C8 7.3 8.1 7.2 8.2 7.2Z"), "#B36A39") +
+      fill(circle(12.2, 14.4, 0.8), "#F5C64E") + fill(circle(12, 14.2, 0.3), W(0.6));
+  },
+};
+
+/** One colored icon as an SVG string, on the app's 24-unit canvas. */
+export function colorIcon(name) {
+  const draw = art[name];
+  if (!draw) return "";
+  const defs = [];
+  const body = draw(defs);
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs>${defs.join("")}</defs>${body}</svg>`;
+}
+
+/** Fills every `[data-color-icon]` element with its drawing. */
+export function paintColorIcons(root = document) {
+  root.querySelectorAll("[data-color-icon]").forEach((el) => {
+    if (!el.firstElementChild) el.innerHTML = colorIcon(el.dataset.colorIcon);
+  });
+}
+
+// MARK: - The sitting dog
+
+const DOG = {
+  fur: "#FF7F3A", furShade: "#E8642A", cream: "#FFE4D2", creamShade: "#F0C4AC", eyeBrown: "#603422",
+  collar: "#E23A40", buckle: "#FFC436", tongueColor: "#FF707D", tongueShade: "#DE5264",
+  head: "M12 18.31C11.52 18.31 11 18.24 10.55 18.13C10.1 18.02 9.67 17.86 9.29 17.65C8.91 17.44 8.55 17.17 8.25 16.88C7.95 16.59 7.67 16.25 7.48 15.93C7.29 15.61 7.3 15.42 7.1 14.97C6.9 14.52 6.49 13.44 6.26 13.24C6.03 13.04 5.97 13.68 5.7 13.76C5.43 13.84 4.97 13.88 4.63 13.71C4.29 13.55 3.9 13.18 3.68 12.77C3.46 12.36 3.31 11.82 3.3 11.26C3.29 10.7 3.4 9.970 3.61 9.41C3.81 8.85 4.16 8.29 4.53 7.91C4.9 7.53 5.35 7.23 5.83 7.12C6.31 7.01 6.98 7.3 7.43 7.24C7.88 7.18 8.11 6.95 8.52 6.76C8.93 6.57 9.31 6.26 9.89 6.11C10.47 5.96 11.3 5.87 12 5.87C12.7 5.87 13.53 5.96 14.11 6.11C14.69 6.26 15.07 6.57 15.48 6.76C15.89 6.95 16.12 7.18 16.57 7.24C17.02 7.3 17.69 7.01 18.17 7.12C18.65 7.23 19.1 7.53 19.47 7.91C19.84 8.29 20.19 8.85 20.39 9.41C20.59 9.97 20.71 10.7 20.7 11.26C20.69 11.82 20.54 12.36 20.32 12.77C20.1 13.18 19.71 13.55 19.37 13.71C19.03 13.88 18.57 13.84 18.3 13.76C18.03 13.68 17.97 13.04 17.74 13.24C17.51 13.44 17.1 14.52 16.9 14.97C16.7 15.42 16.71 15.61 16.52 15.93C16.33 16.25 16.05 16.59 15.75 16.88C15.45 17.17 15.09 17.44 14.71 17.65C14.33 17.86 13.9 18.02 13.45 18.13C13 18.24 12.48 18.31 12 18.31Z",
+  face: "M7.14 3V8.93C7.14 9.29 7.31 10.38 7.16 11.1C7.01 11.82 6.5 12.6 6.26 13.24C6.02 13.88 5.8 14.66 5.71 14.94V21H18.29V14.94C18.2 14.66 17.98 13.88 17.74 13.24C17.5 12.6 16.99 11.82 16.84 11.1C16.69 10.38 16.86 9.29 16.86 8.93V3Z",
+  blaze: "M12 8.2C11.45 8.2 11.1 9.2 11 10.3C10.9 11.6 10.85 12.4 10.6 12.85C9.6 13.3 8 14.1 7.85 15.6C7.75 16.7 8.2 17.2 8.9 17.6C9.9 18.3 11 18.6 12 18.6C13 18.6 14.1 18.3 15.1 17.6C15.8 17.2 16.25 16.7 16.15 15.6C16 14.1 14.4 13.3 13.4 12.85C13.15 12.4 13.1 11.6 13 10.3C12.9 9.2 12.550 8.2 12 8.2Z",
+  tongue: "M10.95 15.3V16.55C10.95 17.25 11.42 17.7 12 17.7C12.58 17.7 13.05 17.25 13.05 16.55V15.3Z",
+  belowSmile: "M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39C12.77 16.46 14.41 16.16 15.1 14.87V21H8.9Z",
+  nose: "M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z",
+  mouth: "M12 14.96V15.6M8.9 14.87C9.59 16.16 11.23 16.460 12 15.39 12.77 16.46 14.41 16.16 15.1 14.87",
+  body: "M51.5 45C48.2 52 44.6 60 44.3 69C44.1 75 45.6 81 46 86.5C46.2 88.5 44.9 90.5 44.9 92.8C44.9 95.3 47.2 96.8 50.3 96.8C53 96.8 54.8 95.6 55.4 94.2H64.6C65.2 95.6 67 96.8 69.7 96.8C72.8 96.8 75.1 95.3 75.1 92.8C75.1 90.5 73.8 88.5 74 86.5C74.4 81 75.9 75 75.7 69C75.4 60 71.8 52 68.5 45Z",
+  bib: "M52 46C54 58 54.8 66 55 74V86.5C55 89.4 57.2 90.8 60 90.8C62.8 90.8 65 89.4 65 86.5V74C65.2 66 66 58 68 46Z",
+  collarPath: "M49.7 47.5C54 50.4 66 50.4 70.3 47.5C71.3 47.7 71.7 50.6 70.8 51.6C66.2 56.4 53.8 56.4 49.2 51.6C48.3 50.6 48.7 47.7 49.7 47.5Z",
+  haunches: "M48.5 67C43 67.5 37.5 72.5 36.3 79C35.5 83 37.3 86.3 40.5 88.6L44 91.5V96.5H49ZM71.5 67C77 67.5 82.5 72.5 83.7 79C84.5 83 82.7 86.3 79.5 88.6L76 91.5V96.5H71Z",
+  frontToes: "M48.7 95.4V93.6M52 95.4V93.6M68 95.4V93.6M71.3 95.4V93.6",
+  backToes: "M38.6 95.5V93.4M41.9 95.5V93.2M81.4 95.5V93.4M78.1 95.5V93.2",
+  backPaws: "M36.6 96.8C35 96.8 34.1 95.6 34.3 94C34.7 91.2 37.5 89.4 41 89.4C44.6 89.4 47.6 91.5 47.6 94.6C47.6 96 46.8 96.8 45.4 96.8ZM83.4 96.8C85 96.8 85.9 95.6 85.7 94C85.3 91.2 82.5 89.4 79 89.4C75.4 89.4 72.4 91.5 72.4 94.6C72.4 96 73.2 96.8 74.6 96.8Z",
+};
+
+const TAIL_REST = [[78.5, 84], [87.5, 83.5], [93.5, 77], [94, 67.5]];
+const TAIL_STEPS = 28;
+const GLANCE_LOOP = 22, GLANCE_HOLD = 1.6, GLANCE_TURN = 0.35;
+const GLANCES = [
+  { start: 3.0, gaze: [-0.45, -0.4], tilt: -6 },
+  { start: 7.8, gaze: [0.5, 0.05], tilt: 3 },
+  { start: 13.0, gaze: [0.45, -0.4], tilt: 6 },
+  { start: 18.2, gaze: [-0.3, 0.35], tilt: -3 },
+];
+const HAPPY_LENGTH = 1.6, HAPPY_TURN = 0.16;
+const TONGUE_OUT = 0.34, TONGUE_IN = 0.2;
+const smooth = (k) => k * k * (3 - 2 * k);
+
+function glance(t) {
+  const u = t % GLANCE_LOOP;
+  for (const g of GLANCES) {
+    const x = u - g.start;
+    if (x <= 0 || x >= GLANCE_HOLD + 2 * GLANCE_TURN) continue;
+    const k = Math.min(1, x / GLANCE_TURN, (GLANCE_HOLD + 2 * GLANCE_TURN - x) / GLANCE_TURN);
+    return { look: smooth(k), gaze: g.gaze, tilt: g.tilt };
+  }
+  return { look: 0, gaze: [0, 0], tilt: 0 };
+}
+
+function lick(x, hold) {
+  if (x <= 0) return 0;
+  if (x < TONGUE_OUT) {
+    const p = x / TONGUE_OUT - 1, c = 1.70158;
+    return 1 + (c + 1) * p * p * p + c * p * p;
+  }
+  const back = x - TONGUE_OUT - hold;
+  if (back <= 0) return 1;
+  if (back >= TONGUE_IN) return 0;
+  const p = back / TONGUE_IN;
+  return 1 - p * p * p;
+}
+
+function happiness(x) {
+  if (x <= 0 || x >= HAPPY_LENGTH) return 0;
+  return smooth(Math.min(1, x / HAPPY_TURN, (HAPPY_LENGTH - x) / HAPPY_TURN));
+}
+
+/**
+ * The mascot, sitting, wagging, blinking and glancing about; tap him and he's happy.
+ * Pass { asleep: true } for a napping dog: eyes shut, slow breaths, a lazy tail; a tap half-wakes him.
+ * `el` gets an inline SVG. Returns { setRunning(bool) } so callers can stop him offscreen.
+ */
+export function SittingDog(el, { asleep = false } = {}) {
+  const ns = "http://www.w3.org/2000/svg";
+  const id = nextId("dog");
+  const headT = "translate(60 37) scale(2.35) translate(-12 -12.1)";
+  el.innerHTML = `
+  <svg viewBox="13 16 94 83" class="dog-svg" aria-hidden="true">
+    <defs>
+      <clipPath id="${id}bp"><path d="${DOG.backPaws}"/></clipPath>
+      <clipPath id="${id}b"><path d="${DOG.body}"/></clipPath>
+      <clipPath id="${id}h"><path d="${DOG.head}"/></clipPath>
+      <clipPath id="${id}s"><path d="${DOG.belowSmile}"/></clipPath>
+    </defs>
+    <g class="tail" stroke="${DOG.furShade}" stroke-linecap="round"></g>
+    <path d="${DOG.haunches}" fill="${DOG.furShade}"/>
+    <path d="${DOG.backPaws}" fill="${DOG.cream}"/>
+    <g clip-path="url(#${id}bp)"><path d="${DOG.backToes}" stroke="${DOG.creamShade}" stroke-width="0.75" stroke-linecap="round" fill="none"/></g>
+    <path d="${DOG.body}" fill="${DOG.fur}"/>
+    <g clip-path="url(#${id}b)">
+      <path d="${DOG.bib}" fill="#fff"/>
+      <path d="${DOG.frontToes}" stroke="${DOG.furShade}" stroke-width="0.75" stroke-linecap="round" fill="none"/>
+    </g>
+    <path d="${DOG.collarPath}" fill="${DOG.collar}"/>
+    <rect x="57.7" y="51.8" width="4.6" height="3.7" rx="1.3" fill="none" stroke="${DOG.buckle}" stroke-width="1.1"/>
+    <path d="M60 52.7V54.6" stroke="${DOG.buckle}" stroke-width="0.8" stroke-linecap="round"/>
+    <g class="turn">
+      <g transform="${headT}">
+        <path d="${DOG.head}" fill="${DOG.furShade}"/>
+        <g clip-path="url(#${id}h)">
+          <path d="${DOG.face}" fill="${DOG.fur}"/>
+          <path d="${DOG.blaze}" fill="#fff"/>
+        </g>
+        <g transform="translate(0 0.4)">
+          <g clip-path="url(#${id}s)">
+            <g class="tongue" visibility="hidden">
+              <path d="${DOG.tongue}" fill="${DOG.tongueColor}"/>
+              <path d="M12 15.6V16.6" stroke="${DOG.tongueShade}" stroke-width="0.22" stroke-linecap="round"/>
+            </g>
+          </g>
+          <path d="${DOG.mouth}" fill="none" stroke="${DOG.eyeBrown}" stroke-width="0.42" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="${DOG.nose}" fill="${DOG.eyeBrown}"/>
+        </g>
+        <g class="eyes" fill="${DOG.eyeBrown}"><rect/><rect/></g>
+        <g class="happy" fill="none" stroke="${DOG.eyeBrown}" stroke-width="0.48" stroke-linecap="round"><path/><path/></g>
+      </g>
+    </g>
+  </svg>`;
+
+  const svg = el.firstElementChild;
+  const tail = svg.querySelector(".tail");
+  const segs = [];
+  for (let i = 0; i < TAIL_STEPS; i++) {
+    const l = document.createElementNS(ns, "line");
+    tail.appendChild(l);
+    segs.push(l);
+  }
+  const turn = svg.querySelector(".turn");
+  const tongue = svg.querySelector(".tongue");
+  const eyes = [...svg.querySelectorAll(".eyes rect")];
+  const arcs = [...svg.querySelectorAll(".happy path")];
+  const centers = [[9.3, 11.85], [14.7, 11.85]];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+
+  let running = true, raf = 0, tappedAt = null;
+  const start = performance.now();
+
+  function drawTail(t) {
+    const phase = asleep ? t * 2 * Math.PI * 0.25 : t * 2 * Math.PI * 2.4 + 0.6 * Math.sin((t * 2 * Math.PI) / 3.1);
+    const strength = asleep ? 0.12 : 0.85 + 0.25 * Math.sin((t * 2 * Math.PI) / 4.7);
+    const reach = [[1.0, 0], [1.4, 0.6], [1.8, 1.15]];
+    const [bx, by] = TAIL_REST[0];
+    const c = [TAIL_REST[0]];
+    for (let i = 0; i < 3; i++) {
+      const a = (-Math.sin(phase - reach[i][1]) * 14 * reach[i][0] * strength * Math.PI) / 180;
+      const dx = TAIL_REST[i + 1][0] - bx, dy = TAIL_REST[i + 1][1] - by;
+      c.push([bx + dx * Math.cos(a) - dy * Math.sin(a), by + dx * Math.sin(a) + dy * Math.cos(a)]);
+    }
+    const pt = (s) => {
+      const u = 1 - s, w = [u * u * u, 3 * u * u * s, 3 * u * s * s, s * s * s];
+      return [w[0] * c[0][0] + w[1] * c[1][0] + w[2] * c[2][0] + w[3] * c[3][0], w[0] * c[0][1] + w[1] * c[1][1] + w[2] * c[2][1] + w[3] * c[3][1]];
+    };
+    let last = pt(0);
+    for (let i = 1; i <= TAIL_STEPS; i++) {
+      const s = i / TAIL_STEPS, next = pt(s), mid = s - 0.5 / TAIL_STEPS;
+      const l = segs[i - 1];
+      l.setAttribute("x1", last[0]); l.setAttribute("y1", last[1]);
+      l.setAttribute("x2", next[0]); l.setAttribute("y2", next[1]);
+      l.setAttribute("stroke-width", 7.2 * Math.pow(1 - mid, 0.8) + 0.7);
+      last = next;
+    }
+  }
+
+  function frame(now) {
+    const still = reduce.matches;
+    const t = still ? 0 : (now - start) / 1000;
+    const sinceTap = tappedAt == null ? null : still ? HAPPY_LENGTH / 2 : (now - tappedAt) / 1000;
+    if (sinceTap != null && sinceTap > HAPPY_LENGTH) tappedAt = null;
+    const happy = sinceTap == null ? 0 : happiness(sinceTap);
+    const tapLick = sinceTap == null ? 0 : lick(sinceTap, HAPPY_LENGTH - TONGUE_OUT - TONGUE_IN);
+
+    drawTail(t);
+    const g = asleep ? { look: 0, gaze: [0, 0], tilt: 0 } : glance(t);
+    // Asleep: the head droops a little and rises and falls with each breath.
+    const breath = asleep ? Math.sin((t * 2 * Math.PI) / 3.6) : 0;
+    turn.setAttribute("transform", asleep
+      ? `translate(0 ${1.2 + 0.6 * breath * (1 - happy)}) rotate(${-4 * (1 - happy)} 60 52)`
+      : `rotate(${g.tilt * g.look} 60 52)`);
+
+    const lk = asleep ? 0 : Math.max(lick((t % GLANCE_LOOP) - 10.6, 1.5), tapLick);
+    if (lk > 0.01) {
+      tongue.setAttribute("visibility", "visible");
+      tongue.setAttribute("transform", `translate(12 15.3) scale(${0.7 + 0.3 * lk} ${lk}) translate(-12 -15.3)`);
+    } else tongue.setAttribute("visibility", "hidden");
+
+    const phase = (t % 3.6) - (3.6 - 0.14);
+    const lid = phase > 0 ? Math.max(0.1, Math.abs(phase - 0.07) / 0.07) : 1;
+    const open = Math.max(0, 1 - 2 * happy), arch = Math.max(0, 2 * happy - 1);
+    centers.forEach(([cx, cy], i) => {
+      const ex = cx + g.gaze[0] * g.look, ey = cy + g.gaze[1] * g.look, r = 0.8;
+      const eye = eyes[i], arc = arcs[i];
+      if (asleep && happy < 0.5) {
+        // Shut eyes: a soft downward curve.
+        const a = 0.85 * r, top = ey - 0.1 * r, sag = 0.9 * r;
+        arc.setAttribute("d", `M${ex - a} ${top}C${ex - a} ${top + sag} ${ex + a} ${top + sag} ${ex + a} ${top}`);
+        eye.setAttribute("visibility", "hidden"); arc.setAttribute("visibility", "visible");
+      } else if (open > 0) {
+        const w = r * 1.5, h = Math.max(r * 0.25, r * 2.2 * lid * open);
+        eye.setAttribute("x", ex - w / 2); eye.setAttribute("y", ey - h / 2);
+        eye.setAttribute("width", w); eye.setAttribute("height", h); eye.setAttribute("rx", Math.min(w, h) / 2);
+        eye.setAttribute("visibility", "visible"); arc.setAttribute("visibility", "hidden");
+      } else {
+        const a = 0.8 * r, foot = ey + 0.6 * r, lift = 1.6 * r * arch;
+        arc.setAttribute("d", `M${ex - a} ${foot}C${ex - a} ${foot - lift} ${ex + a} ${foot - lift} ${ex + a} ${foot}`);
+        eye.setAttribute("visibility", "hidden"); arc.setAttribute("visibility", "visible");
+      }
+    });
+    if (running) raf = requestAnimationFrame(frame);
+  }
+
+  el.addEventListener("click", () => {
+    tappedAt = performance.now();
+    el.classList.remove("petted");
+    void el.offsetWidth;
+    el.classList.add("petted");
+  });
+
+  raf = requestAnimationFrame(frame);
+  return {
+    setRunning(on) {
+      if (on === running) return;
+      running = on;
+      if (on) raf = requestAnimationFrame(frame);
+      else cancelAnimationFrame(raf);
+    },
+  };
+}
