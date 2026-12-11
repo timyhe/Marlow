@@ -208,8 +208,75 @@ $("#reveal-code").addEventListener("click", (e) => {
 
 // MARK: Small dogs
 
-const postDog = SittingDog($("#post-dog"), { asleep: true });
-whenVisible($("#post-dog"), (on) => postDog.setRunning(on));
+const meetDog = SittingDog($("#meet-dog"));
+whenVisible($("#meet-dog"), (on) => meetDog.setRunning(on));
+
+// MARK: Meet Felix: swipe left for the next card, right to go back (MeetThePetView's stack).
+// It flips through on its own until someone drags, clicks or uses the arrow keys.
+
+{
+  const stack = $("#meet"), cards = [...stack.children], count = cards.length, threshold = 90;
+  let page = 0, drag = 0, startX = 0, startY = 0, pointer = null, horizontal = false, lastX = 0, lastT = 0, velocity = 0, auto = 0, touched = false;
+
+  const layout = () => {
+    const progress = Math.min(Math.abs(drag) / threshold, 1);
+    cards.forEach((card, i) => {
+      const isTop = i === page, isGone = i < page;
+      const depth = Math.max(i - page - (isTop || isGone ? 0 : progress), 0);
+      let t, o = 1;
+      if (isGone) { t = reduceMotion.matches ? "none" : "translateX(-600px) rotate(-18deg)"; o = 0; }
+      else if (isTop) t = `translateX(${drag}px) rotate(${drag / 22}deg)`;
+      else { t = `translateY(${14 * depth}px) scale(${1 - 0.05 * depth})`; if (depth > 2) o = 0; }
+      card.style.transform = t;
+      card.style.opacity = o;
+      card.style.zIndex = count - i;
+      card.setAttribute("aria-hidden", isTop ? "false" : "true");
+    });
+  };
+  const go = (to) => { page = Math.max(0, Math.min(count - 1, to)); drag = 0; layout(); };
+  const stop = () => { touched = true; clearInterval(auto); };
+
+  stack.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    pointer = e.pointerId; startX = lastX = e.clientX; startY = e.clientY; lastT = e.timeStamp; horizontal = false; velocity = 0;
+  });
+  stack.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== pointer) return;
+    const dx = e.clientX - startX, dy = e.clientY - startY;
+    if (!horizontal) {
+      if (Math.abs(dx) < 12) return;
+      if (Math.abs(dy) > Math.abs(dx)) { pointer = null; return; } // a scroll, not a swipe
+      horizontal = true; stop(); stack.setPointerCapture(e.pointerId); stack.classList.add("dragging");
+    }
+    const canGo = dx < 0 ? page < count - 1 : page > 0;
+    drag = canGo ? dx : dx * 0.25; // rubber-band when there's nothing to flip to
+    velocity = (e.clientX - lastX) / Math.max(e.timeStamp - lastT, 1); lastX = e.clientX; lastT = e.timeStamp;
+    layout();
+  });
+  const release = (e) => {
+    if (e.pointerId !== pointer) return;
+    pointer = null;
+    if (!horizontal) return;
+    stack.classList.remove("dragging");
+    const flung = Math.abs(velocity) > 0.5 && Math.abs(drag) > threshold / 2;
+    if (Math.abs(drag) > threshold || flung) go(drag < 0 ? page + 1 : page - 1);
+    else go(page);
+  };
+  stack.addEventListener("pointerup", release);
+  stack.addEventListener("pointercancel", release);
+  // A click (no drag) on the stack moves on a card, back to the first after the last.
+  stack.addEventListener("click", () => { if (horizontal) return; stop(); go(page === count - 1 ? 0 : page + 1); });
+  stack.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") { stop(); go(page + 1); e.preventDefault(); }
+    if (e.key === "ArrowLeft") { stop(); go(page - 1); e.preventDefault(); }
+  });
+
+  layout();
+  whenVisible(stack, (on) => {
+    clearInterval(auto);
+    if (on && !touched && !reduceMotion.matches) auto = setInterval(() => go(page === count - 1 ? 0 : page + 1), 2600);
+  });
+}
 const finalDog = SittingDog($("#final-dog"));
 whenVisible($("#final-dog"), (on) => finalDog.setRunning(on));
 
@@ -219,6 +286,32 @@ const io = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
 }, { rootMargin: "0px 0px -8% 0px" });
 $$(".reveal").forEach((el) => io.observe(el));
+
+// MARK: FAQ: answers open on a soft spring (the height settles with a slight overshoot) and close on an ease-out.
+
+const faqSpring = "linear(0, 0.3 8%, 0.75 22%, 1.03 40%, 1.02 55%, 1)";
+$$(".faq details").forEach((d) => {
+  const summary = d.querySelector("summary"), answer = d.querySelector("p");
+  let anim = null;
+  summary.addEventListener("click", (e) => {
+    if (reduceMotion.matches) return;
+    e.preventDefault();
+    const from = d.offsetHeight;
+    anim?.cancel();
+    const opening = !d.open || d.classList.contains("closing");
+    d.classList.remove("closing");
+    d.open = true;
+    const to = opening ? d.offsetHeight : summary.offsetHeight;
+    d.classList.toggle("closing", !opening);
+    d.style.overflow = "hidden";
+    anim = d.animate({ height: [`${from}px`, `${to}px`] }, opening ? { duration: 460, easing: faqSpring } : { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    if (opening) answer.animate({ opacity: [0, 1], transform: ["translateY(-6px)", "none"] }, { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    anim.onfinish = () => {
+      if (!opening) { d.open = false; d.classList.remove("closing"); }
+      d.style.overflow = ""; anim = null;
+    };
+  });
+});
 
 paintIcons();
 paintColorIcons();

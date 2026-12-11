@@ -208,13 +208,16 @@
         </article>
 
         <article class="card span-2 reveal">
-          <span class="card-sticker" data-sticker="paper-plane" data-tilt="10" aria-hidden="true"></span>
-          <h3>Updates</h3>
-          <p>Photos, a mood and a note, so the owner can relax.</p>
+          <span class="card-sticker" data-sticker="paw" data-tilt="10" aria-hidden="true"></span>
+          <h3>Meet your pet</h3>
+          <p>Before day one, a sitter swipes through who your pet is, the routine and what to do if something's wrong.</p>
           <div class="demo">
-            <div class="post">
-              <div class="post-photo">
-                <svg class="park" viewBox="0 0 340 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <div class="meet" id="meet" tabindex="0" aria-roledescription="carousel" aria-label="Meet your pet cards. Swipe or use the arrow keys.">
+              <div class="meet-card" style="--band:var(--orange-shade)">
+                <div class="meet-band"><h4>This is Felix!</h4><i class="i" data-i="paw"></i></div>
+                <div class="meet-body">
+                  <div class="meet-photo">
+                  <svg class="park" viewBox="0 0 340 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
                   <rect width="340" height="180" fill="#DDF0FF"/>
                   <circle cx="292" cy="34" r="16" fill="#FFE07A"/>
                   <ellipse cx="60" cy="44" rx="26" ry="9" fill="#fff"/><ellipse cx="78" cy="38" rx="16" ry="9" fill="#fff"/>
@@ -230,12 +233,32 @@
                     <path d="M248 162l-3-7M251 162l1-8M254 162l4-6"/><path d="M312 170l-3-7M315 170l1-8M318 170l4-6"/>
                   </g>
                 </svg>
-                <span class="zzz" aria-hidden="true"><span>z</span><span>z</span><span>Z</span></span>
-                <div class="mini-dog" id="post-dog"></div>
+                  <div class="mini-dog" id="meet-dog"></div>
+                  </div>
+                  <p>They're a cocker spaniel. They're 3 years old and medium sized. A gentle goofball who greets everyone at the door. Loves the park and belly rubs.</p>
+                </div>
+                <span class="meet-pill">1/4</span>
               </div>
-              <div class="post-body">
-                <p class="post-text">Big zoomies after lunch, now napping. <span class="tertiary">45 min ago</span></p>
-                <span class="mood">Happy</span>
+              <div class="meet-card" style="--band:var(--blue)">
+                <div class="meet-band"><h4>Here's the routine</h4><i class="i" data-i="clock"></i></div>
+                <div class="meet-body">
+                  <div class="meet-row"><span class="tile"><span data-color-icon="bowl"></span></span><b>Breakfast</b><span>7:30 AM</span></div><div class="meet-row"><span class="tile"><span data-color-icon="walk"></span></span><b>Walk</b><span>8:00 AM</span></div><div class="meet-row"><span class="tile"><span data-color-icon="pill"></span></span><b>Pill</b><span>8:00 AM</span></div><div class="meet-row"><span class="tile"><span data-color-icon="ball"></span></span><b>Park</b><span>3:30 PM</span></div><div class="meet-row"><span class="tile"><span data-color-icon="bowl"></span></span><b>Dinner</b><span>6:00 PM</span></div>
+                </div>
+                <span class="meet-pill">2/4</span>
+              </div>
+              <div class="meet-card" style="--band:var(--purple)">
+                <div class="meet-band"><h4>The most important stuff</h4><i class="i" data-i="star"></i></div>
+                <div class="meet-body">
+                  <div class="meet-kv"><i class="i" data-i="skull"></i><div><small>Never feed me</small><span>Grapes, raisins, chocolate, onions</span></div></div><div class="meet-kv"><i class="i" data-i="first-aid"></i><div><small>Medical notes</small><span>Allergy pill with breakfast. Sensitive tummy, so no table scraps.</span></div></div><div class="meet-kv"><i class="i" data-i="warning"></i><div><small>Watch out for</small><span>Bolts after squirrels. Keep the leash short near the park.</span></div></div>
+                </div>
+                <span class="meet-pill">3/4</span>
+              </div>
+              <div class="meet-card" style="--band:var(--red)">
+                <div class="meet-band"><h4>If something's wrong</h4><i class="i" data-i="siren"></i></div>
+                <div class="meet-body">
+                  <div class="meet-kv"><i class="i" data-i="phone-ringing"></i><div><small>Vet visits</small><span>Call me first</span></div></div><div class="meet-kv"><i class="i" data-i="cross-box"></i><div><small>Vet</small><span>Elm Street Vets</span></div></div><div class="meet-kv"><i class="i" data-i="phone"></i><div><small>Vet phone</small><span>(555) 201-3344</span></div></div><div class="meet-kv"><i class="i" data-i="siren"></i><div><small>After hours</small><span>City Animal ER, open 24/7</span></div></div>
+                </div>
+                <span class="meet-pill">4/4</span>
               </div>
             </div>
           </div>
@@ -287,7 +310,7 @@
         <p>Marlow shares exactly what each person needs, for exactly as long as they need it.</p>
       </div>
       <div class="trust">
-        <div class="card reveal"><i class="i" data-i="calendar-clock"></i><h3>Access that ends</h3><p>A sitter sees Mochi from their first day and loses access after their last. Add days any time.</p></div>
+        <div class="card reveal"><i class="i" data-i="calendar-clock"></i><h3>Access that ends</h3><p>A sitter sees Mochi from their first day and loses access after their last.</p></div>
         <div class="card reveal"><i class="i" data-i="lock"></i><h3>Codes for chosen people</h3><p>Getting in details have their own permission, separate from the routine.</p></div>
         <div class="card reveal"><i class="i" data-i="shield-check"></i><h3>Notes stay on the phone</h3><p>Scanned care notes are read on the device and never leave it.</p></div>
       </div>
