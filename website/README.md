@@ -16,6 +16,10 @@ Run it locally with `python3 -m http.server 4173 --directory website` and open h
 
 When the app's drawings, icons or colors change, update `js/art.js`, `assets/icons` and the tokens at the top of `css/site.css` to match.
 
+## Share preview
+
+Links to the site unfurl with `assets/share/marlow.mp4` (`og:video`) and `assets/share/marlow.jpg` (`og:image`, for apps that don't play video). Both are recorded from the live hero by `scripts/record-share-video.swift`, so re-record them after changing the hero; its header has the command.
+
 ## Hosting
 
 `.github/workflows/pages.yml` publishes this folder to GitHub Pages on every push to `main` that touches `website/`. Pages has to be switched on once: Settings › Pages › Build and deployment › Source: GitHub Actions.

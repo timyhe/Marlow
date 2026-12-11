@@ -182,7 +182,7 @@ img, svg { display: block; }
   transition: box-shadow var(--move), background-color var(--move);
 }
 .nav.scrolled .nav-bar { box-shadow: var(--shadow); background: color-mix(in srgb, var(--card) 78%, transparent); }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; letter-spacing: -0.02em; color: var(--orange-shade); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; letter-spacing: -0.02em; color: var(--orange); }
 .brand-dog { --src: url(../assets/icons/dog.svg); width: 38px; height: 38px; color: var(--orange); }
 .nav-links { display: flex; gap: 4px; margin-left: auto; }
 .nav-links a {
