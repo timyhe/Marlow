@@ -196,7 +196,7 @@ img, svg { display: block; }
 .nav-links a:hover { background: var(--field); }
 .nav-links a:active { transform: scale(0.96); }
 .nav .btn { margin-left: 8px; }
-@media (max-width: 820px) {
+@media (max-width: 600px) {
   .nav-links { display: none; }
   .nav .btn { margin-left: auto; }
 }
@@ -229,6 +229,14 @@ img, svg { display: block; }
   filter: var(--sticker-shadow);
 }
 .sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Feature cards: a sticker over the top right corner. */
+article.card:has(> .card-sticker) { position: relative; }
+.card-sticker {
+  position: absolute; top: -22px; right: 22px; z-index: 2; width: 72px; height: 72px; pointer-events: none;
+  transform: rotate(var(--r, 0deg)); filter: var(--sticker-shadow);
+}
+.card-sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
+@media (max-width: 720px) { .card-sticker { width: 60px; height: 60px; top: -18px; right: 16px; } }
 @media (max-width: 1000px) { .stickers { --k: 0.82; --z: 0.85; } }
 @media (max-width: 720px) { .stickers { --k: 0.5; --z: 0.6; } }
 .hero-phone .phone { width: 340px; aspect-ratio: auto; }
@@ -300,7 +308,7 @@ img, svg { display: block; }
 .app-fab { width: 62px; height: 62px; border-radius: 50%; background: var(--orange); color: #fff; display: grid; place-items: center; box-shadow: 0 6px 16px rgba(255, 127, 58, 0.35); }
 .app-fab .i { width: 26px; height: 26px; }
 .hero h1 {
-  font-size: clamp(32px, calc(7.4vw - 12px), 80px);
+  font-size: clamp(26px, calc(7.4vw - 18px), 74px);
   font-weight: 800;
   line-height: 0.98;
   letter-spacing: -0.035em;
@@ -314,9 +322,9 @@ img, svg { display: block; }
 .pet-name.pop { animation: pop var(--insert); }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .hero .lede {
-  margin: 22px auto 0;
+  margin: 18px auto 0;
   max-width: 58ch;
-  font-size: clamp(18px, 2vw, 22px);
+  font-size: clamp(16px, calc(2vw - 2px), 20px);
   color: var(--text-2);
   font-weight: 470;
   text-wrap: balance;
@@ -379,6 +387,8 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
   gap: 72px;
   align-items: center;
 }
+/* Scan card: the note and fields sit right after the copy instead of across the card. */
+.split-tight { grid-template-columns: minmax(0, 42ch) minmax(0, 520px); justify-content: start; gap: 56px; }
 @media (max-width: 920px) { .split { grid-template-columns: 1fr; gap: 48px; } }
 
 
@@ -558,7 +568,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 /* MARK: Bento */
 
 .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
-.bento .card { padding: 28px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; min-height: 360px; }
+.bento .card { padding: 28px; display: flex; flex-direction: column; gap: 10px; min-height: 360px; }
 .bento .card > p { color: var(--text-2); font-weight: 470; max-width: 42ch; }
 .span-2 { grid-column: span 2; }
 .span-3 { grid-column: span 3; }
@@ -653,10 +663,10 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
   animation: laser 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 @keyframes laser { 0% { top: -36px; } 70%, 100% { top: 100%; } }
-.fields { display: grid; gap: 8px; }
+.fields { display: grid; gap: 8px; width: min(100%, 204px); justify-self: end; }
 .field { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 14px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
 .field small { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); line-height: 1.2; margin-bottom: -2px; }
-.field span { font-size: 14px; line-height: 1.3; }
+.field span { font-size: 14px; line-height: 1.15; }
 .field-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1); }
 .field-icon svg { width: 22px; height: 22px; }
 .field-icon.no { color: var(--red); }
@@ -666,40 +676,10 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 /* Emergency */
 .vet { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
 .vet .tile { color: var(--red); }
-/* Other contacts stacked behind the vet, peeking out above it. */
-/* Contacts in a stack (after rauno.me/notes/5): the cards are the control.
-   Hovering the top card nudges the next one up as a hint (until the first tap); hovering the
-   peeking strip lifts the next card to show who it is; a tap fades the top card out and it
-   reappears at the back. No sliding, no z-index swaps mid-flight. */
-.vet-stack { position: relative; display: block; width: 100%; height: 94px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.vet-stack .vet {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  background: var(--card); box-shadow: var(--shadow);
-  transform-origin: 50% 0;
-  --y: 0px; --s: 1;
-  transform: translateY(var(--y)) scale(var(--s));
-  transition: transform 450ms cubic-bezier(0.32, 1.25, 0.5, 1), opacity 220ms ease-out, background-color 220ms;
-}
-.vet-stack .vet > * { transition: opacity 180ms; }
-.vet-stack .pos-0 { z-index: 3; }
-.vet-stack .pos-1 { z-index: 2; --y: -12px; --s: 0.94; background: #f1f1f4; }
-.vet-stack .pos-2 { z-index: 1; --y: -24px; --s: 0.88; background: #e9e9ee; }
-.vet-stack .pos-1 > *, .vet-stack .pos-2 > * { opacity: 0; }
-.vet-stack.hint .pos-1 { --y: -18px; }
-.vet-stack.hint .pos-2 { --y: -28px; }
-.vet-stack.peek .pos-1 { --y: -40px; --s: 0.97; background: var(--card); }
-.vet-stack.peek .pos-1 > * { opacity: 1; }
-.vet-stack.peek .pos-2 { --y: -46px; --s: 0.9; }
-.vet-stack .vet.leaving { opacity: 0; --s: 0.96; transition: transform 220ms ease-out, opacity 180ms ease-out; }
-.vet-stack .vet.teleport { transition: none; opacity: 0; }
-.vet-stack:active .pos-0 { --s: 0.98; }
+.vet-list { display: grid; gap: 8px; }
 .tile.red { color: var(--red); }
 .who-lg { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px; }
 .demo-center { margin-block: auto; padding-top: 0; }
-.demo-center .tags { justify-content: center; margin-top: 12px; }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.tag { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 7px; border-radius: 999px; background: var(--red-tint); color: var(--on-red-tint); font-size: 14px; font-weight: 600; }
-.tag .i { width: 16px; height: 16px; }
 
 /* MARK: Trust */
 
@@ -749,8 +729,8 @@ footer { padding: 40px 0 56px; box-shadow: inset 0 0.5px 0 var(--hairline); }
   .laser { display: none; }
   .reveal { opacity: 1; transform: none; }
 }
-.vet-stack .task-text { min-width: 0; }
-.vet-stack .task-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vet-list .task-text { min-width: 0; }
+.vet-list .task-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .post-body .mood { flex: none; }
 .bento .card > h3 + p { margin-top: -8px; }
 .step > h3 + p { margin-top: -4px; }

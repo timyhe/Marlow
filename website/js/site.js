@@ -27,7 +27,7 @@ addEventListener("scroll", onScroll, { passive: true });
 onScroll();
 
 // Pet names cycle in the headline, popping in (scale with opacity), never a plain fade.
-const names = ["Felix", "Mochi", "Biscuit", "Pepper", "Nugget", "Juniper"];
+const names = ["Felix", "Mochi", "Biscuit", "Pepper", "Luna", "Juniper", "Kiki", "Elsie"];
 const petName = $("#pet-name");
 let nameIndex = 0;
 setInterval(() => {
@@ -58,14 +58,24 @@ const stickers = [
   ["bone", 300, 0.05, 76, 12], ["ball", 410, 0.21, 92, -8], ["star", 255, 0.38, 62, -14], ["fish", 385, 0.54, 86, 6],
   ["drop", 270, 0.71, 68, 10], ["rabbit", 415, 0.86, 72, -12],
 ];
-$("#stickers").innerHTML = stickers.map(([name, x, y, size, r], i) => {
-  const edge = (6 * 24) / size; // 6px in the icon's 24-unit space
-  const svg = colorIcon(name)
-    .replace("<defs>", `<defs><filter id="st${i}" x="-50%" y="-50%" width="200%" height="200%"><feMorphology in="SourceAlpha" operator="dilate" radius="${edge}"/><feGaussianBlur stdDeviation="${edge * 0.6}"/><feComponentTransfer result="d"><feFuncA type="linear" slope="24" intercept="-7"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="edge"/><feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`)
-    .replace("</defs>", `</defs><g filter="url(#st${i})">`)
+/** A color icon as a sticker: a 6px white die-cut edge (at `size` px) around the drawing. */
+let stickerId = 0;
+function stickerSvg(name, size) {
+  const id = `st${++stickerId}`, edge = (6 * 24) / size; // 6px in the icon's 24-unit space
+  return colorIcon(name)
+    .replace("<defs>", `<defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feMorphology in="SourceAlpha" operator="dilate" radius="${edge}"/><feGaussianBlur stdDeviation="${edge * 0.6}"/><feComponentTransfer result="d"><feFuncA type="linear" slope="24" intercept="-7"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="edge"/><feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`)
+    .replace("</defs>", `</defs><g filter="url(#${id})">`)
     .replace(/<\/svg>$/, "</g></svg>");
-  return `<span class="sticker" style="--x:${x};--y:${y};--s:${size}px;--r:${r}deg">${svg}</span>`;
-}).join("");
+}
+
+$("#stickers").innerHTML = stickers.map(([name, x, y, size, r]) =>
+  `<span class="sticker" style="--x:${x};--y:${y};--s:${size}px;--r:${r}deg">${stickerSvg(name, size)}</span>`).join("");
+
+// Feature cards: one sticker stuck over each card's top right corner, tilted by `data-tilt`.
+$$("[data-sticker]").forEach((el) => {
+  el.innerHTML = stickerSvg(el.dataset.sticker, 72);
+  el.style.setProperty("--r", `${el.dataset.tilt || 0}deg`);
+});
 
 // MARK: Hero: the Activity screen in code. Complete ticks a task off; it plays itself until someone taps.
 
@@ -155,48 +165,6 @@ $("#claims").addEventListener("click", (e) => {
   status.textContent = on ? `You’re on it · ${time}` : time;
   status.style.color = on ? "var(--orange-text)" : "";
 });
-
-// MARK: Emergency contacts: a stack where the cards are the control (after rauno.me/notes/5).
-
-{
-  const stack = $("#contacts");
-  let cards = [...stack.children];
-  let engaged = false, busy = false;
-  const place = () => cards.forEach((c, i) => { c.classList.remove("pos-0", "pos-1", "pos-2"); c.classList.add(`pos-${Math.min(i, 2)}`); });
-  place();
-
-  // The button's padded area covers the peeking strip too, so the next card answers without precise aim.
-  const canHover = matchMedia("(hover: hover)");
-  stack.addEventListener("mousemove", (e) => {
-    if (!canHover.matches || busy) return;
-    const top = cards[0].getBoundingClientRect();
-    const onPeek = e.clientY < top.top;
-    stack.classList.toggle("peek", onPeek);
-    stack.classList.toggle("hint", !onPeek && !engaged);
-  });
-  stack.addEventListener("mouseleave", () => stack.classList.remove("peek", "hint"));
-
-  stack.addEventListener("click", () => {
-    if (busy) return;
-    busy = true; engaged = true;
-    stack.classList.remove("hint");
-    const leaving = cards[0];
-    leaving.classList.add("leaving");
-    cards = [...cards.slice(1), leaving];
-    // Everyone else moves up a place now; the leaving card fades where it is.
-    cards.slice(0, -1).forEach((c, i) => { c.classList.remove("pos-0", "pos-1", "pos-2"); c.classList.add(`pos-${Math.min(i, 2)}`); });
-    stack.classList.remove("peek");
-    setTimeout(() => {
-      // Then it teleports to the back, unseen, and settles in.
-      leaving.classList.add("teleport");
-      leaving.classList.remove("leaving", "pos-0", "pos-1", "pos-2");
-      leaving.classList.add(`pos-${Math.min(cards.length - 1, 2)}`);
-      void leaving.offsetWidth;
-      leaving.classList.remove("teleport");
-      busy = false;
-    }, 200);
-  });
-}
 
 // MARK: Getting in
 

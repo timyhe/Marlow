@@ -88,6 +88,7 @@
       </div>
       <div class="steps">
         <article class="card step reveal">
+          <span class="card-sticker" data-sticker="pencil" data-tilt="10" aria-hidden="true"></span>
           <span class="step-num">1</span>
           <h3>Make a profile</h3>
           <p>Species, name, photo, routine and vet. It’s mostly taps, and Marlow suggests a starter routine.</p>
@@ -103,6 +104,7 @@
           </div>
         </article>
         <article class="card step reveal">
+          <span class="card-sticker" data-sticker="envelope" data-tilt="-8" aria-hidden="true"></span>
           <span class="step-num">2</span>
           <h3>Invite the crew</h3>
           <p>Add people by phone number. Family can do everything; sitters get the dates and permissions you choose.</p>
@@ -113,6 +115,7 @@
           </div>
         </article>
         <article class="card step reveal">
+          <span class="card-sticker" data-sticker="bell" data-tilt="12" aria-hidden="true"></span>
           <span class="step-num">3</span>
           <h3>Everyone’s in the loop</h3>
           <p>See who did what and what they shared, without a single group text.</p>
@@ -135,6 +138,7 @@
       <div class="bento">
 
         <article class="card span-3 reveal">
+          <span class="card-sticker" data-sticker="hand" data-tilt="-10" aria-hidden="true"></span>
           <h3>“I’ll do it”</h3>
           <p>Claim a task so nobody doubles up on the walk. Everyone sees who’s on it.</p>
           <div class="demo">
@@ -163,6 +167,7 @@
         </article>
 
         <article class="card span-3 reveal">
+          <span class="card-sticker" data-sticker="door-open" data-tilt="8" aria-hidden="true"></span>
           <h3>Getting in</h3>
           <p>The address, how to get in, door codes and Wi‑Fi, shared only with the people you pick.</p>
           <div class="demo">
@@ -177,6 +182,7 @@
         </article>
 
         <article class="card span-2 reveal">
+          <span class="card-sticker" data-sticker="calendar" data-tilt="-9" aria-hidden="true"></span>
           <h3>Sitter dates</h3>
           <p>Access starts on day one and ends after the last.</p>
           <div class="demo">
@@ -189,6 +195,7 @@
         </article>
 
         <article class="card span-2 reveal">
+          <span class="card-sticker" data-sticker="paper-plane" data-tilt="10" aria-hidden="true"></span>
           <h3>Updates</h3>
           <p>Photos, a mood and a note, so the owner can relax.</p>
           <div class="demo">
@@ -223,30 +230,24 @@
         </article>
 
         <article class="card span-2 reveal">
+          <span class="card-sticker" data-sticker="siren" data-tilt="-8" aria-hidden="true"></span>
           <h3>In an emergency</h3>
-          <p>The vet, emergency contacts and what Mochi must never eat.</p>
+          <p>The vet and emergency contacts, a tap away.</p>
           <div class="demo demo-center">
-            <button class="vet-stack" id="contacts" aria-label="Next emergency contact">
+            <div class="vet-list">
               <div class="vet"><span class="tile red"><i class="i" data-i="cross-box"></i></span><div class="task-text"><div class="task-title">Elm Street Vets</div><div class="task-status">Okay to treat Mochi</div></div><span class="icon-btn"><i class="i" data-i="phone"></i></span></div>
               <div class="vet"><span class="tile"><span class="who-lg" style="background:var(--purple)">S</span></span><div class="task-text"><div class="task-title">Sam Rivera</div><div class="task-status">Emergency · (555) 010-4821</div></div><span class="icon-btn"><i class="i" data-i="phone"></i></span></div>
               <div class="vet"><span class="tile red"><i class="i" data-i="siren-fill"></i></span><div class="task-text"><div class="task-title">City Animal ER</div><div class="task-status">24/7 · (555) 010-9900</div></div><span class="icon-btn"><i class="i" data-i="phone"></i></span></div>
-            </button>
-            <div class="tags">
-              <span class="tag"><i class="i" data-i="cross-circle"></i>Grapes</span>
-              <span class="tag"><i class="i" data-i="cross-circle"></i>Raisins</span>
-              <span class="tag"><i class="i" data-i="cross-circle"></i>Chocolate</span>
-              <span class="tag"><i class="i" data-i="cross-circle"></i>Onions</span>
-              <span class="tag"><i class="i" data-i="cross-circle"></i>Garlic</span>
-              <span class="tag"><i class="i" data-i="cross-circle"></i>Xylitol</span>
             </div>
           </div>
         </article>
 
         <article class="card span-6 reveal">
-          <div class="split" style="gap: 40px">
+          <span class="card-sticker" data-sticker="note-sparkle" data-tilt="9" aria-hidden="true"></span>
+          <div class="split split-tight">
             <div>
               <h3>Scan the note on the fridge</h3>
-              <p class="secondary" style="margin-top: 2px; max-width: 42ch">Point the camera at handwritten care notes, or upload a note you’ve already written, and Marlow fills in the routine for you. The note is read on the phone with Apple Intelligence and never uploaded.</p>
+              <p class="secondary" style="margin-top: 2px; max-width: 42ch">Snap a care note, or pick one you already have, and Marlow turns it into the routine. The note never leaves your phone.</p>
             </div>
             <div class="scan" id="scan">
               <div class="note-paper">
@@ -257,7 +258,7 @@
                 <div class="field"><span class="field-icon" data-color-icon="bowl"></span><div><small>Breakfast</small><span>7:30 AM, 1 cup</span></div></div>
                 <div class="field"><span class="field-icon" data-color-icon="pill"></span><div><small>Medication</small><span>8:00 AM, with food</span></div></div>
                 <div class="field"><span class="field-icon no"><i class="i" data-i="cross-circle"></i></span><div><small>Must not eat</small><span>Grapes, chocolate</span></div></div>
-              </div>
+                              </div>
             </div>
           </div>
         </article>
