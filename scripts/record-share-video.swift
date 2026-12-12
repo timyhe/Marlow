@@ -1,6 +1,6 @@
-// Records the website's share video and still: the hero phone and stickers coming in, then tasks getting done.
+// Records the website's share video and still from website/share.html: the dog over a wall of task cards getting done.
 // Serve website/ locally first (cd website && python3 -m http.server 4173), then:
-//   swiftc -O scripts/record-share-video.swift -o /tmp/record-share && /tmp/record-share http://localhost:4173/ website/assets/share/marlow.mp4 website/assets/share/marlow.jpg 6.5 5.0
+//   swiftc -O scripts/record-share-video.swift -o /tmp/record-share && /tmp/record-share "http://localhost:4173/share.html?rec" website/assets/share/marlow.mp4 website/assets/share/marlow.jpg 6.5 5.6
 // usage: record-share <url> <out.mp4> <still.jpg> <seconds> <stillAt>
 import AppKit
 import WebKit
@@ -13,53 +13,10 @@ let stillURL = URL(fileURLWithPath: args[3])
 let duration = Double(args[4]) ?? 6
 let stillAt = Double(args[5]) ?? 4.5
 let W = 1200, H = 630, fps = 30.0
-let zoom: CGFloat = 2, pageW: CGFloat = 1280 * 2, pageH: CGFloat = 1600 * 2
+let zoom: CGFloat = 2, pageW: CGFloat = CGFloat(W) * 2, pageH: CGFloat = CGFloat(H) * 2
 
-let prep = """
-(() => {
-  document.head.insertAdjacentHTML('beforeend', `<style>
-    .nav, .marquee, .hero-copy * { visibility: hidden !important; }
-    body.rec-wait .hero-phone .phone, body.rec-wait .sticker { opacity: 0; }
-    body.rec .hero-phone .phone { animation: rec-phone 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    body.rec .sticker { animation: rec-sticker 520ms linear(0, 0.2 6%, 0.62 18%, 0.92 30%, 1.05 42%, 1.06 50%, 1.02 64%, 0.995 80%, 1) both; }
-    @keyframes rec-phone { from { transform: translateY(140px); opacity: 0; } 40% { opacity: 1; } to { transform: none; opacity: 1; } }
-    @keyframes rec-sticker { from { scale: 0.2; opacity: 0; } 30% { opacity: 1; } to { scale: 1; opacity: 1; } }
-  </style>`);
-  // Stop the page's own loop (a tap does that), then put every task back to not done.
-  const cards = [...document.querySelectorAll('#app-grid .app-card')];
-  cards[0].querySelector('.app-btn').click();
-  cards.forEach((c) => { c.classList.remove('done', 'pop'); c.querySelector('.app-sub').textContent = c.dataset.time; });
-  // Stickers pop on from the phone outwards, top to bottom.
-  [...document.querySelectorAll('.sticker')]
-    .map((s, i) => ({ s, k: parseFloat(s.style.getPropertyValue('--y')) * 10 + Math.abs(parseFloat(s.style.getPropertyValue('--x'))) / 400 }))
-    .sort((a, b) => a.k - b.k)
-    .forEach(({ s }, i) => { s.style.animationDelay = `${380 + i * 70}ms`; });
-  document.body.classList.add('rec-wait');
-  scrollTo(0, 0);
-  const p = document.querySelector('.hero-phone .phone').getBoundingClientRect();
-  return [p.left + p.width / 2, p.top];
-})()
-"""
-let go = """
-(() => {
-  // Frames are stepped by hand: every animation is paused and set to the frame's time, so nothing depends on real time.
-  const btns = [...document.querySelectorAll('#app-grid .app-btn')];
-  const clicks = [2.1, 2.8, 3.5, 4.2].map((t, i) => ({ t, b: btns[i], done: false }));
-  const starts = new Map();
-  let last = 0;
-  document.body.classList.replace('rec-wait', 'rec');
-  window.__frame = (t) => {
-    for (const c of clicks) if (!c.done && c.t <= t) { c.b.click(); c.done = true; last = c.t; }
-    for (const a of document.getAnimations()) {
-      if (!starts.has(a)) starts.set(a, last);
-      a.pause();
-      a.currentTime = Math.max(0, (t - starts.get(a)) * 1000);
-    }
-    return document.body.offsetHeight;
-  };
-  return 1;
-})()
-"""
+// share.html?rec draws the scene and exposes __ready and __frame(t), which sets every animation and the dog's clock to t.
+let prep = "window.__ready && __ready.then(() => 1)"
 
 final class Rec: NSObject, WKNavigationDelegate {
   let web: WKWebView
@@ -74,15 +31,11 @@ final class Rec: NSObject, WKNavigationDelegate {
 
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-      w.evaluateJavaScript(prep) { r, err in
-        guard let a = r as? [Double] else { print("prep failed", err as Any); exit(1) }
-        // The frame: phone centered, its top 56px down; the bottom of the phone runs off the frame.
-        let cw = 960.0, ch = cw * Double(H) / Double(W); let z = Double(zoom); self.rect = CGRect(x: (a[0] - cw / 2) * z, y: (a[1] - 44) * z, width: cw * z, height: ch * z)
-        print("rect", self.rect)
+      w.callAsyncJavaScript("return await (\(prep))", arguments: [:], in: nil, in: .page) { r in
+        guard case .success(let v) = r, (v as? Int) == 1 else { print("scene not ready", r); exit(1) }
+        self.rect = CGRect(x: 0, y: 0, width: pageW, height: pageH)
         self.setUpWriter()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-          w.evaluateJavaScript(go) { _, _ in self.capture() }
-        }
+        self.capture()
       }
     }
   }

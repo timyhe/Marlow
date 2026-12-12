@@ -18,7 +18,7 @@ When the app's drawings, icons or colors change, update `js/art.js`, `assets/ico
 
 ## Share preview
 
-Links to the site unfurl with `assets/share/marlow.mp4` (`og:video`) and `assets/share/marlow.jpg` (`og:image`, for apps that don't play video). Both are recorded from the live hero by `scripts/record-share-video.swift`, so re-record them after changing the hero; its header has the command.
+Links to the site unfurl with `assets/share/marlow.mp4` (`og:video`) and `assets/share/marlow.jpg` (`og:image`, for apps that don't play video). Both are recorded from `share.html` (the dog over a wall of task cards getting done) by `scripts/record-share-video.swift`; its header has the command. Open `share.html` in a browser to watch the scene play, and re-record after changing it, the dog or the task cards.
 
 ## Hosting
 

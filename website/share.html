@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1200">
+  <meta name="robots" content="noindex">
+  <title>Marlow share scene</title>
+  <!-- The 1200×630 scene recorded into assets/share/marlow.mp4 and .jpg by scripts/record-share-video.swift.
+       Open it in a browser to watch it play; ?rec hands the clock to the recorder. -->
+  <link rel="preload" href="assets/fonts/AlloVariable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <style>
+    html, body { margin: 0; background: #f6f6f9; overflow: hidden; }
+    .scene { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #f6f6f9; }
+
+    /* The wall of task cards: staggered columns that run off every edge. */
+    .wall { position: absolute; left: -70px; top: -70px; display: flex; gap: 16px; }
+    .col { display: flex; flex-direction: column; gap: 16px; width: 196px; }
+    .col:nth-child(even) { margin-top: -102px; }
+    .wall .app-card { box-sizing: border-box; animation: card-in 620ms linear(0, 0.22 7%, 0.64 19%, 0.94 31%, 1.04 43%, 1.04 52%, 1.01 66%, 1) both; }
+    @keyframes card-in { from { opacity: 0; scale: 0.82; translate: 0 18px; } 35% { opacity: 1; } to { opacity: 1; scale: 1; translate: 0 0; } }
+
+    /* A soft clearing behind the dog so he reads against the cards. */
+    .glow { position: absolute; left: 50%; top: 50%; width: 640px; height: 620px; translate: -50% -28%; border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(246, 246, 249, 0.92) 30%, rgba(246, 246, 249, 0.6) 62%, rgba(246, 246, 249, 0) 100%); pointer-events: none; }
+
+    .dog-wrap { position: absolute; left: 50%; bottom: -10px; width: 430px; translate: -50% 0; transform-origin: 50% 100%;
+      animation: dog-in 900ms linear(0, 0.2 6%, 0.6 17%, 0.9 28%, 1.04 40%, 1.05 49%, 1.01 63%, 0.995 78%, 1) 180ms both; }
+    @keyframes dog-in { from { opacity: 0; scale: 0.6; translate: -50% 60px; } 25% { opacity: 1; } to { opacity: 1; scale: 1; translate: -50% 0; } }
+    .dog-wrap .mini-dog svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .shadow { position: absolute; left: 50%; bottom: 40px; width: 300px; height: 26px; translate: -50% 0; border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(31, 27, 36, 0.14), rgba(31, 27, 36, 0)); animation: shadow-in 700ms ease-out 260ms both; }
+    @keyframes shadow-in { from { opacity: 0; scale: 0.5; } to { opacity: 1; scale: 1; } }
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <div class="wall" id="wall"></div>
+    <div class="glow"></div>
+    <div class="dog-wrap"><div class="mini-dog" id="dog"></div></div>
+  </div>
+
+  <script>
+    // ?rec: the recorder owns time. The dog's clock and frames come from __frame(t) instead of the real clock.
+    window.REC = new URLSearchParams(location.search).has("rec");
+    if (REC) {
+      window.__clock = 0;
+      window.__rafs = [];
+      performance.now = () => window.__clock * 1000;
+      window.requestAnimationFrame = (cb) => { window.__rafs.push(cb); return window.__rafs.length; };
+      window.cancelAnimationFrame = () => {};
+    }
+  </script>
+  <script type="module">
+    import { SittingDog, paintColorIcons } from "./js/art.js";
+
+    const ICONS = new URL("assets/icons/", location.href).href;
+    const icon = (name) => `<i class="i" style="--src:url(${ICONS}${name}.svg)"></i>`;
+
+    // Seven columns of five cards, read top to bottom; the list repeats to fill them.
+    const tasks = [
+      ["tree", "Morning potty", "7:00 AM"], ["bowl", "Breakfast", "7:30 AM"], ["pill", "Allergy pill", "7:30 AM"],
+      ["walk", "Morning walk", "8:00 AM"], ["drop", "Fresh water", "8:30 AM"], ["comb", "Brush coat", "9:00 AM"],
+      ["ball", "Fetch", "10:00 AM"], ["bone", "Treat", "11:00 AM"], ["tree", "Midday potty", "12:00 PM"],
+      ["walk", "Lunch walk", "12:30 PM"], ["carrot", "Snack", "1:00 PM"], ["ball", "Park time", "3:30 PM"],
+      ["tree", "Afternoon potty", "5:00 PM"], ["bowl", "Dinner", "6:00 PM"], ["heart", "Cuddles", "6:30 PM"],
+      ["walk", "Evening walk", "7:00 PM"], ["drop", "Last water", "7:45 PM"], ["pill", "Joint chew", "8:00 PM"],
+      ["bone", "Dental chew", "8:30 PM"], ["tree", "Bedtime potty", "9:00 PM"], ["house", "Lights out", "9:30 PM"],
+    ];
+    const card = ([ic, title, time]) => `
+      <div class="app-card">
+        <div class="app-card-top"><span class="app-tile"><span data-color-icon="${ic}"></span></span>${icon("info").replace('class="i"', 'class="i app-info"')}</div>
+        <div class="app-title">${title}</div><div class="app-sub">${time}</div>
+        <div class="app-btn"><span class="lbl todo-lbl">Complete</span><span class="lbl done-lbl">${icon("check-circle")}Completed</span></div>
+      </div>`;
+    const wall = document.getElementById("wall");
+    let html = "";
+    for (let c = 0; c < 7; c++) html += `<div class="col">${[0, 1, 2, 3, 4].map((r) => card(tasks[(c * 5 + r * 3) % tasks.length])).join("")}</div>`;
+    wall.innerHTML = html;
+    paintColorIcons(wall);
+    const cards = [...wall.querySelectorAll(".app-card")];
+
+    // Cards come in from the middle outwards; then the visible ones get done one after another, all over the wall.
+    const cx = 600, cy = 315;
+    // Where a card sits in the scene, from layout (the entrance animation's transforms don't count).
+    const box = (el) => { const x = wall.offsetLeft + el.offsetLeft, y = wall.offsetTop + el.offsetTop; return { x, y, r: x + el.offsetWidth, b: y + el.offsetHeight, mx: x + el.offsetWidth / 2, my: y + el.offsetHeight / 2 }; };
+    const dist = (el) => { const r = box(el); return Math.hypot(r.mx - cx, (r.my - cy) * 1.4); };
+    [...cards].sort((a, b) => dist(a) - dist(b)).forEach((el, i) => { el.style.animationDelay = `${i * 32}ms`; });
+    // Cards mostly in frame and not hidden behind the dog.
+    const visible = cards.filter((el) => { const r = box(el); return r.r > 60 && r.x < 1140 && r.b > 70 && r.y < 560 && !(Math.abs(r.mx - cx) < 200 && r.my > 230); });
+    // A fixed shuffle, so every recording is the same.
+    let seed = 7;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const order = visible.map((el) => [rand(), el]).sort((a, b) => a[0] - b[0]).map(([, el]) => el);
+    const events = order.map((el, i) => ({ t: 1.5 + i * (3.3 / order.length), run: () => complete(el) }));
+    const dogEl = document.getElementById("dog");
+    events.push({ t: 4.9, run: () => dogEl.click() }); // a pat at the end: happy eyes, a lick
+    events.sort((a, b) => a.t - b.t);
+
+    function complete(el) {
+      el.classList.add("done");
+      el.querySelector(".app-sub").textContent = "Done";
+      el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+    }
+
+    SittingDog(dogEl);
+
+    if (REC) {
+      // Every animation is paused and set to the frame's time, so nothing depends on real time.
+      const starts = new Map();
+      let next = 0;
+      window.__frame = (t) => {
+        window.__clock = t;
+        let at = null;
+        while (next < events.length && events[next].t <= t) { at = events[next].t; events[next++].run(); }
+        void document.body.offsetHeight;
+        for (const a of document.getAnimations()) {
+          if (!starts.has(a)) starts.set(a, at ?? (t === 0 ? 0 : t));
+          a.pause();
+          a.currentTime = Math.max(0, (t - starts.get(a)) * 1000);
+        }
+        const rafs = window.__rafs.splice(0);
+        rafs.forEach((cb) => cb(t * 1000));
+        return document.body.offsetHeight;
+      };
+      window.__ready = document.fonts.ready.then(() => true);
+    } else {
+      events.forEach((e) => setTimeout(e.run, e.t * 1000));
+      setTimeout(() => location.reload(), 7000);
+    }
+  </script>
+</body>
+</html>

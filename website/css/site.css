@@ -144,6 +144,7 @@ img, svg { display: block; }
 }
 .bubble > [data-color-icon] { width: 66%; height: 66%; }
 .bubble > [data-color-icon] svg { width: 100%; height: 100%; }
+.bubble > .dog-head { display: block; width: 74%; height: 74%; }
 
 .tile {
   display: grid;

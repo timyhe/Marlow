@@ -44,7 +44,7 @@ setInterval(() => {
 const pets = [["dog", "Dogs"], ["cat", "Cats"], ["rabbit", "Rabbits"], ["bird", "Birds"], ["fish", "Fish"], ["tortoise", "Tortoises"],
   ["bowl", "Meals"], ["walk", "Walks"], ["pill", "Medication"], ["litter", "Litter"], ["comb", "Grooming"], ["ball", "Play"], ["drop", "Water"], ["bone", "Treats"]];
 const chip = ([name, label]) => name === "dog"
-  ? `<span class="chip"><span class="bubble" style="color:var(--orange)">${icon("dog-fill")}</span>${label}</span>`
+  ? `<span class="chip"><span class="bubble"><img class="dog-head" src="assets/dog-head.svg" alt=""></span>${label}</span>`
   : `<span class="chip"><span class="bubble"><span data-color-icon="${name}"></span></span>${label}</span>`;
 $("#marquee").innerHTML = (pets.map(chip).join("")).repeat(2);
 $$("#marquee .bubble .i").forEach((i) => { i.style.width = i.style.height = "24px"; });
