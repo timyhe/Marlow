@@ -430,8 +430,22 @@ $("#claims").addEventListener("click", (e) => {
   if (!btn) return;
   const on = btn.classList.toggle("on");
   btn.textContent = on ? "You’re on it" : "I’ll do it";
-  // The time stays as it is; Sam's avatar on the tile shows the claim instead.
-  btn.closest(".claim-card").classList.toggle("mine", on);
+  // The time stays as it is; Sam's avatar on the tile shows the claim instead. The badge is created
+  // here rather than shipped in the HTML, so it can never appear unclaimed (a cached HTML/CSS pair
+  // used to show it by default), and `data-time` stays put for older cached copies of this script.
+  const tile = btn.closest(".claim-card").querySelector(".tile");
+  tile.querySelector(".claim-who")?.remove();
+  tile.classList.toggle("has-badge", on);
+  if (on) {
+    const who = document.createElement("span");
+    who.className = "who claim-who";
+    who.style.background = "var(--purple)";
+    who.setAttribute("aria-hidden", "true");
+    who.textContent = "S";
+    tile.appendChild(who);
+    void who.offsetWidth; // Commit the hidden start state, then pop in.
+    who.classList.add("in");
+  }
 });
 
 // MARK: Getting in

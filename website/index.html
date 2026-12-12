@@ -29,8 +29,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap">
-  <link rel="stylesheet" href="css/site.css">
-  <script type="module" src="js/site.js"></script>
+  <link rel="stylesheet" href="css/site.css?v=2">
+  <script type="module" src="js/site.js?v=2"></script>
 </head>
 <body>
 
@@ -166,22 +166,22 @@
           <p>Claim a task so nobody doubles up on the walk. Everyone sees who’s on it.</p>
           <div class="demo">
             <div class="claim-list" id="claims">
-              <div class="claim-card claimed">
+              <div class="claim-card claimed" data-time="7:00 AM">
                 <span class="tile has-badge"><span data-color-icon="walk"></span><span class="who" style="background:var(--teal)">A</span></span>
                 <div class="task-text"><div class="task-title">Morning walk</div><div class="task-status">Alex is on it · 7:00 AM</div></div>
               </div>
-              <div class="claim-card">
-                <span class="tile has-badge"><span data-color-icon="walk"></span><span class="who claim-who" style="background:var(--purple)" aria-hidden="true">S</span></span>
+              <div class="claim-card" data-time="5:30 PM">
+                <span class="tile"><span data-color-icon="walk"></span></span>
                 <div class="task-text"><div class="task-title">Evening walk</div><div class="task-status">5:30 PM</div></div>
                 <button class="btn btn-secondary btn-sm claim-btn">I’ll do it</button>
               </div>
-              <div class="claim-card">
-                <span class="tile has-badge"><span data-color-icon="bowl"></span><span class="who claim-who" style="background:var(--purple)" aria-hidden="true">S</span></span>
+              <div class="claim-card" data-time="6:00 PM">
+                <span class="tile"><span data-color-icon="bowl"></span></span>
                 <div class="task-text"><div class="task-title">Dinner</div><div class="task-status">6:00 PM</div></div>
                 <button class="btn btn-secondary btn-sm claim-btn">I’ll do it</button>
               </div>
-              <div class="claim-card">
-                <span class="tile has-badge"><span data-color-icon="pill"></span><span class="who claim-who" style="background:var(--purple)" aria-hidden="true">S</span></span>
+              <div class="claim-card" data-time="8:00 PM">
+                <span class="tile"><span data-color-icon="pill"></span></span>
                 <div class="task-text"><div class="task-title">Evening pill</div><div class="task-status">8:00 PM</div></div>
                 <button class="btn btn-secondary btn-sm claim-btn">I’ll do it</button>
               </div>

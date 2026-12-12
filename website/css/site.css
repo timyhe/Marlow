@@ -94,7 +94,9 @@ img, svg { display: block; }
 /* Fixed strips painting the areas behind mobile Safari's top and bottom chrome with the
    colors adjacent to them in the page, so the chrome blends into the page as it scrolls.
    They live directly under <body> (no transformed ancestor, or `fixed` would anchor to it),
-   cover only the safe-area sliver, and never take pointers or layout space. */
+   cover only the safe-area sliver, and never take pointers or layout space. The element itself
+   carries the background (not just ::after): Mobile Safari derives its chrome tint from the
+   strip element's background, and a pseudo-element-only paint leaves that tint frozen. */
 .edge-top, .edge-bottom {
   position: fixed;
   left: 0;
@@ -103,8 +105,8 @@ img, svg { display: block; }
   z-index: 40;
   pointer-events: none;
 }
-.edge-top { top: 0; height: max(12px, env(safe-area-inset-top)); }
-.edge-bottom { bottom: 0; height: max(12px, env(safe-area-inset-bottom)); }
+.edge-top { top: 0; height: max(12px, env(safe-area-inset-top)); background: var(--edge-top-background); }
+.edge-bottom { bottom: 0; height: max(12px, env(safe-area-inset-bottom)); background: var(--edge-bottom-background); }
 .edge-top::after, .edge-bottom::after {
   content: "";
   display: block;
@@ -652,9 +654,11 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .claim-card { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 24px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
 .claim-btn { margin-left: auto; }
 .claim-btn.on { background: var(--orange-tint); color: var(--orange-text); }
-/* Claimed by you (Sam): the purple S pops in on the tile's bottom-right corner, like Alex's badge above. */
+/* Claimed by you (Sam): site.js adds the purple S to the tile's bottom-right corner (like Alex's badge
+   above) and pops it in with .in. It only exists in the DOM while claimed, so nothing shows by default
+   even if a stale stylesheet is cached. */
 .claim-who { opacity: 0; transform: scale(0.6); transform-origin: bottom right; transition: opacity var(--move), transform var(--move); }
-.claim-card.mine .claim-who { opacity: 1; transform: none; }
+.claim-who.in { opacity: 1; transform: none; }
 
 /* Getting in */
 .kv { display: grid; gap: 0; border-radius: 20px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
