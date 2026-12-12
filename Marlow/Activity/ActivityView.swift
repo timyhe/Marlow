@@ -7,6 +7,12 @@ struct CompletionToast: Identifiable, Equatable {
     let day: LocalDate
 }
 
+/// What restarts the completion toast's timer: a new toast, or letting go of a drag.
+private struct ToastTimer: Equatable {
+    var toast: CompletionToast?
+    var isDragging: Bool
+}
+
 /// What restarts the welcome toast's timer: a new pet, or the app coming back to the foreground.
 private struct WelcomeTimer: Equatable {
     let petID: PetID?
@@ -18,6 +24,7 @@ private struct WelcomeTimer: Equatable {
 struct ActivityView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
 
     @State private var showNotifications = false
     @State private var detailTask: CareTask?
@@ -275,7 +282,15 @@ struct ActivityView: View {
                            value: welcomePet?.id)
             }
           }
-            // The toast carries an action, so it stays until dismissed or the day changes.
+            // Gone after 5 seconds: its action is also on the task itself. Held while dragged
+            // (the timer starts over on release) and for VoiceOver, which needs time to reach the button.
+            .task(id: ToastTimer(toast: toast, isDragging: toastDrag != 0)) {
+                guard toast != nil, toastDrag == 0, !voiceOverOn else { return }
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+                withAnimation(toastExit) { toast = nil }
+            }
+            // Also leaves when the day changes.
             // Animated so it leaves by the bottom edge, like the dismiss button, instead of vanishing.
             .onChange(of: store.selectedDate) { withAnimation(toastExit) { toast = nil } }
             .onChange(of: store.useNewActivityHeader) { store.activityCalendarOpen = false }
@@ -912,7 +927,7 @@ extension ActivityView {
             HStack(spacing: 12) {
                 PetAvatar(pet: pet, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Welcome, \(pet.name)! 🎉")
+                    Text("Welcome, \(pet.name)!")
                         .font(.marlow(.callout, .semibold))
                         .lineLimit(1)
                     Text(welcomeDetail(for: pet))

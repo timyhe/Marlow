@@ -122,10 +122,11 @@ img, svg { display: block; }
 .btn-secondary { background: var(--field); color: var(--control-ink); }
 .btn-secondary:hover { background: color-mix(in srgb, var(--field), var(--ink) 5%); }
 .btn-sm { --h: 40px; padding: 0 18px; font-size: 15px; }
-.btn-soon, .btn-soon:hover { cursor: default; background: var(--orange); }
+/* Half the vertical padding of a regular button (about 7.5px a side) around a larger Apple mark. */
+.btn-soon, .btn-soon:hover { --h: 42px; cursor: default; background: var(--orange); }
 .btn-soon:active { transform: none; }
 /* The Apple mark, drawn on the button's 24-unit icon grid, nudged up to sit on the text's cap height. */
-.btn .apple { width: 1.3em; height: 1.3em; flex: none; fill: currentColor; margin-top: -0.15em; }
+.btn .apple { width: 1.6em; height: 1.6em; flex: none; fill: currentColor; margin: -0.2em -2px 0 -4px; }
 
 .press { transition: transform var(--press); -webkit-tap-highlight-color: transparent; }
 
@@ -698,7 +699,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .meet-band { position: relative; display: flex; align-items: center; gap: 10px; margin: 8px; padding: 11px 12px 11px 14px; border-radius: 18px; background: var(--band); color: #fff; overflow: hidden; }
 .meet-band h4 { flex: 1; margin: 0; font-size: 17px; font-weight: 750; line-height: 1.2; letter-spacing: -0.01em; }
 .meet-body { display: grid; gap: 9px; align-content: start; padding: 2px 14px 14px; }
-.meet-body p { font-size: 14px; line-height: 1.35; }
+.meet-body p { font-size: 14px; line-height: 1.35; color: var(--text-2); font-weight: 470; }
 .meet-body .meet-more { color: var(--text-2); font-weight: 470; }
 .meet-pill { flex: none; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.24); color: #fff; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .meet-photo { position: relative; aspect-ratio: 2.6 / 1; border-radius: 16px; overflow: hidden; background: #DDF0FF; display: grid; place-items: end center; }
