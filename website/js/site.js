@@ -38,8 +38,11 @@ onScroll();
 {
   const rootEl = document.documentElement;
   const meta = document.querySelector('meta[name="theme-color"]');
-  const edgeTopEl = $(".edge-top"), edgeBottomEl = $(".edge-bottom");
-  if (edgeTopEl && edgeBottomEl) {
+  // Only a top strip: a fixed element on the bottom edge makes Safari paint a solid band behind
+  // its floating toolbar. Without one the page shows through the toolbar glass; the bottom color
+  // still goes to <body> for the overscroll area.
+  const edgeTopEl = $(".edge-top");
+  if (edgeTopEl) {
     const saved = {
       topVar: rootEl.style.getPropertyValue("--edge-top-background"),
       bottomVar: rootEl.style.getPropertyValue("--edge-bottom-background"),
@@ -172,7 +175,7 @@ onScroll();
       // canvas under everything, so they are skipped in favor of `base` above.
       for (const el of [...stack].reverse()) {
         if (!el || el === rootEl || el === document.body) continue;
-        if (el.closest?.(".edge-top, .edge-bottom, .nav")) continue;
+        if (el.closest?.(".edge-top, .nav")) continue;
         const rect = el.getBoundingClientRect?.();
         if (!rect || !rect.width || !rect.height) continue;
         const style = getComputedStyle(el);
@@ -208,13 +211,13 @@ onScroll();
       // Sample through the middle of each strip itself, wherever the layout viewport puts it
       // (Safari's toolbar growing and shrinking moves the visual viewport, not the strips).
       const topRect = edgeTopEl.getBoundingClientRect();
-      const bottomRect = edgeBottomEl.getBoundingClientRect();
       const width = topRect.width || innerWidth;
       const topY = clamp(topRect.top + (topRect.height || 12) / 2, 0, Math.max(0, innerHeight - 1));
-      const bottomY = clamp(bottomRect.top + (bottomRect.height || 12) / 2, 0, Math.max(0, innerHeight - 1));
+      const bottomY = Math.max(0, innerHeight - 6);
       return { top: sampleEdge(topY, width), bottom: sampleEdge(bottomY, width) };
     }
 
+    const plainTop = formatColor(parseColor(baseColor) || [255, 255, 255, 1]);
     let active = false, frame = 0, lastPalette = null;
     function applyPalette(palette) {
       if (!palette.top || !palette.bottom) return;
@@ -225,6 +228,9 @@ onScroll();
       rootEl.style.background = palette.top;
       document.body.style.background = palette.bottom;
       meta?.setAttribute("content", palette.top);
+      // Past the hero's wash the top edge is plain page white: drop the strip so Safari stops
+      // painting a solid band behind the status bar and the page scrolls through under it.
+      edgeTopEl.hidden = palette.top === plainTop;
     }
     function update() { applyPalette(currentPalette()); }
     function updateSoon() {
@@ -265,6 +271,7 @@ onScroll();
     }
     function stop() {
       active = false;
+      edgeTopEl.hidden = false;
       removeListeners();
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
       lastPalette = null;
