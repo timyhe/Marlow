@@ -28,7 +28,7 @@ onScroll();
 
 // Pet names cycle in the headline, popping in (scale with opacity), never a plain fade.
 // Each name has its own pet head sticker beside it, popping in with the name.
-const names = [["Max", "dog-orange", -8], ["Mochi", "cat", 7], ["Felix", "dog-shiba", -6], ["Pepper", "rabbit", 8],
+const names = [["Max", "dog-orange", -8], ["Milo", "cat", 7], ["Felix", "dog-shiba", -6], ["Pepper", "rabbit", 8],
   ["Luna", "dog-black", -7], ["Juniper", "dog-chocolate", 6], ["Kiki", "cat-black", -8]];
 const petName = $("#pet-name"), petSticker = $("#pet-sticker");
 let nameIndex = 0;
