@@ -19,7 +19,11 @@ final class Backend: Sendable {
             db: .init(decoder: .database),
             // The stored session is used right away, so a signed-in launch never flashes the
             // welcome screen; an expired one is refreshed, or signed out if that fails.
-            auth: .init(emitLocalSessionAsInitialSession: true)
+            // Kept where the widget can read it too (see SessionStorage).
+            // The widget refreshes only when a request needs it, never on a timer of its own.
+            auth: .init(storage: SessionStorage(),
+                        autoRefreshToken: !Bundle.main.bundlePath.hasSuffix(".appex"),
+                        emitLocalSessionAsInitialSession: true)
         )
     )
 
@@ -120,6 +124,21 @@ final class Backend: Sendable {
             }
         }
     }
+
+    /// What the widget shows: your pets, their routines and today's completions. Lighter than
+    /// `snapshot`, since a widget has little time and memory.
+    func widgetSnapshot(occurrencesSince since: LocalDate) async throws -> (pets: [Pet], tasks: [CareTask], occurrences: [TaskOccurrence]) {
+        try await run {
+            async let pets: [Pet] = client.from("pets").select().order("created_at").execute().value
+            async let tasks: [CareTask] = client.from("care_tasks").select().is("deleted_at", value: nil).execute().value
+            async let occurrences: [TaskOccurrence] = client.from("task_occurrences").select()
+                .gte("day", value: since.description).execute().value
+            return try await (pets, tasks, occurrences)
+        }
+    }
+
+    /// Whether a session is stored, without loading anything.
+    var isSignedIn: Bool { client.auth.currentSession != nil }
 
     // MARK: Writes: you
 

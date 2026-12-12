@@ -222,70 +222,6 @@ extension HomeAccess {
 // MARK: - Tasks
 
 extension TaskKind {
-    static let choices: [TaskKind] = [.food, .water, .medication, .bathroom, .walk, .play, .litter, .treat, .grooming, .custom]
-
-    var label: String {
-        switch self {
-        case .food: "Food"
-        case .water: "Water"
-        case .medication: "Meds"
-        case .bathroom: "Potty"
-        case .walk: "Walk"
-        case .play: "Play"
-        case .litter: "Litter"
-        case .treat: "Treat"
-        case .grooming: "Groom"
-        case .custom, .unknown: "Other"
-        }
-    }
-
-    var defaultTitle: String {
-        switch self {
-        case .food: "Feed"
-        case .water: "Fresh water"
-        case .medication: "Medication"
-        case .bathroom: "Potty break"
-        case .walk: "Walk"
-        case .play: "Play time"
-        case .litter: "Scoop litter"
-        case .treat: "Treats"
-        case .grooming: "Brushing"
-        case .custom, .unknown: "Task"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .food: "bowl"
-        case .water: "drop"
-        case .medication: "pill"
-        case .bathroom: "tree"
-        case .walk: "walk"
-        case .play: "ball"
-        case .litter: "litter"
-        case .treat: "bone"
-        case .grooming: "comb"
-        case .custom, .unknown: "star"
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .food: .foodBrown
-        case .water: MarlowPalette.blue
-        case .medication: MarlowPalette.rose
-        case .bathroom: MarlowPalette.mustard
-        case .walk: MarlowPalette.green
-        case .play: MarlowPalette.purple
-        case .litter: MarlowPalette.teal
-        case .treat: MarlowPalette.pink
-        case .grooming: MarlowPalette.periwinkle
-        case .custom, .unknown: Color(.systemGray)
-        }
-    }
-}
-
-extension TaskKind {
     /// One-tap answers a caretaker can attach when completing.
     var quickOptions: [String] {
         switch self {
@@ -415,11 +351,7 @@ extension Person {
 
 // MARK: - Sitters
 
-/// The days a sitter looks after a pet, first and last included.
-struct Stay: Hashable {
-    var start: LocalDate
-    var end: LocalDate
-
+extension Stay {
     static var `default`: Stay {
         Stay(start: Pet.day(for: Date()), end: Pet.day(for: Date().adding(days: 3)))
     }
@@ -427,17 +359,6 @@ struct Stay: Hashable {
     func contains(_ day: Date) -> Bool { start <= Pet.day(for: day) && Pet.day(for: day) <= end }
 
     var summary: String { start == end ? start.date.shortDay : "\(start.date.shortDay) – \(end.date.shortDay)" }
-}
-
-/// A sitter's dates, what they're asked to do, and what they may see and change.
-struct SitterTerms: Equatable {
-    /// Nil when they help with no end date.
-    var stay: Stay?
-    var notifyOnComplete = true
-    var photoFrequency: PhotoFrequency = .daily
-    var checkInOut = false
-    var canEditTasks = false
-    var seesHome = true
 }
 
 extension PetRelation {
