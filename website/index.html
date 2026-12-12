@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Marlow: your pet's routine, with everyone who helps</title>
   <meta name="description" content="Marlow keeps a pet's day in one place: meals, walks, pills and check-ins, shared live with family, sitters and neighbors.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#ffe5d8">
   <meta name="color-scheme" content="light">
   <meta property="og:title" content="Marlow">
   <meta property="og:description" content="Your pet's routine, with everyone who helps.">
@@ -33,6 +33,9 @@
   <script type="module" src="js/site.js"></script>
 </head>
 <body>
+
+<div class="edge-top" aria-hidden="true"></div>
+<div class="edge-bottom" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
   <div class="nav-bar">
@@ -163,22 +166,22 @@
           <p>Claim a task so nobody doubles up on the walk. Everyone sees who’s on it.</p>
           <div class="demo">
             <div class="claim-list" id="claims">
-              <div class="claim-card claimed" data-time="7:00 AM">
+              <div class="claim-card claimed">
                 <span class="tile has-badge"><span data-color-icon="walk"></span><span class="who" style="background:var(--teal)">A</span></span>
                 <div class="task-text"><div class="task-title">Morning walk</div><div class="task-status">Alex is on it · 7:00 AM</div></div>
               </div>
-              <div class="claim-card" data-time="5:30 PM">
-                <span class="tile"><span data-color-icon="walk"></span></span>
+              <div class="claim-card">
+                <span class="tile has-badge"><span data-color-icon="walk"></span><span class="who claim-who" style="background:var(--purple)" aria-hidden="true">S</span></span>
                 <div class="task-text"><div class="task-title">Evening walk</div><div class="task-status">5:30 PM</div></div>
                 <button class="btn btn-secondary btn-sm claim-btn">I’ll do it</button>
               </div>
-              <div class="claim-card" data-time="6:00 PM">
-                <span class="tile"><span data-color-icon="bowl"></span></span>
+              <div class="claim-card">
+                <span class="tile has-badge"><span data-color-icon="bowl"></span><span class="who claim-who" style="background:var(--purple)" aria-hidden="true">S</span></span>
                 <div class="task-text"><div class="task-title">Dinner</div><div class="task-status">6:00 PM</div></div>
                 <button class="btn btn-secondary btn-sm claim-btn">I’ll do it</button>
               </div>
-              <div class="claim-card" data-time="8:00 PM">
-                <span class="tile"><span data-color-icon="pill"></span></span>
+              <div class="claim-card">
+                <span class="tile has-badge"><span data-color-icon="pill"></span><span class="who claim-who" style="background:var(--purple)" aria-hidden="true">S</span></span>
                 <div class="task-text"><div class="task-title">Evening pill</div><div class="task-status">8:00 PM</div></div>
                 <button class="btn btn-secondary btn-sm claim-btn">I’ll do it</button>
               </div>
@@ -261,13 +264,13 @@
                 </svg>
                   <div class="mini-dog" id="meet-dog"></div>
                   </div>
-                  <p>A 3-year-old cocker spaniel and a gentle goofball who greets everyone at the door.</p>
+                  <p>A 3-year-old cocker spaniel and a gentle soul who greets everyone at the door.</p>
                 </div>
               </div>
               <div class="meet-card" style="--band:var(--blue)">
                 <div class="meet-band"><h4>Here's the routine</h4><span class="meet-pill">2/4</span></div>
                 <div class="meet-body">
-                  <div class="meet-row"><span class="tile"><span data-color-icon="bowl"></span></span><b>Breakfast</b><span>7:30 AM</span></div><div class="meet-row"><span class="tile"><span data-color-icon="walk"></span></span><b>Walk</b><span>8:00 AM</span></div><div class="meet-row"><span class="tile"><span data-color-icon="bowl"></span></span><b>Dinner</b><span>6:00 PM</span></div><p class="meet-more">and 2 more</p>
+                  <div class="meet-row"><span class="tile"><span data-color-icon="bowl"></span></span><b>Breakfast</b><span>7:30 AM</span></div><div class="meet-row"><span class="tile"><span data-color-icon="walk"></span></span><b>Walk</b><span>8:00 AM</span></div><div class="meet-row"><span class="tile"><span data-color-icon="tree"></span></span><b>Afternoon potty</b><span>2:00 PM</span></div><div class="meet-row"><span class="tile"><span data-color-icon="bowl"></span></span><b>Dinner</b><span>6:00 PM</span></div>
                 </div>
               </div>
               <div class="meet-card" style="--band:var(--purple)">

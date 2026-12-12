@@ -26,6 +26,266 @@ const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8);
 addEventListener("scroll", onScroll, { passive: true });
 onScroll();
 
+// MARK: Safari chrome colors: the fixed edge strips, <html>/<body> and theme-color, from one sampled palette.
+//
+// The palette is the page color visible at the middle of each strip (sampled at the corners and
+// the center, majority wins, so a stray card or sticker never paints the chrome). It is calculated
+// once per update and the same two values are applied to the variables behind the strips, the
+// document backgrounds and the theme-color meta, in sync. Sampling composites the backgrounds
+// (gradients evaluated at the sample point) over the page's static base color, never over the
+// current body color, so re-sampling cannot drift. <html>/<body> inline styles and the meta are
+// saved on entry and restored on pagehide (bfcache-safe: pageshow starts it again).
+{
+  const rootEl = document.documentElement;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const edgeTopEl = $(".edge-top"), edgeBottomEl = $(".edge-bottom");
+  if (edgeTopEl && edgeBottomEl) {
+    const saved = {
+      topVar: rootEl.style.getPropertyValue("--edge-top-background"),
+      bottomVar: rootEl.style.getPropertyValue("--edge-bottom-background"),
+      htmlBackground: rootEl.style.background,
+      bodyBackground: document.body.style.background,
+      meta: meta?.getAttribute("content") ?? null,
+    };
+    const baseColor = getComputedStyle(rootEl).getPropertyValue("--edge-bottom-background").trim() || "#ffffff";
+    let colorCtx = null;
+    try { colorCtx = document.createElement("canvas").getContext("2d"); } catch { colorCtx = null; }
+
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+    function parseColor(value) {
+      if (!value) return null;
+      const v = String(value).trim().toLowerCase();
+      if (v === "transparent") return [0, 0, 0, 0];
+      if (v.startsWith("#")) {
+        let h = v.slice(1);
+        if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
+        if (h.length === 6 || h.length === 8) {
+          const n = parseInt(h, 16);
+          return h.length === 6
+            ? [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]
+            : [(n >> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, (n & 255) / 255];
+        }
+        return null;
+      }
+      const m = v.match(/^rgba?\(([^)]+)\)$/);
+      if (m) {
+        const parts = m[1].split(/[\s,/]+/).filter(Boolean).map((t) => t.endsWith("%") ? parseFloat(t) : Number(t));
+        const pct = m[1].split(/[\s,/]+/).filter(Boolean).map((t) => t.endsWith("%"));
+        if (parts.length >= 3) {
+          const chan = (i) => clamp(Math.round(pct[i] ? (parts[i] / 100) * 255 : parts[i]), 0, 255);
+          return [chan(0), chan(1), chan(2), parts.length > 3 ? clamp(pct[3] ? parts[3] / 100 : parts[3], 0, 1) : 1];
+        }
+        return null;
+      }
+      if (colorCtx) {
+        const before = colorCtx.fillStyle;
+        colorCtx.fillStyle = v;
+        const normalized = colorCtx.fillStyle;
+        colorCtx.fillStyle = before;
+        if (normalized && normalized !== v && normalized !== before) return parseColor(normalized);
+      }
+      return null;
+    }
+
+    function formatColor([r, g, b, a]) {
+      const chan = (v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0");
+      const alpha = clamp(a, 0, 1);
+      return alpha >= 0.999 ? `#${chan(r)}${chan(g)}${chan(b)}` : `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${Math.round(alpha * 1000) / 1000})`;
+    }
+
+    // `top` painted over `bottom`, both [r, g, b, a].
+    function over(top, bottom) {
+      const a = top[3] + bottom[3] * (1 - top[3]);
+      if (a <= 0) return [0, 0, 0, 0];
+      return [0, 1, 2].map((i) => (top[i] * top[3] + bottom[i] * bottom[3] * (1 - top[3])) / a).concat(a);
+    }
+
+    function splitTopLevel(value) {
+      const parts = [];
+      let depth = 0, start = 0;
+      for (let i = 0; i < value.length; i++) {
+        if (value[i] === "(") depth++;
+        else if (value[i] === ")") depth--;
+        else if (value[i] === "," && depth === 0) { parts.push(value.slice(start, i)); start = i + 1; }
+      }
+      parts.push(value.slice(start));
+      return parts;
+    }
+
+    function gradientColorAt(layer, rect, x, y) {
+      const m = layer.match(/^linear-gradient\((.*)\)$/s);
+      if (!m) return null;
+      const parts = splitTopLevel(m[1]).map((p) => p.trim()).filter(Boolean);
+      const byWords = { "to top": 0, "to right": 90, "to bottom": 180, "to left": 270, "to top right": 45, "to bottom right": 135, "to bottom left": 225, "to top left": 315 };
+      let angle = 180, stopsAt = 0;
+      const first = parts[0]?.toLowerCase();
+      if (first in byWords) { angle = byWords[first]; stopsAt = 1; }
+      else if (/^-?[\d.]+deg$/.test(first)) { angle = parseFloat(first); stopsAt = 1; }
+      const rad = (angle * Math.PI) / 180, dx = Math.sin(rad), dy = -Math.cos(rad);
+      const length = Math.abs(rect.width * dx) + Math.abs(rect.height * dy);
+      if (!length) return null;
+      const t = clamp(0.5 + (((x - (rect.left + rect.width / 2)) * dx) + ((y - (rect.top + rect.height / 2)) * dy)) / length, 0, 1);
+      const stops = [];
+      for (const part of parts.slice(stopsAt)) {
+        const sm = part.match(/^(rgba?\([^)]+\)|#[0-9a-f]+|[a-z]+)(.*)$/is);
+        if (!sm) continue;
+        const color = parseColor(sm[1]);
+        if (!color) continue;
+        const posToken = sm[2].trim().split(/\s+/)[0];
+        let pos;
+        if (posToken?.endsWith("%")) pos = parseFloat(posToken) / 100;
+        else if (posToken?.endsWith("px")) pos = parseFloat(posToken) / length;
+        else if (posToken && !Number.isNaN(Number(posToken))) pos = Number(posToken) / length;
+        stops.push({ color, pos });
+      }
+      if (!stops.length) return null;
+      if (stops[0].pos === undefined) stops[0].pos = 0;
+      if (stops.at(-1).pos === undefined) stops.at(-1).pos = 1;
+      for (let i = 1; i < stops.length - 1; i++) {
+        if (stops[i].pos === undefined) {
+          let j = i + 1;
+          while (stops[j].pos === undefined) j++;
+          for (let k = i; k < j; k++) stops[k].pos = stops[i - 1].pos + ((stops[j].pos - stops[i - 1].pos) * (k - i + 1)) / (j - i + 1);
+          i = j - 1;
+        }
+      }
+      for (let i = 1; i < stops.length; i++) stops[i].pos = Math.max(stops[i].pos, stops[i - 1].pos);
+      if (t <= stops[0].pos) return stops[0].color;
+      if (t >= stops.at(-1).pos) return stops.at(-1).color;
+      for (let i = 1; i < stops.length; i++) {
+        if (t <= stops[i].pos) {
+          const a = stops[i - 1], b = stops[i], span = b.pos - a.pos, f = span ? (t - a.pos) / span : 0;
+          return a.color.map((v, c) => v + (b.color[c] - v) * f);
+        }
+      }
+      return stops.at(-1).color;
+    }
+
+    function effectiveColorAt(x, y) {
+      const base = parseColor(baseColor) || [255, 255, 255, 1];
+      if (typeof document.elementsFromPoint !== "function") return base;
+      let stack;
+      try { stack = document.elementsFromPoint(x, y); } catch { return base; }
+      let acc = base;
+      // Paint order is the reverse of the hit-test order; <html>/<body> are the static
+      // canvas under everything, so they are skipped in favor of `base` above.
+      for (const el of [...stack].reverse()) {
+        if (!el || el === rootEl || el === document.body) continue;
+        if (el.closest?.(".edge-top, .edge-bottom, .nav")) continue;
+        const rect = el.getBoundingClientRect?.();
+        if (!rect || !rect.width || !rect.height) continue;
+        const style = getComputedStyle(el);
+        if (style.visibility === "hidden") continue;
+        const opacityValue = Number(style.opacity);
+        const opacity = clamp(Number.isNaN(opacityValue) ? 1 : opacityValue, 0, 1);
+        const paint = (color) => { if (color) acc = over([color[0], color[1], color[2], color[3] * opacity], acc); };
+        paint(parseColor(style.backgroundColor));
+        if (style.backgroundImage && style.backgroundImage !== "none") {
+          // Declared layers paint first-on-top, so the last declared goes down first.
+          for (const layer of splitTopLevel(style.backgroundImage).reverse()) {
+            paint(gradientColorAt(layer.trim(), rect, x, y));
+          }
+        }
+      }
+      return acc;
+    }
+
+    function sampleEdge(y, width) {
+      const xs = [...new Set([6, Math.floor(width / 2), Math.max(0, width - 7)])];
+      const counts = new Map();
+      for (const x of xs) {
+        const color = formatColor(effectiveColorAt(clamp(x, 0, Math.max(0, width - 1)), y));
+        counts.set(color, (counts.get(color) || 0) + 1);
+      }
+      let best = null, bestCount = 0;
+      for (const [color, count] of counts) if (count > bestCount) { best = color; bestCount = count; }
+      return best;
+    }
+
+    // One palette for every target, calculated once per update.
+    function currentPalette() {
+      // Sample through the middle of each strip itself, wherever the layout viewport puts it
+      // (Safari's toolbar growing and shrinking moves the visual viewport, not the strips).
+      const topRect = edgeTopEl.getBoundingClientRect();
+      const bottomRect = edgeBottomEl.getBoundingClientRect();
+      const width = topRect.width || innerWidth;
+      const topY = clamp(topRect.top + (topRect.height || 12) / 2, 0, Math.max(0, innerHeight - 1));
+      const bottomY = clamp(bottomRect.top + (bottomRect.height || 12) / 2, 0, Math.max(0, innerHeight - 1));
+      return { top: sampleEdge(topY, width), bottom: sampleEdge(bottomY, width) };
+    }
+
+    let active = false, frame = 0, lastPalette = null;
+    function applyPalette(palette) {
+      if (!palette.top || !palette.bottom) return;
+      if (lastPalette?.top === palette.top && lastPalette?.bottom === palette.bottom) return;
+      lastPalette = palette;
+      rootEl.style.setProperty("--edge-top-background", palette.top);
+      rootEl.style.setProperty("--edge-bottom-background", palette.bottom);
+      rootEl.style.background = palette.top;
+      document.body.style.background = palette.bottom;
+      meta?.setAttribute("content", palette.top);
+    }
+    function update() { applyPalette(currentPalette()); }
+    function updateSoon() {
+      if (!active || frame) return;
+      update();
+      const runFrame = globalThis.requestAnimationFrame?.bind(globalThis);
+      frame = runFrame ? runFrame(() => { frame = 0; if (active) update(); }) : 0;
+      if (!runFrame) update();
+    }
+
+    function addListeners() {
+      addEventListener("scroll", updateSoon, { passive: true });
+      addEventListener("resize", updateSoon, { passive: true });
+      addEventListener("orientationchange", updateSoon, { passive: true });
+      addEventListener("load", updateSoon);
+      visualViewport?.addEventListener("resize", updateSoon);
+      visualViewport?.addEventListener("scroll", updateSoon);
+    }
+    function removeListeners() {
+      removeEventListener("scroll", updateSoon);
+      removeEventListener("resize", updateSoon);
+      removeEventListener("orientationchange", updateSoon);
+      removeEventListener("load", updateSoon);
+      visualViewport?.removeEventListener("resize", updateSoon);
+      visualViewport?.removeEventListener("scroll", updateSoon);
+    }
+
+    function restoreVar(name, value) {
+      if (value) rootEl.style.setProperty(name, value);
+      else rootEl.style.removeProperty(name);
+    }
+    function start() {
+      if (active) { updateSoon(); return; }
+      active = true;
+      addListeners();
+      updateSoon();
+      document.fonts?.ready?.then(() => updateSoon());
+    }
+    function stop() {
+      active = false;
+      removeListeners();
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      lastPalette = null;
+      restoreVar("--edge-top-background", saved.topVar);
+      restoreVar("--edge-bottom-background", saved.bottomVar);
+      rootEl.style.background = saved.htmlBackground;
+      document.body.style.background = saved.bodyBackground;
+      if (meta) {
+        if (saved.meta === null) meta.removeAttribute("content");
+        else meta.setAttribute("content", saved.meta);
+      }
+    }
+
+    // pageshow/pagehide stay registered across a bfcache cycle: pagehide tears the dynamic
+    // listeners and shared document styles down, pageshow (a restored page) starts them again.
+    addEventListener("pageshow", start);
+    addEventListener("pagehide", stop);
+    start();
+  }
+}
+
 // Pet names cycle in the headline, popping in (scale with opacity), never a plain fade.
 // Each name has its own pet head sticker beside it, popping in with the name.
 const names = [["Max", "dog-orange", -8], ["Milo", "cat", 7], ["Felix", "dog-shiba", -6], ["Pepper", "rabbit", 8],
@@ -168,12 +428,10 @@ $("#species").addEventListener("click", (e) => {
 $("#claims").addEventListener("click", (e) => {
   const btn = e.target.closest(".claim-btn");
   if (!btn) return;
-  const row = btn.closest(".claim-card"), time = row.dataset.time;
   const on = btn.classList.toggle("on");
   btn.textContent = on ? "You’re on it" : "I’ll do it";
-  const status = row.querySelector(".task-status");
-  status.textContent = on ? `You’re on it · ${time}` : time;
-  status.style.color = on ? "var(--orange-text)" : "";
+  // The time stays as it is; Sam's avatar on the tile shows the claim instead.
+  btn.closest(".claim-card").classList.toggle("mine", on);
 });
 
 // MARK: Getting in
