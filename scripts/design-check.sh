@@ -13,7 +13,7 @@ check() { # message, pattern, files to skip...
     file=${line%%:*}; rest=${line#*:}; ln=${rest%%:*}
     echo "$PWD/$file:$ln: warning: $msg"
     count=$((count + 1))
-  done < <(grep -rnE "$pat" Marlow --include='*.swift' "${ex[@]}")
+  done < <(grep -rnE "$pat" Marlow MarlowWidget --include='*.swift' "${ex[@]}")
 }
 # Haptics only through Haptics / MarlowHaptic (DESIGN.md › Interaction)
 check "play haptics with Haptics.play / .marlowFeedback (DESIGN.md › Interaction)" \

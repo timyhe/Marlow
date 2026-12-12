@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import WidgetKit
 
 /// App state, backed by Supabase. Everything shown is what the database returned on the last
 /// load; a change anyone makes to a pet you can see reloads it. Your own changes show at once and
@@ -289,6 +290,7 @@ final class AppStore {
         accountPhone = nil
         pets = []; relations = []; people = [:]; tasks = []; occurrences = [:]; invites = []
         homes = [:]; updates = []; myID = nil
+        refreshWidget()
         hasLoaded = false
         loadError = nil
         finishedOnboarding = false
@@ -368,6 +370,21 @@ final class AppStore {
         hasLoaded = true
         if !pets.contains(where: { $0.id == selectedPetID }) { selectedPetID = pets.first?.id }
         if pets.isEmpty { finishedOnboarding = false }
+        refreshWidget(tasks: s.tasks, occurrences: s.occurrences)
+    }
+
+    /// What the widget last showed, so it reloads only when tasks or completions changed.
+    private var widgetFingerprint: Int?
+
+    /// Asks the widget to show what's new. Free while the app is in front.
+    private func refreshWidget(tasks: [CareTask]? = nil, occurrences: [TaskOccurrence]? = nil) {
+        var hasher = Hasher()
+        hasher.combine(tasks)
+        hasher.combine(occurrences.map(Set.init))
+        let fingerprint = hasher.finalize()
+        guard fingerprint != widgetFingerprint else { return }
+        widgetFingerprint = fingerprint
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: Writing

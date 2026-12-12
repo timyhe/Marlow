@@ -69,6 +69,8 @@ struct RootView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    /// Set while the app is away, so returning catches up on what changed (a completion from the widget, say).
+    @State private var wasInBackground = false
 
     private var showsApp: Bool {
         store.isSignedIn && store.finishedOnboarding && !store.pets.isEmpty
@@ -135,8 +137,13 @@ struct RootView: View {
         } message: {
             Text(store.alertMessage ?? "")
         }
-        .onChange(of: scenePhase) { old, new in
-            if new == .active && old == .background { store.becameActive() }
+        // Coming back runs background → inactive → active, so remember the trip through background.
+        .onChange(of: scenePhase) { _, new in
+            if new == .background { wasInBackground = true }
+            if new == .active, wasInBackground {
+                wasInBackground = false
+                store.becameActive()
+            }
         }
         .font(.marlow(.body))
         .onChange(of: store.appearance, initial: true) { _, new in new.apply() }

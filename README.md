@@ -26,6 +26,8 @@ SwiftUI, iOS 26 (Liquid Glass), backed by the Supabase project `marlow`.
   Owners edit all of it, invite people by phone number (then text them), set a sitter's dates, updates and permissions, change roles and remove people; anyone can leave.
   A sitter's access ends after their last day.
 - **Me**: your name, photo and number (a new number is confirmed by text), your pets, the Getting in details your pets share, light or dark appearance, sign out, delete account.
+- **Widget**: "Upcoming tasks" (small, medium, large) lists what's left today across your pets, soonest first, late ones in red. Its box completes a task as you, right from the home screen.
+  The widget shares the app's sign-in through a keychain group (`Backend/SessionStorage.swift`), and the app asks it to reload whenever tasks or completions change.
 - **Debug panel** (development builds): swipe in from the right edge to switch the Activity header, the tab bar's + and the icon style, and to add the sample pets Felix and Mochi to your account.
 
 ## Structure
@@ -40,6 +42,7 @@ Marlow/Onboarding  Welcome, phone sign-in, name, create pet, invites + meet the 
 Marlow/Shared      Reusable components, emergency sheet, edge swipes, date range calendar
 Marlow/Debug       The debug panel
 Marlow/Fonts       AlloVariable.ttf (registered at launch)
+MarlowWidget       The Upcoming tasks widget and its Complete intent; it also compiles Backend, Theme, the task-kind labels and ColorIcons from Marlow/
 ```
 
 ## Data model
