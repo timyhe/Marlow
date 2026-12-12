@@ -569,7 +569,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 
 /* MARK: Bento */
 
-.bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .bento .card { padding: 28px; display: flex; flex-direction: column; gap: 10px; min-height: 360px; }
 .bento .card > p { color: var(--text-2); font-weight: 470; max-width: 42ch; }
 .span-2 { grid-column: span 2; }
@@ -578,7 +578,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .span-6 { grid-column: 1 / -1; }
 .bento .span-6 { min-height: 0; }
 @media (max-width: 1000px) { .span-2, .span-3, .span-4 { grid-column: span 3; } }
-@media (max-width: 680px) { .bento { grid-template-columns: 1fr; } .span-2, .span-3, .span-4, .span-6 { grid-column: auto; } }
+@media (max-width: 680px) { .bento { grid-template-columns: minmax(0, 1fr); } .span-2, .span-3, .span-4, .span-6 { grid-column: auto; } }
 .demo { margin-top: auto; padding-top: 24px; }
 
 /* Claim */
@@ -685,7 +685,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 /* Emergency */
 .vet { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
 .vet .tile { color: var(--red); }
-.vet-list { display: grid; gap: 8px; }
+.vet-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .tile.red { color: var(--red); }
 .who-lg { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px; }
 .demo-center { margin-block: auto; padding-top: 0; }
@@ -738,8 +738,8 @@ footer { padding: 40px 0 56px; box-shadow: inset 0 0.5px 0 var(--hairline); }
   .laser { display: none; }
   .reveal { opacity: 1; transform: none; }
 }
-.vet-list .task-text { min-width: 0; }
-.vet-list .task-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vet-list .task-text { flex: 1; min-width: 0; }
+.vet-list .task-status span { white-space: nowrap; } /* a phone number never breaks */
 .bento .card > h3 + p { margin-top: -8px; }
 .step > h3 + p { margin-top: -4px; }
 
