@@ -124,6 +124,8 @@ img, svg { display: block; }
 .btn-sm { --h: 40px; padding: 0 18px; font-size: 15px; }
 .btn-soon, .btn-soon:hover { cursor: default; background: var(--orange); }
 .btn-soon:active { transform: none; }
+/* The Apple mark, drawn on the button's 24-unit icon grid, nudged up to sit on the text's cap height. */
+.btn .apple { width: 1.3em; height: 1.3em; flex: none; fill: currentColor; margin-top: -0.15em; }
 
 .press { transition: transform var(--press); -webkit-tap-highlight-color: transparent; }
 
@@ -354,7 +356,7 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
   text-wrap: balance;
 }
 .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
-.fine { margin-top: 16px; font-size: 14px; color: var(--text-2); font-weight: 470; }
+.fine { margin-top: 10px; font-size: 14px; color: var(--text-2); font-weight: 470; opacity: 0.7; }
 
 @media (max-width: 720px) {
   .hero-copy { padding: 56px 0 40px; }
@@ -412,8 +414,10 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
   align-items: center;
 }
 /* Scan card: the note and fields sit right after the copy instead of across the card. */
-.split-tight { grid-template-columns: minmax(0, 42ch) minmax(0, 520px); justify-content: start; gap: 56px; }
+.split-tight { grid-template-columns: minmax(0, 42ch) minmax(0, 620px); justify-content: start; gap: 56px; }
 @media (max-width: 920px) { .split { grid-template-columns: 1fr; gap: 48px; } }
+/* The scan card stacks earlier, so its four cards never squeeze beside the copy. */
+@media (max-width: 1100px) { .split-tight { grid-template-columns: minmax(0, 620px); gap: 32px; } }
 
 
 .checks { list-style: none; padding: 0; margin: 32px 0 0; display: grid; gap: 16px; }
@@ -548,8 +552,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 /* Feature cards read like the app turned inside out: a gray card, and the UI on it in white, raised. */
 /* A light, warm off-white (was a cool #f6f6f9), so the white rows inside still lift off it. */
 .step, .bento .card { background: #fbf9f6; box-shadow: none; }
-:is(.step, .bento .card) :is(.species button:not(.on), .person, .feed-row, .claim-card, .kv, .field, .vet) { background: var(--card); box-shadow: var(--shadow); }
-
+:is(.step, .bento .card) :is(.species button:not(.on), .people, .claim-card, .kv, .field, .vet) { background: var(--card); box-shadow: var(--shadow); }
 /* MARK: Steps */
 
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -579,7 +582,10 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .species button .i { width: 30px; height: 30px; }
 .species button.on { background: var(--orange-tint); color: var(--orange-text); box-shadow: inset 0 0 0 1.5px var(--orange); }
 
-.person { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
+/* The crew in one card, a row per person split by hairlines, like the Getting in card. */
+.people { display: grid; border-radius: 20px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
+.person { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.person + .person { box-shadow: inset 0 0.5px 0 var(--hairline); }
 .initial { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 15px; flex: none; }
 .person-name { font-weight: 600; font-size: 15px; line-height: 1.2; }
 .person-role { font-size: 13px; color: var(--text-2); font-weight: 470; }
@@ -587,11 +593,6 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .badge.green { background: var(--green-tint); color: var(--on-green-tint); }
 .badge.orange { background: var(--orange-tint); color: var(--orange-text); }
 
-.feed-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); font-size: 14px; }
-.feed-row .bubble { width: 36px; height: 36px; background: var(--field); box-shadow: none; flex: none; }
-.feed-row b { font-weight: 600; }
-.feed-row .when { margin-left: auto; color: var(--text-3); font-size: 13px; white-space: nowrap; }
-.feed-row.new { animation: slide-in var(--insert); }
 @keyframes slide-in { from { transform: translateY(-12px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* MARK: Bento */
@@ -673,10 +674,14 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .widget-row small { display: block; font-size: 11px; line-height: 1.25; color: var(--text-2); white-space: nowrap; }
 .widget-row.late small { color: var(--red-text); }
 .widget-row.done small { color: var(--green-text); }
-.widget-box { flex: none; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px #c7c7cc; transition: background-color var(--press), box-shadow var(--press); }
-.widget-box .i { width: 14px; height: 14px; color: #fff; opacity: 0; scale: 0.5; transition: opacity var(--press), scale var(--move); }
-.widget-row.done .widget-box { background: var(--ink); box-shadow: none; }
-.widget-row.done .widget-box .i { opacity: 1; scale: 1; }
+/* Activity's CheckboxMark: checking fills the box from the middle (marlowPress), then draws the check
+   (marlowMove, 0.1s later); unchecking swaps back at once. */
+.widget-box { position: relative; flex: none; width: 21px; height: 21px; border-radius: 6.5px; box-shadow: inset 0 0 0 1.5px #c7c7cc; }
+.widget-box::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--ink); opacity: 0; scale: 0.5; }
+.widget-box svg { position: absolute; inset: 0; margin: auto; width: 14.7px; height: 14.7px; overflow: visible; }
+.widget-box path { fill: none; stroke: #fff; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.widget-row.done .widget-box::before { opacity: 1; scale: 1; transition: opacity var(--press), scale var(--press); }
+.widget-row.done .widget-box path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset var(--move) 100ms; }
 
 /* Meet the pet: a stack of cards a new sitter swipes through (MeetThePetView). Cards beneath sit smaller and peek out below. */
 /* Swiped cards are clipped at the feature card's edges (its 28px padding, 24px corners), not flung across the page. */
@@ -710,7 +715,8 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .meet-kv span { display: block; font-size: 15px; line-height: 1.3; }
 
 /* Note scan */
-.scan { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+/* The note runs the full height of the 2×2 cards beside it, blank ruled lines below the writing. */
+.scan { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; align-items: stretch; }
 .note-paper {
   position: relative;
   padding: 16px 14px;
@@ -733,26 +739,25 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .laser {
   position: absolute; left: 0; right: 0; height: 36px; top: -36px;
   background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--orange) 30%, transparent) 80%, var(--orange) 96%, transparent);
-  animation: laser 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  opacity: 0;
 }
-@keyframes laser { 0% { top: -36px; } 70%, 100% { top: 100%; } }
-.fields { display: grid; gap: 8px; }
-/* Sized like the vet and claim cards: 12/14 padding, 20 corners, a 44px tile. */
-.field { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
+/* One sweep per scan (site.js adds .scanning), then the cards hold. */
+.scan.scanning .laser { opacity: 1; animation: laser 2.6s cubic-bezier(0.45, 0, 0.55, 1) both; }
+@keyframes laser { 0% { top: -36px; } 100% { top: 100%; } }
+/* Task cards, two by two: the tile on top, the title and detail hugging the bottom (like the Activity cards). */
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start; }
+.field { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 28px; padding: 14px; border-radius: 20px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
 .field-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1); }
 .field-icon svg { width: 29px; height: 29px; }
 .field-icon.no { color: var(--red); }
 .field-icon .i { width: 26px; height: 26px; }
+/* Text hugs the bottom: the shared .task-text grows to fill, which would pin it under the icon instead. */
+.field .task-text { flex: none; }
 .field.lit { animation: pop var(--insert) both; }
-/* Phones: the fields keep their size and sit over the note's right side instead of squeezing beside it. */
+/* Phones: the note, then the 2×2 cards under it. */
 @media (max-width: 600px) {
-  .scan { grid-template-columns: minmax(0, 1fr); }
-  .note-paper, .fields { grid-area: 1 / 1; }
-  .note-paper { width: 72%; }
-  /* Above the note even without the pop-in animation (reduced motion). */
-  .fields { justify-self: end; width: max-content; margin-top: 52px; position: relative; z-index: 1; }
-  .field { background: var(--card); box-shadow: var(--shadow), inset 0 0 0 0.5px var(--hairline); }
-  .field .task-text > div { white-space: nowrap; }
+  .scan { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .note-paper { margin-inline: 6px; min-height: 222px; }
 }
 
 /* Emergency */
@@ -825,3 +830,25 @@ footer { padding: 40px 0 56px; box-shadow: inset 0 0.5px 0 var(--hairline); }
 .legal p, .legal li { margin-top: 10px; color: var(--text-2); font-weight: 470; line-height: 1.55; }
 .legal ul { padding-left: 1.2em; }
 .legal strong { color: var(--ink); font-weight: 600; }
+
+/* MARK: Updates sheet (step 3): NotificationsSheet's rows, on a sheet that runs off the card's bottom edge. */
+.up-demo { display: block; flex: 1 1 0; min-height: 300px; margin: 0 -28px -28px; padding: 24px 28px 0; overflow: hidden; border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.up-sheet { height: 100%; min-height: 420px; border-radius: 28px 28px 0 0; background: var(--card); box-shadow: var(--shadow); padding: 0 18px; }
+.up-bar { position: relative; display: flex; align-items: center; justify-content: center; height: 56px; font-size: 16px; }
+.up-bar b { font-weight: 600; }
+.up-close { position: absolute; left: -4px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--field); color: var(--control-ink); }
+.up-close .i { width: 16px; height: 16px; }
+.up-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; }
+.up-row + .up-row { box-shadow: inset 0 0.5px 0 var(--hairline); }
+.up-row.incoming { animation: slide-in var(--insert); }
+.up-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--field); }
+.up-icon svg { width: 24px; height: 24px; }
+.up-main { flex: 1; min-width: 0; display: grid; gap: 8px; justify-items: start; }
+.up-line { display: flex; align-items: flex-start; gap: 12px; width: 100%; }
+.up-line > div { flex: 1; min-width: 0; font-size: 15px; line-height: 1.35; }
+.up-line b { font-weight: 600; }
+.up-ago { color: var(--text-3); font-weight: 470; }
+.up-body { display: block; margin-top: 2px; color: var(--text-2); font-weight: 470; }
+.up-dot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--orange); }
+.up-mood { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px 6px 7px; border-radius: 999px; background: rgba(31, 27, 36, 0.06); font-size: 13px; font-weight: 600; }
+.up-mood .i { width: 16px; height: 16px; }

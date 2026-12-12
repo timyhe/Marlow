@@ -55,7 +55,7 @@
         <h1><span class="pet-sticker" id="pet-sticker" aria-hidden="true"></span><span class="pet-name" id="pet-name">Max</span>’s routine,<br>with everyone who helps.</h1>
         <p class="lede">Meals, walks, pills and check-ins in one place, live for family, sitters and the neighbor with the spare key.</p>
         <div class="cta-row" id="get">
-          <span class="btn btn-primary btn-soon"><i class="i" data-i="smartphone"></i>Coming soon to iPhone</span>
+          <span class="btn btn-primary btn-soon"><svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.6C10.9 7.6 9.9 6.9 8.7 6.9C6.6 6.9 4.6 8.6 4.6 11.9C4.6 15.4 6.9 20.3 9 20.3C9.9 20.3 10.6 19.7 12 19.7C13.4 19.7 14 20.3 15 20.3C16.4 20.3 17.8 18.2 18.6 16.4C16.9 15.7 15.9 14.2 15.9 12.5C15.9 11 16.7 9.9 17.9 9.2C17 7.8 15.6 7 14.6 6.9C13.6 6.8 12.9 7.6 12 7.6ZM12.1 6.6C12 5 13.3 3.4 15 3.3C15.1 5 13.7 6.6 12.1 6.6Z"/></svg>Coming soon</span>
         </div>
         <p class="fine">Will be on the App Store, Free</p>
       </div>
@@ -122,9 +122,11 @@
           <h3>Invite the crew</h3>
           <p>Add people with one invite link. Family can do everything; sitters get the dates and permissions you choose.</p>
           <div class="step-demo">
-            <div class="person"><span class="initial" style="background: var(--purple)">S</span><div><div class="person-name">Sam</div><div class="person-role">Owner</div></div></div>
-            <div class="person"><span class="initial" style="background: var(--teal)">A</span><div><div class="person-name">Alex</div><div class="person-role">Sitter, Dec 12 to 15</div></div><span class="badge green">Joined</span></div>
-            <div class="person"><span class="initial" style="background: var(--pink)">J</span><div><div class="person-name">Jo</div><div class="person-role">Neighbor</div></div><span class="badge">Invited</span></div>
+            <div class="people">
+              <div class="person"><span class="initial" style="background: var(--purple)">S</span><div><div class="person-name">Sam</div><div class="person-role">Owner</div></div></div>
+              <div class="person"><span class="initial" style="background: var(--teal)">A</span><div><div class="person-name">Alex</div><div class="person-role">Sitter, Dec 12 to 15</div></div><span class="badge green">Joined</span></div>
+              <div class="person"><span class="initial" style="background: var(--pink)">J</span><div><div class="person-name">Jo</div><div class="person-role">Neighbor</div></div><span class="badge">Invited</span></div>
+            </div>
           </div>
         </article>
         <article class="card step reveal">
@@ -132,10 +134,15 @@
           <span class="step-num">3</span>
           <h3>Everyone’s in the loop</h3>
           <p>See who did what and what they shared, without a single group text.</p>
-          <div class="step-demo" id="feed">
-            <div class="feed-row"><span class="bubble"><span data-color-icon="walk"></span></span><span><b>Alex</b> walked Milo</span><span class="when">8:12 AM</span></div>
-            <div class="feed-row"><span class="bubble"><span data-color-icon="pill"></span></span><span><b>Sam</b> gave her pill</span><span class="when">8:02 AM</span></div>
-            <div class="feed-row"><span class="bubble"><span data-color-icon="bowl"></span></span><span><b>Sam</b> fed Milo</span><span class="when">7:31 AM</span></div>
+          <!-- The app's Updates sheet (Marlow/Activity/Updates.swift › NotificationsSheet), running off the card's bottom edge. -->
+          <div class="step-demo up-demo" aria-hidden="true">
+            <div class="up-sheet" id="feed">
+              <div class="up-bar"><span class="up-close"><i class="i" data-i="cross"></i></span><b>Updates</b></div>
+              <div class="up-row"><span class="up-icon"><span data-color-icon="paper-plane"></span></span><div class="up-main"><span class="initial" style="background:var(--teal)">A</span><div class="up-line"><div><b>Alex posted an update</b> <span class="up-ago">2m</span><span class="up-body">Napping in the sun after the park.</span></div><span class="up-dot"></span></div><span class="up-mood"><i class="i" data-i="smiley"></i>Happy</span></div></div>
+              <div class="up-row"><span class="up-icon"><span data-color-icon="walk"></span></span><div class="up-main"><span class="initial" style="background:var(--teal)">A</span><div class="up-line"><div><b>Alex did Walk</b> <span class="up-ago">40m</span><span class="up-body">Did her business</span></div><span class="up-dot"></span></div></div></div>
+              <div class="up-row"><span class="up-icon"><span data-color-icon="door-open"></span></span><div class="up-main"><span class="initial" style="background:var(--teal)">A</span><div class="up-line"><div><b>Alex arrived</b> <span class="up-ago">1h</span></div></div></div></div>
+              <div class="up-row"><span class="up-icon"><span data-color-icon="bowl"></span></span><div class="up-main"><span class="initial" style="background:var(--purple)">S</span><div class="up-line"><div><b>Sam did Breakfast</b> <span class="up-ago">3h</span><span class="up-body">Ate it all</span></div></div></div></div>
+            </div>
           </div>
         </article>
       </div>
@@ -207,8 +214,8 @@
                   <div class="widget">
                     <div class="widget-head"><i class="i" data-i="dog-fill"></i><span>Marlow</span><span class="widget-count" id="widget-count">2/6</span></div>
                     <div class="widget-rows">
-                      <div class="widget-row" id="widget-first"><span class="widget-tile"><span data-color-icon="bowl"></span></span><div><b>Breakfast</b><small>8:15 AM</small></div><span class="widget-box"><i class="i" data-i="check"></i></span></div>
-                      <div class="widget-row late"><span class="widget-tile"><span data-color-icon="walk"></span></span><div><b>Walk</b><small>Late · 12:00 PM</small></div><span class="widget-box"><i class="i" data-i="check"></i></span></div>
+                      <div class="widget-row" id="widget-first"><span class="widget-tile"><span data-color-icon="bowl"></span></span><div><b>Breakfast</b><small>8:15 AM</small></div><span class="widget-box"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5L9.6 17L19 7.5"/></svg></span></div>
+                      <div class="widget-row late"><span class="widget-tile"><span data-color-icon="walk"></span></span><div><b>Walk</b><small>Late · 12:00 PM</small></div><span class="widget-box"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5L9.6 17L19 7.5"/></svg></span></div>
                     </div>
                   </div>
                   <span class="home-widget-name">Marlow</span>
@@ -282,7 +289,7 @@
         <article class="card span-2 reveal">
           <span class="card-sticker" data-sticker="siren" data-tilt="-8" aria-hidden="true"></span>
           <h3>In an emergency</h3>
-          <p>The vet and emergency contacts, a tap away.</p>
+          <p>What to do and the emergency contacts, a tap away. Just in case.</p>
           <div class="demo demo-center">
             <div class="vet-list">
               <div class="vet"><span class="tile red"><i class="i" data-i="cross-box"></i></span><div class="task-text"><div class="task-title">Elm Street Vets</div><div class="task-status">Okay to treat Milo</div></div><span class="icon-btn"><i class="i" data-i="phone"></i></span></div>
@@ -297,7 +304,7 @@
           <div class="split split-tight">
             <div>
               <h3>Scan the note on the fridge</h3>
-              <p class="secondary" style="margin-top: 2px; max-width: 42ch">Snap a care note, or pick one you already have, and Marlow will automatically convert it to a routine. The note never leaves your phone.</p>
+              <p class="secondary" style="margin-top: 2px; max-width: 42ch">Snap a care note, or pick one you already have, and Marlow will automatically convert it to a routine.</p>
             </div>
             <div class="scan" id="scan">
               <div class="note-paper">
@@ -306,9 +313,10 @@
               </div>
               <div class="fields">
                 <div class="field"><span class="field-icon" data-color-icon="bowl"></span><div class="task-text"><div class="task-title">Breakfast</div><div class="task-status">7:30 AM, 1 cup</div></div></div>
-                <div class="field"><span class="field-icon" data-color-icon="pill"></span><div class="task-text"><div class="task-title">Medication</div><div class="task-status">8:00 AM, with food</div></div></div>
+                <div class="field"><span class="field-icon" data-color-icon="pill"></span><div class="task-text"><div class="task-title">Medication</div><div class="task-status">8:00 AM, w/ food</div></div></div>
+                <div class="field"><span class="field-icon" data-color-icon="walk"></span><div class="task-text"><div class="task-title">Walk</div><div class="task-status">Before work</div></div></div>
                 <div class="field"><span class="field-icon no"><i class="i" data-i="cross-circle"></i></span><div class="task-text"><div class="task-title">Must not eat</div><div class="task-status">Grapes, chocolate</div></div></div>
-                              </div>
+              </div>
             </div>
           </div>
         </article>
@@ -352,7 +360,7 @@
       <div class="mini-dog" id="final-dog" title="Pet me"></div>
       <h2>Bring everyone onto<br>your pet’s routine.</h2>
       <div class="cta-row">
-        <span class="btn btn-primary btn-soon"><i class="i" data-i="smartphone"></i>Coming soon to iPhone</span>
+        <span class="btn btn-primary btn-soon"><svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.6C10.9 7.6 9.9 6.9 8.7 6.9C6.6 6.9 4.6 8.6 4.6 11.9C4.6 15.4 6.9 20.3 9 20.3C9.9 20.3 10.6 19.7 12 19.7C13.4 19.7 14 20.3 15 20.3C16.4 20.3 17.8 18.2 18.6 16.4C16.9 15.7 15.9 14.2 15.9 12.5C15.9 11 16.7 9.9 17.9 9.2C17 7.8 15.6 7 14.6 6.9C13.6 6.8 12.9 7.6 12 7.6ZM12.1 6.6C12 5 13.3 3.4 15 3.3C15.1 5 13.7 6.6 12.1 6.6Z"/></svg>Coming soon</span>
       </div>
     </div>
   </section>
