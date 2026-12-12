@@ -183,8 +183,8 @@ img, svg { display: block; }
   transition: box-shadow var(--move), background-color var(--move);
 }
 .nav.scrolled .nav-bar { box-shadow: var(--shadow); background: color-mix(in srgb, var(--card) 78%, transparent); }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; letter-spacing: -0.02em; color: var(--orange); }
-.brand-dog { --src: url(../assets/icons/dog.svg); width: 38px; height: 38px; color: var(--orange); }
+.brand { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 24px; letter-spacing: -0.02em; color: var(--orange); }
+.brand-dog { --src: url(../assets/icons/dog.svg); width: 28px; height: 28px; color: var(--orange); }
 .nav-links { display: flex; gap: 4px; margin-left: auto; }
 .nav-links a {
   padding: 8px 14px;
@@ -219,10 +219,11 @@ img, svg { display: block; }
 .hero-phone .phone { z-index: 1; }
 
 /* Stickers: color icons with a white die-cut edge (drawn in the SVG) and the layered shadows. */
-.stickers { position: absolute; inset: 0 0 88px; pointer-events: none; z-index: 2; --k: 1; --z: 1; }
+/* Placed in the gutter beside the phone: --near is where the gutter starts (half the phone plus a gap), --span how far out t = 1 reaches. */
+.stickers { position: absolute; inset: 0 0 88px; pointer-events: none; z-index: 2; --z: 1; --near: 230px; --span: min(50vw - var(--near) - 56px, 300px); }
 .sticker {
   position: absolute;
-  left: calc(50% + var(--x) * var(--k) * 1px);
+  left: calc(50% + var(--side) * (var(--near) + var(--span) * var(--t)));
   top: calc(var(--y) * 100%);
   width: calc(var(--s) * var(--z));
   height: calc(var(--s) * var(--z));
@@ -238,8 +239,12 @@ article.card:has(> .card-sticker) { position: relative; }
 }
 .card-sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
 @media (max-width: 720px) { .card-sticker { width: 60px; height: 60px; top: -18px; right: 16px; } }
-@media (max-width: 1000px) { .stickers { --k: 0.82; --z: 0.85; } }
-@media (max-width: 720px) { .stickers { --k: 0.5; --z: 0.6; } }
+@media (max-width: 1000px) { .stickers { --z: 0.8; --near: 215px; } }
+/* Phones: a narrower phone, and only the six .m stickers, one column a side at the screen edges. */
+@media (max-width: 720px) {
+  .stickers { --z: 0.5; --near: max(150px, 50vw - 30px); --span: 0px; }
+  .sticker:not(.m) { display: none; }
+}
 .hero-phone .phone { width: 340px; aspect-ratio: auto; }
 .hero-phone .screen { height: auto; aspect-ratio: 721 / 1568; }
 /* MARK: The Activity screen, in code (ActivityView.swift at 402×874pt, scaled by --k to the phone). */
@@ -314,10 +319,18 @@ article.card:has(> .card-sticker) { position: relative; }
 }
 .pet-name {
   display: inline-block;
-  color: var(--orange-shade);
+  color: var(--orange);
   transform-origin: 50% 70%;
 }
 .pet-name.pop { animation: pop var(--insert); }
+/* The pet head sticker beside the name: die-cut like the other stickers, tilted, a little bigger than the letters. */
+.pet-sticker {
+  display: inline-block; width: 0.92em; height: 0.92em; margin-right: 0.16em; vertical-align: -0.1em;
+  transform: rotate(var(--r, 0deg)); filter: var(--sticker-shadow);
+}
+.pet-sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pet-sticker.pop { animation: sticker-pop var(--insert); }
+@keyframes sticker-pop { from { scale: 0.4; opacity: 0; } to { scale: 1; opacity: 1; } }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .hero .lede {
   margin: 18px auto 0;
@@ -332,7 +345,7 @@ article.card:has(> .card-sticker) { position: relative; }
 
 @media (max-width: 720px) {
   .hero-copy { padding: 56px 0 40px; }
-  .hero-phone .phone { width: 300px; }
+  .hero-phone .phone { width: 260px; }
 }
 
 /* MARK: Pet marquee */
@@ -616,7 +629,8 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .cal-foot .i { width: 16px; height: 16px; }
 
 /* Meet the pet: a stack of cards a new sitter swipes through (MeetThePetView). Cards beneath sit smaller and peek out below. */
-.meet { display: grid; padding-bottom: 28px; touch-action: pan-y; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; }
+/* Swiped cards are clipped at the feature card's edges (its 28px padding, 24px corners), not flung across the page. */
+.meet { clip-path: inset(-300px -28px -28px round 0 0 24px 24px); display: grid; padding-bottom: 28px; touch-action: pan-y; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; }
 .meet.dragging { cursor: grabbing; }
 .meet:focus-visible { outline: 3px solid color-mix(in srgb, var(--orange) 45%, transparent); outline-offset: 6px; border-radius: 30px; }
 .meet-card {
@@ -643,7 +657,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .meet-kv { display: flex; align-items: center; gap: 12px; }
 .meet-kv > .i { width: 22px; height: 22px; color: var(--text-2); }
 .meet-kv small { display: block; font-size: 13px; font-weight: 600; color: var(--text-2); line-height: 1.2; }
-.meet-kv span { font-size: 15px; line-height: 1.3; }
+.meet-kv span { display: block; font-size: 15px; line-height: 1.3; }
 
 /* Note scan */
 .scan { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
@@ -681,6 +695,15 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .field-icon.no { color: var(--red); }
 .field-icon .i { width: 20px; height: 20px; }
 .field.lit { animation: pop var(--insert) both; }
+/* Phones: the fields keep their size and sit over the note's right side instead of squeezing beside it. */
+@media (max-width: 600px) {
+  .scan { grid-template-columns: minmax(0, 1fr); }
+  .note-paper, .fields { grid-area: 1 / 1; }
+  .note-paper { width: 72%; }
+  .fields { justify-self: end; width: max-content; margin-top: 52px; }
+  .field { background: var(--card); box-shadow: var(--shadow), inset 0 0 0 0.5px var(--hairline); }
+  .field span { white-space: nowrap; }
+}
 
 /* Emergency */
 .vet { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }

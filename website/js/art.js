@@ -117,9 +117,10 @@ const art = {
     return star("#FFC83D") + inside(rect(12, 0, 12, 24), star("#F5A623"), d) + fill(ellipse(9.4, 10.4, 1.1, 0.7, -30), W(0.6));
   },
   cat(d) {
-    const head = P("M4.6 11L5 3.6C5.1 2.9 5.8 2.6 6.3 3.1L10.6 7.6ZM19.4 11L19 3.6C18.9 2.9 18.2 2.6 17.7 3.1L13.4 7.6Z") + ellipse(12, 14, 8.4, 6.9);
+    // Ears and head are shaded separately: clipped as one shape, the browser cuts their overlap out as a pale band.
+    const ears = P("M4.4 12L5 3.6C5.1 2.9 5.8 2.6 6.3 3.1L11.4 9.2ZM19.6 12L19 3.6C18.9 2.9 18.2 2.6 17.7 3.1L12.6 9.2Z"), head = ellipse(12, 14, 8.4, 6.9);
     const st = "#D47A28";
-    return shaded(head, "#F5A04A", "#DE8634", 1.4, 1.6, d) +
+    return shaded(ears, "#F5A04A", "#DE8634", 1.4, 1.6, d) + shaded(head, "#F5A04A", "#DE8634", 1.4, 1.6, d) +
       fill(P("M6.3 6.4L6.6 4.6L8.6 6.8Z") + P("M17.7 6.4L17.4 4.6L15.4 6.8Z"), "#F6A9A6") +
       line("M12 7.4V9.4", st, 1.1) + line("M9.9 7.8L10.4 9.3", st, 1.1) + line("M14.1 7.8L13.6 9.3", st, 1.1) +
       line("M3.9 13.6H5.4", st, 1) + line("M20.1 13.6H18.6", st, 1) +
@@ -289,6 +290,65 @@ const art = {
       fill(circle(12.2, 14.4, 0.8), "#F5C64E") + fill(circle(12, 14.2, 0.3), W(0.6));
   },
 };
+
+// MARK: Pet heads for the headline: each pet name gets its own head sticker.
+
+const PUPIL = "#1A1416";
+/** Upright ears for `dogHead`: [outer, inner], both sides. */
+const SHIBA_EARS = ["M6.6 10.4L6.2 5.6C6.15 4.7 6.9 4.3 7.6 4.8L10.6 7.2ZM17.4 10.4L17.8 5.6C17.85 4.7 17.1 4.3 16.4 4.8L13.4 7.2Z",
+  "M7 8.9L6.85 6C6.85 5.65 7.15 5.5 7.45 5.7L9.5 7.3ZM17 8.9L17.15 6C17.15 5.65 16.85 5.5 16.55 5.7L14.5 7.3Z"];
+/** A Formosan mountain dog's head: broad cheeks narrowing to a pointed snout, drawn in one outline with its tall ears so they flow into the crown. */
+const FORMOSAN_HEAD = "M12 19.2C11.1 19.2 10.2 19 9.4 18.5C8 17.6 5.9 16 5.4 14.2C5 12.6 5.6 11.2 6 9.8C6.2 8.4 6 5.2 6.4 3C6.5 2.4 7.1 2.2 7.5 2.6C8.5 3.6 9.3 6 10.5 6.3C11.2 6.4 12.8 6.4 13.5 6.3C14.7 6 15.5 3.6 16.5 2.6C16.9 2.2 17.5 2.4 17.6 3C18 5.2 17.8 8.4 18 9.8C18.4 11.2 19 12.6 18.6 14.2C18.1 16 16 17.6 14.6 18.5C13.8 19 12.9 19.2 12 19.2Z";
+// So its ears are only the inner patches.
+const FORMOSAN_EARS = ["", "M7.3 8.2C7 6.8 6.9 5.2 7.1 3.9C8 4.8 8.8 5.9 9.5 6.7C8.6 7.1 7.8 7.6 7.3 8.2ZM16.7 8.2C17 6.8 17.1 5.2 16.9 3.9C16 4.8 15.2 5.9 14.5 6.7C15.4 7.1 16.2 7.6 16.7 8.2Z"];
+/** A shiba's head: a rounded diamond, widest at the cheeks. */
+const SHIBA_HEAD = "M12 6.4C14.6 6.4 16.6 7.6 17.4 9.6C18.1 11.2 19.3 12.6 19.3 14.2C19.3 16.9 15.9 19.1 12 19.1C8.1 19.1 4.7 16.9 4.7 14.2C4.7 12.6 5.9 11.2 6.6 9.6C7.4 7.6 9.4 6.4 12 6.4Z";
+
+/** The hero dog's head (the same paths as SittingDog), recolored. `upright` swaps the floppy ears for pricked ones (SHIBA_EARS, FORMOSAN_EARS) `head` gives it its own head shape; `shiba` adds white cheeks and eyebrow spots. */
+function dogHead(d, p) {
+  const head = P(DOG.head);
+  const face = fill(P(DOG.face), p.fur) + (p.shiba
+    // A shiba has no blaze up the forehead: its whole lower face is white, with a blush on each cheek.
+    ? fill(P("M3 14C5 12.6 7.4 12.5 9.2 13.2C10.3 13.6 11.2 13.5 12 13.1C12.8 13.5 13.7 13.6 14.8 13.2C16.6 12.5 19 12.6 21 14V21H3Z"), "#FFF8F0") +
+      fill(ellipse(7.5, 14.2, 1.1, 0.68) + ellipse(16.5, 14.2, 1.1, 0.68), "rgba(245,160,150,0.55)")
+    : fill(P(DOG.blaze), p.blaze ?? "#fff"));
+  const eye = (cx) => `<rect x="${cx - 0.6}" y="${11.85 - 0.88}" width="1.2" height="1.76" rx="0.6"/>`;
+  return `<g transform="translate(12 12.6) scale(1.28) translate(-12 -12.1)">` +
+    (p.upright
+      // Pricked ears: the floppy ears are clipped off the head and pointed ones stand up behind it.
+      ? fill(P(p.upright[0]), p.shade) + (p.upright[0] ? fill(P(p.upright[1]), p.ear) : "") +
+        (p.head ? inside(P(p.head), fill(rect(0, 0, 24, 24), p.fur) + face, d) : inside(head, inside(P(DOG.face), face, d), d)) +
+        (p.upright[0] ? "" : fill(P(p.upright[1]), p.ear)) // ears drawn in the head's outline get their inner patches on top
+      : fill(head, p.shade) + inside(head, face, d)) +
+    `<g transform="translate(0 0.4)">${line(DOG.mouth, p.eye, 0.42)}${fill(P(DOG.nose), p.eye)}</g>` +
+    (p.shiba ? fill(ellipse(9.1, 9.85, 0.85, 0.5, -10) + ellipse(14.9, 9.85, 0.85, 0.5, 10), "#FFF8F0") : "") + // and pale eyebrow spots
+    fill(eye(9.3) + eye(14.7), p.eye) +
+    (p.blaze ? fill(ellipse(11.6, 13.55, 0.55, 0.2, -8), W(0.45)) : "") + // a glint on the nose when there's no white blaze behind it
+    `</g>`;
+}
+
+/** The cat icon, recolored. `iris` colors the pill eyes; `stripe: null` drops the tabby marks. */
+function catHead(d, p) {
+  // Ears and head are shaded separately: clipped as one shape, the browser cuts their overlap out as a pale band.
+  const ears = P("M4.4 12L5 3.6C5.1 2.9 5.8 2.6 6.3 3.1L11.4 9.2ZM19.6 12L19 3.6C18.9 2.9 18.2 2.6 17.7 3.1L12.6 9.2Z"), head = ellipse(12, 14, 8.4, 6.9);
+  const st = p.stripe;
+  const eyes = fill(dogEye(8.85, 12.75) + dogEye(15.15, 12.75), p.iris ?? EYE);
+  return shaded(ears, p.fur, p.shade, 1.4, 1.6, d) + shaded(head, p.fur, p.shade, 1.4, 1.6, d) +
+    (p.ear ? fill(P("M6.3 6.4L6.6 4.6L8.6 6.8Z") + P("M17.7 6.4L17.4 4.6L15.4 6.8Z"), p.ear) : "") +
+    (st ? line("M12 7.4V9.4", st, 1.1) + line("M9.9 7.8L10.4 9.3", st, 1.1) + line("M14.1 7.8L13.6 9.3", st, 1.1) +
+      line("M3.9 13.6H5.4", st, 1) + line("M20.1 13.6H18.6", st, 1) : "") +
+    fill(circle(10.4, 16.5, 2.5) + circle(13.6, 16.5, 2.5), p.muzzle) +
+    eyes +
+    fill(P("M10.9 14.6H13.1C13.5 14.6 13.7 15 13.4 15.3L12.4 16.1C12.2 16.3 11.8 16.3 11.6 16.1L10.6 15.3C10.3 15 10.5 14.6 10.9 14.6Z"), p.nose ?? "#EF7A88");
+}
+
+Object.assign(art, {
+  "dog-orange": (d) => dogHead(d, { fur: DOG.fur, shade: DOG.furShade, eye: DOG.eyeBrown }),
+  "dog-black": (d) => dogHead(d, { fur: "#3E373B", shade: "#292427", blaze: "#3E373B", eye: "#0E0B0C", upright: FORMOSAN_EARS, head: FORMOSAN_HEAD, ear: "#54484E" }),
+  "dog-shiba": (d) => dogHead(d, { fur: "#EDB070", shade: "#D99857", eye: PUPIL, upright: SHIBA_EARS, head: SHIBA_HEAD, ear: "#F8E1D0", shiba: true }),
+  "dog-chocolate": (d) => dogHead(d, { fur: "#8A5534", shade: "#6E4027", eye: PUPIL }),
+  "cat-black": (d) => catHead(d, { fur: "#3D373B", shade: "#2A2528", stripe: null, ear: null, muzzle: "#4A4347", iris: "#6CC56A", nose: "#141012" }),
+});
 
 /** One colored icon as an SVG string, on the app's 24-unit canvas. */
 export function colorIcon(name) {
