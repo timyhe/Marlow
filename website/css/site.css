@@ -176,13 +176,17 @@ img, svg { display: block; }
   margin-inline: auto;
   padding: 8px 8px 8px 14px;
   border-radius: 999px;
-  background: color-mix(in srgb, #fff 72%, transparent);
-  backdrop-filter: blur(20px) saturate(1.6);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  /* Clear over the hero at the top; frosted, with its shadow, once the page scrolls. */
+  background: transparent;
+  backdrop-filter: blur(0) saturate(1);
+  -webkit-backdrop-filter: blur(0) saturate(1);
   box-shadow: 0 0 0 0.5px transparent;
-  transition: box-shadow var(--move), background-color var(--move);
+  transition: box-shadow var(--move), background-color var(--move), backdrop-filter var(--move), -webkit-backdrop-filter var(--move);
 }
-.nav.scrolled .nav-bar { box-shadow: var(--shadow); background: color-mix(in srgb, var(--card) 78%, transparent); }
+.nav.scrolled .nav-bar {
+  box-shadow: var(--shadow); background: color-mix(in srgb, var(--card) 78%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+}
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 24px; letter-spacing: -0.02em; color: var(--orange); }
 .brand-dog { --src: url(../assets/icons/dog.svg); width: 28px; height: 28px; color: var(--orange); }
 .nav-links { display: flex; gap: 4px; margin-left: auto; }
@@ -191,7 +195,7 @@ img, svg { display: block; }
   border-radius: 999px;
   font-size: 15px;
   font-weight: 530;
-  color: var(--control-ink);
+  color: color-mix(in srgb, var(--control-ink) 70%, transparent);
   transition: background-color var(--press), transform var(--press);
 }
 .nav-links a:hover { background: var(--field); }
@@ -209,6 +213,10 @@ img, svg { display: block; }
   padding-top: 64px;
   overflow: hidden;
   isolation: isolate;
+  /* A wash of the brand orange behind the copy and phone: 20% easing to 5% by --fade-a, then gone (white) by --fade-b, just past the phone. */
+  --fade-a: 50%;
+  --fade-b: 92%;
+  background: linear-gradient(to bottom, rgb(255 127 58 / 0.2) 0, rgb(255 127 58 / 0.05) var(--fade-a), rgb(255 127 58 / 0) var(--fade-b));
 }
 .hero-copy {
   position: relative;
@@ -233,6 +241,8 @@ img, svg { display: block; }
 .sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* Feature cards: a sticker over the top right corner. */
 article.card:has(> .card-sticker) { position: relative; }
+/* Titles wrap before the corner sticker instead of running under it. */
+article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 .card-sticker {
   position: absolute; top: -22px; right: 22px; z-index: 2; width: 72px; height: 72px; pointer-events: none;
   transform: rotate(var(--r, 0deg)); filter: var(--sticker-shadow);
@@ -536,8 +546,9 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .hint .i { width: 16px; height: 16px; }
 
 /* Feature cards read like the app turned inside out: a gray card, and the UI on it in white, raised. */
-.step, .bento .card { background: #f6f6f9; box-shadow: none; }
-:is(.step, .bento .card) :is(.species button:not(.on), .person, .feed-row, .claim-card, .kv, .cal, .field, .vet) { background: var(--card); box-shadow: var(--shadow); }
+/* A light, warm off-white (was a cool #f6f6f9), so the white rows inside still lift off it. */
+.step, .bento .card { background: #fbf9f6; box-shadow: none; }
+:is(.step, .bento .card) :is(.species button:not(.on), .person, .feed-row, .claim-card, .kv, .field, .vet) { background: var(--card); box-shadow: var(--shadow); }
 
 /* MARK: Steps */
 
@@ -617,19 +628,55 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .icon-btn .i { width: 18px; height: 18px; }
 
 /* Calendar */
-.cal { padding: 14px; border-radius: 20px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
-.cal-head { display: flex; justify-content: space-between; font-weight: 600; font-size: 15px; margin-bottom: 8px; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
-.cal-grid .dow { font-size: 12px; color: var(--text-3); font-weight: 600; padding-bottom: 4px; }
-.cal-grid span { height: 32px; display: grid; place-items: center; }
-.cal-grid .in { background: var(--orange-tint); color: var(--orange-text); font-weight: 600; }
-/* Ends are full circles; the tint band runs between them. */
-.cal-grid .first, .cal-grid .last { color: #fff; --dot: radial-gradient(circle closest-side, var(--orange) calc(100% - 0.5px), transparent 100%) center / 32px 32px no-repeat; }
-.cal-grid .first { background: var(--dot), linear-gradient(to right, transparent 50%, var(--orange-tint) 50%); }
-.cal-grid .last { background: var(--dot), linear-gradient(to right, var(--orange-tint) 50%, transparent 50%); }
-.cal-grid .muted { color: var(--text-3); }
-.cal-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-2); font-weight: 470; }
-.cal-foot .i { width: 16px; height: 16px; }
+/* Home screen widget: the top of a phone screen bleeding off the card's bottom edge, with Marlow's
+   medium Upcoming tasks widget (4×2) above a row of apps. */
+/* Right under the text, then grows to fill the card, so the phone always runs off its bottom edge (icons cut at least in half). */
+.home-demo { flex: 1 1 0; margin: 0 -28px -28px; padding-top: 18px; min-height: 245px; overflow: hidden; border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.home {
+  --icon: 54px;
+  width: 300px; margin: 0 auto; padding: 8px 16px 0; height: 520px;
+  border-radius: 46px 46px 0 0;
+  background: linear-gradient(170deg, #fdf3e7 0%, #fbe3d1 55%, #f5d3c2 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 12px 32px -12px rgba(122, 74, 0, 0.18);
+}
+.home-status { display: flex; justify-content: space-between; align-items: center; padding: 6px 16px 10px; font-weight: 600; font-size: 15px; color: var(--ink); }
+.home-sys { display: flex; align-items: center; gap: 5px; color: #000; }
+/* The hero status bar's glyphs, scaled with this smaller phone. */
+.home-sys svg { display: block; fill: currentColor; zoom: 0.82; }
+.home-grid { display: grid; grid-template-columns: repeat(4, var(--icon)); /* The widget's row: two app rows tall, plus 10 for the gap under its name. */
+  grid-template-rows: calc(2 * (var(--icon) + 24px) + 10px); grid-auto-rows: calc(var(--icon) + 24px); justify-content: space-between; }
+.home-app { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+/* App names as blank translucent pills, so the eye stays on the widget. */
+.home-app > i { display: block; width: 34px; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.4); }
+/* iOS app icons ship as full squares; the home screen rounds them, so the CSS does too. */
+.home-icon { display: block; width: var(--icon); height: var(--icon); border-radius: 13px; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.06); }
+.home-widget-slot { grid-column: span 4; align-items: stretch; padding-bottom: 12px; }
+/* The widget keeps its name, in white like iOS labels on a wallpaper, with room before the app row. */
+.home-widget-name { align-self: center; font-size: 11px; font-weight: 500; line-height: 1.2; color: #fff; text-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.35), 0 1px 5px rgba(80, 40, 10, 0.35); }
+
+/* Calendar's real icon is drawn live by iOS (weekday in red over the date), so it's text on a white tile; the bundle image is only a fallback. */
+.ic-cal { display: flex; flex-direction: column; align-items: center; padding-top: 7px; background: #fff; font-family: -apple-system, system-ui, sans-serif; }
+.ic-cal small { font-size: 10.5px; font-weight: 600; line-height: 1; color: #ff3b30; }
+.ic-cal b { font-size: 30px; font-weight: 300; line-height: 1; letter-spacing: -0.02em; color: #000; margin-top: 1px; }
+
+/* The widget, after MarlowWidget/UpcomingTasksWidget.swift at the medium size. */
+.widget { flex: 1; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 6px 16px -6px rgba(0, 0, 0, 0.14); }
+.widget-head { display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 14px 0 12px; color: #fff; font-weight: 700; font-size: 13px; background: linear-gradient(to bottom right, var(--orange), var(--orange-shade)); }
+.widget-head .i { width: 13px; height: 13px; }
+.widget-count { margin-left: auto; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.8); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.widget-rows { flex: 1; display: flex; flex-direction: column; justify-content: space-around; padding: 4px 10px 4px 12px; }
+.widget-row { display: flex; align-items: center; gap: 9px; }
+.widget-row > div { flex: 1; min-width: 0; }
+.widget-tile { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+.widget-tile svg { width: 21px; height: 21px; }
+.widget-row b { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.widget-row small { display: block; font-size: 11px; line-height: 1.25; color: var(--text-2); white-space: nowrap; }
+.widget-row.late small { color: var(--red-text); }
+.widget-row.done small { color: var(--green-text); }
+.widget-box { flex: none; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px #c7c7cc; transition: background-color var(--press), box-shadow var(--press); }
+.widget-box .i { width: 14px; height: 14px; color: #fff; opacity: 0; scale: 0.5; transition: opacity var(--press), scale var(--move); }
+.widget-row.done .widget-box { background: var(--ink); box-shadow: none; }
+.widget-row.done .widget-box .i { opacity: 1; scale: 1; }
 
 /* Meet the pet: a stack of cards a new sitter swipes through (MeetThePetView). Cards beneath sit smaller and peek out below. */
 /* Swiped cards are clipped at the feature card's edges (its 28px padding, 24px corners), not flung across the page. */
@@ -690,22 +737,22 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 }
 @keyframes laser { 0% { top: -36px; } 70%, 100% { top: 100%; } }
 .fields { display: grid; gap: 8px; }
-.field { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 14px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
-.field small { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); line-height: 1.2; margin-bottom: -2px; }
-.field span { font-size: 14px; line-height: 1.15; }
-.field-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1); }
-.field-icon svg { width: 22px; height: 22px; }
+/* Sized like the vet and claim cards: 12/14 padding, 20 corners, a 44px tile. */
+.field { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: var(--page); box-shadow: inset 0 0 0 0.5px var(--hairline); }
+.field-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1); }
+.field-icon svg { width: 29px; height: 29px; }
 .field-icon.no { color: var(--red); }
-.field-icon .i { width: 20px; height: 20px; }
+.field-icon .i { width: 26px; height: 26px; }
 .field.lit { animation: pop var(--insert) both; }
 /* Phones: the fields keep their size and sit over the note's right side instead of squeezing beside it. */
 @media (max-width: 600px) {
   .scan { grid-template-columns: minmax(0, 1fr); }
   .note-paper, .fields { grid-area: 1 / 1; }
   .note-paper { width: 72%; }
-  .fields { justify-self: end; width: max-content; margin-top: 52px; }
+  /* Above the note even without the pop-in animation (reduced motion). */
+  .fields { justify-self: end; width: max-content; margin-top: 52px; position: relative; z-index: 1; }
   .field { background: var(--card); box-shadow: var(--shadow), inset 0 0 0 0.5px var(--hairline); }
-  .field span { white-space: nowrap; }
+  .field .task-text > div { white-space: nowrap; }
 }
 
 /* Emergency */

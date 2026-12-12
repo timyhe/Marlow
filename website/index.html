@@ -38,7 +38,7 @@
   <div class="nav-bar">
     <a class="brand press" href="#top" aria-label="Marlow home"><i class="i brand-dog"></i>Marlow</a>
     <nav class="nav-links" aria-label="Sections">
-      <a href="#how">How it works</a>
+      <a href="#how">The basics</a>
       <a href="#features">Features</a>
       <a href="#faq">FAQ</a>
     </nav>
@@ -57,7 +57,7 @@
         <div class="cta-row" id="get">
           <span class="btn btn-primary btn-soon"><i class="i" data-i="smartphone"></i>Coming soon to iPhone</span>
         </div>
-        <p class="fine">Coming to the App Store, free. Requires iOS 26.</p>
+        <p class="fine">Will be on the App Store, Free</p>
       </div>
     </div>
     <div class="hero-phone">
@@ -66,7 +66,7 @@
         <div class="screen">
           <!-- The Activity screen, rebuilt from ActivityView.swift at the iPhone's 402×874pt and scaled to fit. -->
           <div class="app" id="app" aria-label="Marlow’s Activity screen">
-            <div class="app-status"><span class="app-time">9:41</span><span class="app-island"></span><span class="app-sys" aria-hidden="true"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="7.4" width="3.2" height="4.4" rx="1"/><rect x="4.8" y="5.2" width="3.2" height="6.6" rx="1"/><rect x="9.6" y="2.8" width="3.2" height="9" rx="1"/><rect x="14.4" y="0.4" width="3.2" height="11.4" rx="1"/></svg><svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.2L6.16 9.36A2.6 2.6 0 0 1 9.84 9.36Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M4.46 7.66A5 5 0 0 1 11.54 7.66M2.06 5.26A8.4 8.4 0 0 1 13.94 5.26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" stroke-opacity="0.35"/><rect x="2" y="2" width="20" height="9" rx="2.4"/><path d="M25 4.4V8.6C25.8 8.3 26.4 7.5 26.4 6.5S25.8 4.7 25 4.4Z" fill-opacity="0.4"/></svg></span></div>
+            <div class="app-status"><span class="app-time">9:41</span><span class="app-island"></span><span class="app-sys" aria-hidden="true"><svg width="19.2" height="12.2" viewBox="0 0 19.2 12.2"><rect x="0.0" y="7.8" width="3" height="4.4" rx="1"/><rect x="5.4" y="5.4" width="3" height="6.8" rx="1"/><rect x="10.8" y="2.8" width="3" height="9.4" rx="1"/><rect x="16.2" y="0.0" width="3" height="12.2" rx="1"/></svg><svg width="17.1" height="12.3" viewBox="0 0 17.1 12.3"><path d="M8.55 12.05L6.26 9.68A3.3 3.3 0 0 1 10.84 9.68ZM3.27 6.58A7.6 7.6 0 0 1 13.83 6.58L12.23 8.24A5.3 5.3 0 0 0 4.87 8.24ZM0.32 3.53A11.85 11.85 0 0 1 16.78 3.53L15.22 5.14A9.6 9.6 0 0 0 1.88 5.14Z" stroke="currentColor" stroke-width="0.4" stroke-linejoin="round"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" stroke-opacity="0.35"/><rect x="2" y="2" width="20" height="9" rx="2.4"/><path d="M25 4.4V8.6C25.8 8.3 26.4 7.5 26.4 6.5S25.8 4.7 25 4.4Z" fill-opacity="0.4"/></svg></span></div>
             <div class="app-header">
               <span class="app-glass app-pet"><span class="app-pet-fill"><i class="i" data-i="dog-fill"></i></span></span>
               <span class="app-glass app-date"><i class="i" data-i="calendar-line"></i>Fri Dec 11</span>
@@ -195,14 +195,33 @@
         </article>
 
         <article class="card span-2 reveal">
-          <span class="card-sticker" data-sticker="calendar" data-tilt="-9" aria-hidden="true"></span>
-          <h3>Sitter dates</h3>
-          <p>Access starts on day one and ends after the last. Add days at any time.</p>
-          <div class="demo">
-            <div class="cal">
-              <div class="cal-head"><span>December</span></div>
-              <div class="cal-grid" id="cal"></div>
-              <div class="cal-foot"><i class="i" data-i="lock"></i>Alex’s access ends after Dec 15</div>
+          <span class="card-sticker" data-sticker="house" data-tilt="-9" aria-hidden="true"></span>
+          <h3>On your home screen</h3>
+          <p>The widget lists what’s left today, soonest first. Tick a box to finish a task without opening the app.</p>
+          <div class="demo home-demo" aria-hidden="true">
+            <!-- A home screen with Marlow's medium Upcoming tasks widget. App icons are iOS's own (assets/ios), taken from the iOS 27.2 simulator runtime; Marlow's widget (MarlowWidget/UpcomingTasksWidget.swift). -->
+            <div class="home" id="home">
+              <div class="home-status"><span>9:41</span><span class="home-sys"><svg width="19.2" height="12.2" viewBox="0 0 19.2 12.2"><rect x="0.0" y="7.8" width="3" height="4.4" rx="1"/><rect x="5.4" y="5.4" width="3" height="6.8" rx="1"/><rect x="10.8" y="2.8" width="3" height="9.4" rx="1"/><rect x="16.2" y="0.0" width="3" height="12.2" rx="1"/></svg><svg width="17.1" height="12.3" viewBox="0 0 17.1 12.3"><path d="M8.55 12.05L6.26 9.68A3.3 3.3 0 0 1 10.84 9.68ZM3.27 6.58A7.6 7.6 0 0 1 13.83 6.58L12.23 8.24A5.3 5.3 0 0 0 4.87 8.24ZM0.32 3.53A11.85 11.85 0 0 1 16.78 3.53L15.22 5.14A9.6 9.6 0 0 0 1.88 5.14Z" stroke="currentColor" stroke-width="0.4" stroke-linejoin="round"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" stroke-opacity="0.35"/><rect x="2" y="2" width="20" height="9" rx="2.4"/><path d="M25 4.4V8.6C25.8 8.3 26.4 7.5 26.4 6.5S25.8 4.7 25 4.4Z" fill-opacity="0.4"/></svg></span></div>
+              <div class="home-grid">
+                <div class="home-app home-widget-slot">
+                  <div class="widget">
+                    <div class="widget-head"><i class="i" data-i="dog-fill"></i><span>Marlow</span><span class="widget-count" id="widget-count">2/6</span></div>
+                    <div class="widget-rows">
+                      <div class="widget-row" id="widget-first"><span class="widget-tile"><span data-color-icon="bowl"></span></span><div><b>Breakfast</b><small>8:15 AM</small></div><span class="widget-box"><i class="i" data-i="check"></i></span></div>
+                      <div class="widget-row late"><span class="widget-tile"><span data-color-icon="walk"></span></span><div><b>Walk</b><small>Late · 12:00 PM</small></div><span class="widget-box"><i class="i" data-i="check"></i></span></div>
+                    </div>
+                  </div>
+                  <span class="home-widget-name">Marlow</span>
+                </div>
+                <span class="home-app"><img class="home-icon" src="assets/app-icon.png" alt=""><i></i></span>
+                <span class="home-app"><span class="home-icon ic-cal"><small>Fri</small><b>11</b></span><i></i></span>
+                <span class="home-app"><img class="home-icon" src="assets/ios/photos.png" alt=""><i></i></span>
+                <span class="home-app"><img class="home-icon" src="assets/ios/maps.png" alt=""><i></i></span>
+                <span class="home-app"><img class="home-icon" src="assets/ios/messages.png" alt=""><i></i></span>
+                <span class="home-app"><img class="home-icon" src="assets/ios/health.png" alt=""><i></i></span>
+                <span class="home-app"><img class="home-icon" src="assets/ios/reminders.png" alt=""><i></i></span>
+                <span class="home-app"><img class="home-icon" src="assets/ios/safari.png" alt=""><i></i></span>
+              </div>
             </div>
           </div>
         </article>
@@ -247,7 +266,7 @@
               <div class="meet-card" style="--band:var(--purple)">
                 <div class="meet-band"><h4>The most important stuff</h4><span class="meet-pill">3/4</span></div>
                 <div class="meet-body">
-                  <div class="meet-kv"><i class="i" data-i="skull"></i><div><small>Never feed me</small><span>Grapes, chocolate, onions</span></div></div><div class="meet-kv"><i class="i" data-i="first-aid"></i><div><small>Medical notes</small><span>Allergy pill with breakfast</span></div></div><div class="meet-kv"><i class="i" data-i="warning"></i><div><small>Watch out for</small><span>Bolts after squirrels, so keep the leash short</span></div></div>
+                  <div class="meet-kv"><i class="i" data-i="skull"></i><div><small>Never feed me</small><span>Grapes, chocolate, onions</span></div></div><div class="meet-kv"><i class="i" data-i="first-aid"></i><div><small>Medical notes</small><span>Allergy pill with breakfast</span></div></div><div class="meet-kv"><i class="i" data-i="warning"></i><div><small>Watch out for</small><span>Keep the leash short and tight</span></div></div>
                 </div>
               </div>
               <div class="meet-card" style="--band:var(--red)">
@@ -286,9 +305,9 @@
                 <p>Milo ~ breakfast 7:30,<br>1 cup kibble<br>Pill w/ food (8am!)<br>Walk before work<br>NO grapes / choc</p>
               </div>
               <div class="fields">
-                <div class="field"><span class="field-icon" data-color-icon="bowl"></span><div><small>Breakfast</small><span>7:30 AM, 1 cup</span></div></div>
-                <div class="field"><span class="field-icon" data-color-icon="pill"></span><div><small>Medication</small><span>8:00 AM, with food</span></div></div>
-                <div class="field"><span class="field-icon no"><i class="i" data-i="cross-circle"></i></span><div><small>Must not eat</small><span>Grapes, chocolate</span></div></div>
+                <div class="field"><span class="field-icon" data-color-icon="bowl"></span><div class="task-text"><div class="task-title">Breakfast</div><div class="task-status">7:30 AM, 1 cup</div></div></div>
+                <div class="field"><span class="field-icon" data-color-icon="pill"></span><div class="task-text"><div class="task-title">Medication</div><div class="task-status">8:00 AM, with food</div></div></div>
+                <div class="field"><span class="field-icon no"><i class="i" data-i="cross-circle"></i></span><div class="task-text"><div class="task-title">Must not eat</div><div class="task-status">Grapes, chocolate</div></div></div>
                               </div>
             </div>
           </div>

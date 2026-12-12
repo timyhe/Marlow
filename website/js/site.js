@@ -185,17 +185,23 @@ $("#reveal-code").addEventListener("click", (e) => {
   e.currentTarget.querySelector(".i").style.setProperty("--src", src(shown ? "eye" : "eye-off"));
 });
 
-// MARK: Calendar: December 2026 starts on a Tuesday.
+// MARK: Home screen widget: the first task gets ticked off, as the widget's checkbox does, then resets.
 
 {
-  const dows = ["S", "M", "T", "W", "T", "F", "S"].map((d) => `<span class="dow">${d}</span>`).join("");
-  let cells = "";
-  for (let i = 0; i < 2; i++) cells += `<span class="muted">${29 + i}</span>`;
-  for (let d = 1; d <= 26; d++) {
-    const cls = d === 12 ? "in first" : d === 15 ? "in last" : d > 12 && d < 15 ? "in" : d < 10 ? "muted" : "";
-    cells += `<span class="${cls}">${d}</span>`;
-  }
-  $("#cal").innerHTML = dows + cells;
+  const row = $("#widget-first"), count = $("#widget-count"), time = row.querySelector("small");
+  const set = (done) => {
+    row.classList.toggle("done", done);
+    time.textContent = done ? "Done at 8:15 AM" : "8:15 AM";
+    count.textContent = done ? "3/6" : "2/6";
+  };
+  let timers = [];
+  whenVisible($("#home"), (on) => {
+    timers.forEach(clearTimeout); timers.forEach(clearInterval); timers = [];
+    set(false);
+    if (!on || reduceMotion.matches) return;
+    const run = () => { set(false); timers.push(setTimeout(() => set(true), 1400)); };
+    run(); timers.push(setInterval(run, 4200));
+  });
 }
 
 // MARK: Note scan: fields pop in as the laser passes.
