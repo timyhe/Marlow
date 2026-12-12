@@ -296,14 +296,15 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 .card-sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
 @media (max-width: 720px) { .card-sticker { width: 60px; height: 60px; top: -18px; right: 16px; } }
 @media (max-width: 1000px) { .stickers { --z: 0.8; --near: 215px; } }
-/* Phones: only the six .m stickers, one column a side, centered in the gutter beside the 300px phone
-   (75px + 25vw from the middle) and shrunk to fit it so they never cover the phone. Too narrow for any: none. */
+/* Phones: a smaller phone (--phone, 62% of the width up to 300px) so the gutters beside it have room, and
+   only the six .m stickers, one column a side, centered in the gutter (25vw + a quarter of the phone from the
+   middle) at 80% size, capped at the gutter less 8px so they never cover the phone. */
 @media (max-width: 720px) {
-  .stickers { --near: calc(75px + 25vw); --span: 0px; }
-  .sticker { width: min(var(--s) * 0.5, 50vw - 158px); height: min(var(--s) * 0.5, 50vw - 158px); }
+  .hero-phone { --phone: min(300px, 62vw); }
+  .stickers { --near: calc(25vw + var(--phone) / 4); --span: 0px; }
+  .sticker { --fit: min(var(--s) * 0.8, 50vw - var(--phone) / 2 - 8px); width: var(--fit); height: var(--fit); }
   .sticker:not(.m) { display: none; }
 }
-@media (max-width: 359px) { .stickers { display: none; } }
 .hero-phone .phone { width: 340px; aspect-ratio: auto; }
 .hero-phone .screen { height: auto; aspect-ratio: 721 / 1568; }
 /* MARK: The Activity screen, in code (ActivityView.swift at 402×874pt, scaled by --k to the phone). */
@@ -404,7 +405,7 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 
 @media (max-width: 720px) {
   .hero-copy { padding: 56px 0 40px; }
-  .hero-phone .phone { width: 300px; }
+  .hero-phone .phone { width: var(--phone); }
 }
 
 /* MARK: Pet marquee */
