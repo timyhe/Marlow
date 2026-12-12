@@ -140,28 +140,28 @@ $("#species").addEventListener("click", (e) => {
   $(".avatar .i")?.style.setProperty("--src", src(name));
 });
 
-// MARK: Step 3: the feed picks up new activity while it's on screen.
+// MARK: Step 3: an update arrives at the top of the Updates sheet while it's on screen, then the sheet resets.
 
-const feedItems = [
-  ["drop", "<b>Jo</b> refilled her water"], ["paper-plane", "<b>Alex</b> posted an update"], ["ball", "<b>Alex</b> played fetch"],
-  ["bone", "<b>Jo</b> gave a treat"], ["door-open", "<b>Alex</b> checked in"],
-];
-let feedIndex = 0, feedTimer = 0;
-const feed = $("#feed");
-const clock = (() => { let m = 12 * 60 + 2; return () => { m += 7 + Math.floor(Math.random() * 30); const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, "0"); return `${((h + 11) % 12) + 1}:${mm} ${h < 12 ? "AM" : "PM"}`; }; })();
-function pushFeed() {
-  const [name, text] = feedItems[feedIndex++ % feedItems.length];
-  const row = document.createElement("div");
-  row.className = "feed-row new";
-  row.innerHTML = `<span class="bubble"><span data-color-icon="${name}"></span></span><span>${text}</span><span class="when">${clock()}</span>`;
-  paintColorIcons(row);
-  feed.prepend(row);
-  feed.lastElementChild.remove();
+{
+  const feed = $("#feed"), bar = feed.querySelector(".up-bar");
+  const incoming = `<span class="up-icon"><span data-color-icon="drop"></span></span><div class="up-main"><span class="initial" style="background:var(--pink)">J</span><div class="up-line"><div><b>Jo did Fresh water</b> <span class="up-ago">now</span></div><span class="up-dot"></span></div></div>`;
+  let timers = [];
+  const reset = () => feed.querySelector(".up-row.incoming")?.remove();
+  const arrive = () => {
+    const row = document.createElement("div");
+    row.className = "up-row incoming";
+    row.innerHTML = incoming;
+    paintColorIcons(row);
+    bar.after(row);
+  };
+  whenVisible(feed, (on) => {
+    timers.forEach(clearTimeout); timers.forEach(clearInterval); timers = [];
+    reset();
+    if (!on || reduceMotion.matches) return;
+    const run = () => { reset(); timers.push(setTimeout(arrive, 1600)); };
+    run(); timers.push(setInterval(run, 6000));
+  });
 }
-whenVisible(feed, (on) => {
-  clearInterval(feedTimer);
-  if (on && !reduceMotion.matches) feedTimer = setInterval(pushFeed, 2800);
-});
 
 // MARK: Claim
 
@@ -204,21 +204,27 @@ $("#reveal-code").addEventListener("click", (e) => {
   });
 }
 
-// MARK: Note scan: fields pop in as the laser passes.
+// MARK: Note scan: one laser sweep, each card pops in as it passes its line, then the full grid holds before the next scan.
 
 {
-  const fields = $$("#scan .field");
+  const scan = $("#scan"), laser = scan.querySelector(".laser"), fields = $$("#scan .field");
+  const HOLD = 6000, FIRST = 500, STEP = 520;
   let timers = [];
+  const clear = () => { timers.forEach(clearTimeout); timers = []; };
   const run = () => {
+    clear();
     fields.forEach((f) => { f.classList.remove("lit"); f.style.visibility = "hidden"; });
-    timers = fields.map((f, i) => setTimeout(() => { f.style.visibility = ""; f.classList.add("lit"); }, 700 + i * 600));
+    // Restart the sweep: drop the class, force a style flush, add it back.
+    scan.classList.remove("scanning"); void laser.offsetWidth; scan.classList.add("scanning");
+    fields.forEach((f, i) => timers.push(setTimeout(() => { f.style.visibility = ""; f.classList.add("lit"); }, FIRST + i * STEP)));
+    timers.push(setTimeout(() => scan.classList.remove("scanning"), 2700));
+    timers.push(setTimeout(run, FIRST + (fields.length - 1) * STEP + HOLD));
   };
-  let loop = 0;
-  whenVisible($("#scan"), (on) => {
-    timers.forEach(clearTimeout);
-    clearInterval(loop);
-    if (on && !reduceMotion.matches) { run(); loop = setInterval(run, 3200 * 2); }
-    else fields.forEach((f) => (f.style.visibility = ""));
+  whenVisible(scan, (on) => {
+    clear();
+    scan.classList.remove("scanning");
+    if (on && !reduceMotion.matches) run();
+    else fields.forEach((f) => { f.style.visibility = ""; f.classList.remove("lit"); });
   });
 }
 
