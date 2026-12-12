@@ -27,16 +27,23 @@ addEventListener("scroll", onScroll, { passive: true });
 onScroll();
 
 // Pet names cycle in the headline, popping in (scale with opacity), never a plain fade.
-const names = ["Felix", "Mochi", "Biscuit", "Pepper", "Luna", "Juniper", "Kiki", "Elsie"];
-const petName = $("#pet-name");
+// Each name has its own pet head sticker beside it, popping in with the name.
+const names = [["Max", "dog-orange", -8], ["Mochi", "cat", 7], ["Felix", "dog-shiba", -6], ["Pepper", "rabbit", 8],
+  ["Luna", "dog-black", -7], ["Juniper", "dog-chocolate", 6], ["Kiki", "cat-black", -8]];
+const petName = $("#pet-name"), petSticker = $("#pet-sticker");
 let nameIndex = 0;
+const showName = (pop) => {
+  const [name, head, tilt] = names[nameIndex];
+  petName.textContent = name;
+  petSticker.innerHTML = stickerSvg(head, 64);
+  petSticker.style.setProperty("--r", `${tilt}deg`);
+  if (!pop) return;
+  for (const el of [petName, petSticker]) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+};
 setInterval(() => {
   if (document.hidden || reduceMotion.matches) return;
   nameIndex = (nameIndex + 1) % names.length;
-  petName.textContent = names[nameIndex];
-  petName.classList.remove("pop");
-  void petName.offsetWidth;
-  petName.classList.add("pop");
+  showName(true);
 }, 2600);
 
 // MARK: Pet marquee
@@ -50,13 +57,14 @@ $("#marquee").innerHTML = (pets.map(chip).join("")).repeat(2);
 $$("#marquee .bubble .i").forEach((i) => { i.style.width = i.style.height = "24px"; });
 
 // MARK: Stickers around the hero phone: the color icons with a 6px white die-cut edge.
-// x: px from the phone's center line, y: fraction of the phone's height, s: size in px, r: tilt in degrees.
+// side: -1 left, 1 right. t: 0 hugs the phone, 1 is the far edge of the gutter. y: fraction of the phone's height.
+// s: size in px, r: tilt in degrees. m: also shown on phones, where there's only room for six.
 
 const stickers = [
-  ["bowl", -330, 0.06, 96, -12], ["heart", -235, 0.25, 64, 10], ["cat", -400, 0.36, 80, 8], ["walk", -285, 0.54, 88, -6],
-  ["carrot", -415, 0.70, 64, 14], ["pill", -255, 0.86, 76, -10],
-  ["bone", 300, 0.05, 76, 12], ["ball", 410, 0.21, 92, -8], ["star", 255, 0.38, 62, -14], ["fish", 385, 0.54, 86, 6],
-  ["drop", 270, 0.71, 68, 10], ["rabbit", 415, 0.86, 72, -12],
+  ["bowl", -1, 0.2, 0.03, 96, -12, 1], ["heart", -1, 0.9, 0.16, 64, 10], ["tortoise", -1, 0.45, 0.33, 80, 8, 1],
+  ["walk", -1, 1, 0.49, 88, -6], ["carrot", -1, 0.25, 0.64, 64, 14], ["pill", -1, 0.8, 0.8, 76, -10, 1],
+  ["bone", 1, 0.25, 0.05, 76, 12, 1], ["ball", 1, 0.95, 0.19, 92, -8], ["star", 1, 0.4, 0.37, 62, -14],
+  ["fish", 1, 1, 0.5, 86, 6, 1], ["drop", 1, 0.3, 0.72, 68, 10, 1],
 ];
 /** A color icon as a sticker: a 6px white die-cut edge (at `size` px) around the drawing. */
 let stickerId = 0;
@@ -68,8 +76,10 @@ function stickerSvg(name, size) {
     .replace(/<\/svg>$/, "</g></svg>");
 }
 
-$("#stickers").innerHTML = stickers.map(([name, x, y, size, r]) =>
-  `<span class="sticker" style="--x:${x};--y:${y};--s:${size}px;--r:${r}deg">${stickerSvg(name, size)}</span>`).join("");
+showName(false);
+
+$("#stickers").innerHTML = stickers.map(([name, side, t, y, size, r, m]) =>
+  `<span class="sticker${m ? " m" : ""}" style="--side:${side};--t:${t};--y:${y};--s:${size}px;--r:${r}deg">${stickerSvg(name, size)}</span>`).join("");
 
 // Feature cards: one sticker stuck over each card's top right corner, tilted by `data-tilt`.
 $$("[data-sticker]").forEach((el) => {
@@ -211,7 +221,7 @@ $("#reveal-code").addEventListener("click", (e) => {
 const meetDog = SittingDog($("#meet-dog"));
 whenVisible($("#meet-dog"), (on) => meetDog.setRunning(on));
 
-// MARK: Meet Felix: swipe left for the next card, right to go back (MeetThePetView's stack).
+// MARK: Meet Max: swipe left for the next card, right to go back (MeetThePetView's stack).
 // It flips through on its own until someone drags, clicks or uses the arrow keys.
 
 {
