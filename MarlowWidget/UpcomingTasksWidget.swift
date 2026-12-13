@@ -17,6 +17,18 @@ struct UpcomingTasksWidget: Widget {
     }
 }
 
+/// The app's hairline (Shared/Components.swift's Hairline, which the widget target doesn't build):
+/// one device pixel, black at 10% in light and white at 14% in dark.
+private struct WidgetHairline: View {
+    @Environment(\.displayScale) private var scale
+    @Environment(\.colorScheme) private var colorScheme
+    var body: some View {
+        Rectangle()
+            .fill(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.1))
+            .frame(height: 1 / max(scale, 1))
+    }
+}
+
 struct UpcomingTasksView: View {
     let entry: UpcomingTasksEntry
     @Environment(\.widgetFamily) private var family
@@ -35,13 +47,14 @@ struct UpcomingTasksView: View {
         }
     }
 
-    /// The brand strip: the dog and the name in white on orange, edge to edge.
+    /// The brand row: the dog and the name in brand orange on the widget's card fill, a hairline under it.
     private var header: some View {
         HStack(spacing: 6) {
             Image("dog-fill")
-                .font(.system(size: 15))
+                .font(.system(size: 18))
             Text("Marlow")
-                .font(.marlow(.callout, .bold))
+                // Black, like the wordmark on the website's nav.
+                .font(.marlow(.callout, .black))
             Spacer(minLength: 4)
             if tasks.state == .ready, tasks.totalCount > 0 {
                 // Today's progress across every pet: done out of the whole routine.
@@ -51,24 +64,22 @@ struct UpcomingTasksView: View {
                     // The done count rolls up as the box fills.
                     .contentTransition(.numericText(value: Double(tasks.doneCount)))
                     .animation(.marlowMove, value: tasks.doneCount)
-                    .foregroundStyle(.white.opacity(0.72))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.white.opacity(0.12), in: Capsule())
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color.fieldFill, in: Capsule())
                     .accessibilityLabel("\(tasks.doneCount) of \(tasks.totalCount) done today")
             }
         }
-        // On brand orange in both modes, so white like PrimaryButton's label.
-        .foregroundStyle(.white)
+        // The logo in brand orange; the pill sets its own gray.
+        .foregroundStyle(Color.marlowOrange)
         // The dog's drawing starts 2px (at 3x) inside its symbol box; pulled in so its edge lines up
         // with the task icon tiles below, which sit at 16.
         .padding(.leading, 16 - 2.0 / 3)
         // The pill ends where the checkboxes do: 16 of padding plus the 5 between each box and its tap area.
         .padding(.trailing, 16 + 5)
         .frame(height: family == .systemSmall ? 36 : 40)
-        .background {
-            LinearGradient(colors: [.marlowOrange, .marlowOrangeShade], startPoint: .topLeading, endPoint: .bottomTrailing) // design-check: allow (brand header the user asked for)
-        }
+        .overlay(alignment: .bottom) { WidgetHairline() }
     }
 
     @ViewBuilder private var content: some View {
