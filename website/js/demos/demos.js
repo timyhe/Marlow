@@ -7415,18 +7415,18 @@ async function u1(o) {
 }
 function Cc({ icon: o, initial: c, color: u, title: x, ago: S, body: w, dot: P, rowRef: H, fresh: z }) {
   return /* @__PURE__ */ s.jsxs("div", { ref: H, className: `up-row${z !== void 0 ? " up-new" : ""}`, "data-in": z || void 0, children: [
-    /* @__PURE__ */ s.jsx("span", { className: "up-icon", children: /* @__PURE__ */ s.jsx(kl, { name: o }) }),
-    /* @__PURE__ */ s.jsxs("div", { className: "up-main", children: [
-      /* @__PURE__ */ s.jsx("span", { className: "up-initial", style: { background: u }, children: c }),
-      /* @__PURE__ */ s.jsxs("div", { className: "up-line", children: [
-        /* @__PURE__ */ s.jsxs("div", { children: [
-          /* @__PURE__ */ s.jsx("b", { children: x }),
-          " ",
-          /* @__PURE__ */ s.jsx("span", { className: "up-ago", children: S }),
-          w && /* @__PURE__ */ s.jsx("span", { className: "up-body", children: w })
-        ] }),
-        P && /* @__PURE__ */ s.jsx("span", { className: "up-dot" })
-      ] })
+    /* @__PURE__ */ s.jsxs("span", { className: "up-icon", children: [
+      /* @__PURE__ */ s.jsx(kl, { name: o }),
+      /* @__PURE__ */ s.jsx("span", { className: "up-initial", style: { background: u }, children: c })
+    ] }),
+    /* @__PURE__ */ s.jsxs("div", { className: "up-line", children: [
+      /* @__PURE__ */ s.jsxs("div", { children: [
+        /* @__PURE__ */ s.jsx("b", { children: x }),
+        " ",
+        /* @__PURE__ */ s.jsx("span", { className: "up-ago", children: S }),
+        w && /* @__PURE__ */ s.jsx("span", { className: "up-body", children: w })
+      ] }),
+      P && /* @__PURE__ */ s.jsx("span", { className: "up-dot" })
     ] })
   ] });
 }
@@ -7459,13 +7459,10 @@ function c1({ width: o = 340, height: c = 360 }) {
           /* @__PURE__ */ s.jsxs("div", { className: "up-track", style: { transform: w.arrived ? `translateY(${x}px)` : "none" }, children: [
             /* @__PURE__ */ s.jsx(Cc, { icon: "paper-plane", initial: "A", color: "var(--teal)", title: "Alex posted an update", ago: "2m", body: "Napping in the sun after the park.", dot: !0 }),
             [0, 1, 2].map((P) => /* @__PURE__ */ s.jsxs("div", { className: "up-row up-row--filler", children: [
-              /* @__PURE__ */ s.jsx("span", { className: "up-icon" }),
-              /* @__PURE__ */ s.jsxs("div", { className: "up-main", children: [
-                /* @__PURE__ */ s.jsx("span", { className: "up-initial" }),
-                /* @__PURE__ */ s.jsxs("div", { className: "up-bars", children: [
-                  /* @__PURE__ */ s.jsx(We, { w: 120, h: 8, r: 4 }),
-                  /* @__PURE__ */ s.jsx(We, { w: 84, h: 8, r: 4 })
-                ] })
+              /* @__PURE__ */ s.jsx("span", { className: "up-icon", children: /* @__PURE__ */ s.jsx("span", { className: "up-initial" }) }),
+              /* @__PURE__ */ s.jsxs("div", { className: "up-bars", children: [
+                /* @__PURE__ */ s.jsx(We, { w: 120, h: 8, r: 4 }),
+                /* @__PURE__ */ s.jsx(We, { w: 84, h: 8, r: 4 })
               ] })
             ] }, P))
           ] })

@@ -162,6 +162,8 @@ struct NotificationsSheet: View {
     @State private var lightbox: LightboxItem?
     /// When the sheet opened, so the dots stay while it's open and clear once it's closed.
     @State private var seenBefore = Date.distantPast
+    /// The title's point size as Dynamic Type scales it, to find the middle of its first line.
+    @ScaledMetric(relativeTo: .callout) private var titleSize: CGFloat = 16
 
     var body: some View {
         let notifications = store.notifications
@@ -225,32 +227,42 @@ struct NotificationsSheet: View {
         .presentationDetents([.large])
     }
 
-    /// Action icon and avatar side by side; the text sits under the avatar.
+    /// A large action icon with the person's avatar badged on its bottom right; the text sits beside it.
+    /// The bubble's middle lines up with the middle of the title's first line, and so does the new dot.
     private func row(_ n: AppNotification, isNew: Bool) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .titleLine, spacing: 12) {
             Group {
                 if colorIcons {
                     ColorIcon(name: n.symbol, fallback: n.color)
-                        .frame(width: 24, height: 24)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 28, height: 28)
+                        .frame(width: 46, height: 46)
                         .background(Color.fieldFill, in: Circle())
                 } else {
                     Image(n.symbol)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(n.color)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 46, height: 46)
                         .background(n.color.opacity(0.14), in: Circle())
                 }
             }
+            .overlay(alignment: .bottomTrailing) {
+                if let actor = n.actor {
+                    // Cut out of the bubble by a ring in the sheet's color.
+                    InitialsAvatar(person: actor, size: 22)
+                        .padding(2)
+                        .background(Color.surface, in: Circle())
+                        .offset(x: 5, y: 4)
+                }
+            }
+            .padding(.trailing, 4)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
-                if let actor = n.actor {
-                    InitialsAvatar(person: actor, size: 36).accessibilityHidden(true)
-                }
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .titleLine, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(Text(n.title).font(.marlow(.callout, .semibold))) \(Text(n.date.shortAgo).font(.marlowSecondary(.callout)).foregroundStyle(Color.textTertiary))")
                             .accessibilityLabel("\(isNew ? "New, " : "")\(n.title), \(n.date.relativeDay) at \(n.date.timeString)")
+                            // Half the cap height above the first baseline: the line's visual middle.
+                            .alignmentGuide(.titleLine) { $0[.firstTextBaseline] - titleSize * 0.36 }
                         if !n.body.isEmpty {
                             Text(n.body).font(.marlowSecondary(.callout)).foregroundStyle(Color.textSecondary)
                         }
@@ -260,7 +272,6 @@ struct NotificationsSheet: View {
                         Circle()
                             .fill(Color.marlowOrange)
                             .frame(width: 8, height: 8)
-                            .padding(.top, 7)
                             .accessibilityHidden(true)
                     }
                 }
@@ -288,4 +299,12 @@ struct NotificationsSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+}
+
+private extension VerticalAlignment {
+    /// The middle of a notification title's first line.
+    enum TitleLine: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[VerticalAlignment.center] }
+    }
+    static let titleLine = VerticalAlignment(TitleLine.self)
 }

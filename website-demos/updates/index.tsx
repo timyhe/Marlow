@@ -22,16 +22,16 @@ async function script(a: Act<S>) {
 function Row({ icon, initial, color, title, ago, body, dot, rowRef, fresh }: { icon: string; initial: string; color: string; title: string; ago: string; body?: string; dot?: boolean; rowRef?: React.Ref<HTMLDivElement>; fresh?: boolean }) {
   return (
     <div ref={rowRef} className={`up-row${fresh !== undefined ? ' up-new' : ''}`} data-in={fresh || undefined}>
-      <span className="up-icon"><ColorIcon name={icon} /></span>
-      <div className="up-main">
+      <span className="up-icon">
+        <ColorIcon name={icon} />
         <span className="up-initial" style={{ background: color }}>{initial}</span>
-        <div className="up-line">
-          <div>
-            <b>{title}</b> <span className="up-ago">{ago}</span>
-            {body && <span className="up-body">{body}</span>}
-          </div>
-          {dot && <span className="up-dot" />}
+      </span>
+      <div className="up-line">
+        <div>
+          <b>{title}</b> <span className="up-ago">{ago}</span>
+          {body && <span className="up-body">{body}</span>}
         </div>
+        {dot && <span className="up-dot" />}
       </div>
     </div>
   )
@@ -74,11 +74,8 @@ export default function UpdatesDemo({ width = 340, height = 360 }: { width?: num
               <Row icon="paper-plane" initial="A" color="var(--teal)" title="Alex posted an update" ago="2m" body="Napping in the sun after the park." dot />
               {[0, 1, 2].map((i) => (
                 <div key={i} className="up-row up-row--filler">
-                  <span className="up-icon" />
-                  <div className="up-main">
-                    <span className="up-initial" />
-                    <div className="up-bars"><Bar w={120} h={8} r={4} /><Bar w={84} h={8} r={4} /></div>
-                  </div>
+                  <span className="up-icon"><span className="up-initial" /></span>
+                  <div className="up-bars"><Bar w={120} h={8} r={4} /><Bar w={84} h={8} r={4} /></div>
                 </div>
               ))}
             </div>

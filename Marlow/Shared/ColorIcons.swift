@@ -455,12 +455,13 @@ extension ColorIcons {
         g.fill(circle(14.9, 11.4, 0.3), .white.opacity(0.6))
     }
 
-    /// A white paper plane with its folds in shade.
+    /// A folded paper dart seen from above, nose to the top right: the near wing, the far wing
+    /// beyond the center fold, and the keel tucked under the fold. Blue paper, so it reads on gray.
     fileprivate static func paperPlane(_ g: GraphicsContext) {
-        g.fill(P("M21 3L10.4 13.6L12.4 21C12.6 21.6 13.4 21.7 13.7 21.1Z"), hex(0xD3E0F0))
-        g.fill(P("M21 3L10.4 13.6L10.8 18.6C10.9 19.2 11.5 19.3 11.8 18.9L14 16.2Z"), hex(0x9EB4D0))
-        g.fill(P("M21 3L2.8 10.4C2.2 10.7 2.3 11.5 2.9 11.7L10.4 13.6Z"), hex(0xF7FAFE))
-        g.line(P("M21 3L10.4 13.6"), hex(0xB7C8DE), 0.6)
+        g.fill(P("M21 3L9.8 14.2L12 20.9C12.3 21.6 13.2 21.6 13.5 20.9Z"), hex(0x5E95E8))
+        g.fill(P("M9.8 14.2L10.3 19C10.4 19.6 11.1 19.8 11.5 19.3L14.6 15.4Z"), hex(0x3A6FC4))
+        g.fill(P("M21 3L3 10.3C2.3 10.6 2.3 11.5 3 11.8L9.8 14.2Z"), hex(0xA6CBFA))
+        g.line(P("M21 3L9.8 14.2"), .white.opacity(0.7), 0.6)
     }
 
     /// A teal litter tray heaped with sandy litter, a periwinkle slotted scoop above it.
