@@ -256,7 +256,7 @@ main, footer { background: #fff; }
   padding: 88px 0 56px;
   text-align: center;
 }
-.hero-phone { position: relative; padding: 0 20px 88px; }
+.hero-phone { --phone: 340px; position: relative; padding: 0 20px 88px; }
 .hero-phone .phone { z-index: 1; }
 
 /* Stickers: color icons with a white die-cut edge (drawn in the SVG) and the layered shadows. */
@@ -292,8 +292,10 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
   .sticker { --fit: min(var(--s) * 0.8, 50vw - var(--phone) / 2 - 8px); width: var(--fit); height: var(--fit); }
   .sticker:not(.m) { display: none; }
 }
-.hero-phone .phone { width: 340px; aspect-ratio: auto; }
-.hero-phone .screen { height: auto; aspect-ratio: 721 / 1568; }
+/* Radii scale with --phone (desktop: 58px on a 340px frame, 48px on its 320px screen), so a narrower phone keeps
+   the desktop's proportions instead of a fixed radius looking rounder and clipping the scaled app's corners. */
+.hero-phone .phone { width: var(--phone); aspect-ratio: auto; border-radius: calc(var(--phone) * 58 / 340); }
+.hero-phone .screen { height: auto; aspect-ratio: 721 / 1568; border-radius: calc((var(--phone) - 20px) * 48 / 320); }
 /* MARK: The Activity screen, in code (ActivityView.swift at 402×874pt, scaled by --k to the phone). */
 .app {
   position: absolute; left: 0; top: 0; width: 402px; height: 874px;
@@ -433,7 +435,6 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 
 @media (max-width: 720px) {
   .hero-copy { padding: 56px 0 40px; }
-  .hero-phone .phone { width: var(--phone); }
 }
 
 /* MARK: Pet marquee */
@@ -655,7 +656,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 @media (max-width: 1000px) { .claim-stage, .scan-stage, .sos-stage { height: 256px; } }
 /* Two-up: the claim stage takes the row's spare height (a taller card beside it), so its picture sits a gutter under the copy. */
 @media (max-width: 1000px) { .claim-stage { height: auto; flex: 1 0 256px; } }
-@media (max-width: 680px) { .scan-stage { height: 440px; } }
+@media (max-width: 680px) { .scan-stage { height: 373px; } }
 /* Short: the UI is cropped by the card's bottom edge. */
 .step-stage { height: 300px; }
 /* A long card's picture and, beside it, a smaller one of the privacy that comes with it. The side stage

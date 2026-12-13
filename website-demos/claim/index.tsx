@@ -25,7 +25,7 @@ import './claim.css'
 // The day is tomorrow, so the sheet has no Mark complete (the app hides it for
 // future days), which keeps orange off the frame and the eye on the claim.
 //
-// Real strings: 5:30 PM, Tomorrow, I'll do it, You're on it, I can't anymore,
+// Real strings: 5:30 PM, Tomorrow, I'll do it, You're on it, I can't anymore ("Undo" on narrow cards),
 // Evening walk, S. The history under the control is filler and bleeds.
 
 type S = { claimed: boolean; badge: boolean; done: boolean }
@@ -124,7 +124,8 @@ export default function ClaimDemo({ width = 412, height = 342 }: { width?: numbe
 
 /**
  * The sheet and the Activity card. After the show the control is the visitor's: "I can't anymore"
- * gives the walk back (the avatar leaves the card), "I'll do it" takes it again (it lands a beat later).
+ * ("Undo" on narrow cards) gives the walk back (the avatar leaves the card), "I'll do it" takes it
+ * again (it lands a beat later).
  */
 function Scene({ s, width, wide, pw }: { s: S; width: number; wide: boolean; pw: number }) {
   const [v, set] = useOwn({ claimed: s.claimed, badge: s.badge })
@@ -132,7 +133,7 @@ function Scene({ s, width, wide, pw }: { s: S; width: number; wide: boolean; pw:
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const tap = (e: React.MouseEvent) => {
     window.clearTimeout(timer.current)
-    // Claimed, only "I can't anymore" lets go; the rest of the banner is just the banner.
+    // Claimed, only the release ("I can't anymore", "Undo" when narrow) lets go; the rest is just the banner.
     if (v.claimed) return (e.target as HTMLElement).closest('.cl-release') ? set(() => ({ claimed: false, badge: false })) : undefined
     set(() => ({ claimed: true, badge: false }))
     timer.current = window.setTimeout(() => set(() => ({ claimed: true, badge: true })), 380)
@@ -157,7 +158,7 @@ function Scene({ s, width, wide, pw }: { s: S; width: number; wide: boolean; pw:
             <span className="cl-morph__on">
               <span className="cl-avatar">S</span>
               <b>You’re on it</b>
-              <span className="cl-release">I can’t anymore</span>
+              <span className="cl-release">{width < 446 ? 'Undo' : 'I can’t anymore'}</span>
             </span>
           </div>
           <div className="cl-history">
