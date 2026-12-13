@@ -13,8 +13,10 @@
     html, body { margin: 0; background: #f6f6f9; overflow: hidden; }
     .scene { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #f6f6f9; }
 
-    /* The wall of task cards: staggered columns that run off every edge. */
-    .wall { position: absolute; left: -70px; top: -70px; display: flex; gap: 16px; }
+    /* The wall of task cards: staggered columns that run off every edge, zoomed in around the middle
+       so only a few large cards show. box() below maps layout through this scale. */
+    .zoom { position: absolute; inset: 0; transform: scale(1.4); transform-origin: 600px 315px; }
+    .wall { position: absolute; left: -134px; top: -70px; display: flex; gap: 16px; }
     .col { display: flex; flex-direction: column; gap: 16px; width: 196px; }
     .col:nth-child(even) { margin-top: -102px; }
     .wall .app-card { box-sizing: border-box; animation: card-in 620ms linear(0, 0.22 7%, 0.64 19%, 0.94 31%, 1.04 43%, 1.04 52%, 1.01 66%, 1) both; }
@@ -35,7 +37,7 @@
 </head>
 <body>
   <div class="scene">
-    <div class="wall" id="wall"></div>
+    <div class="zoom"><div class="wall" id="wall"></div></div>
     <div class="glow"></div>
     <div class="dog-wrap"><div class="mini-dog" id="dog"></div></div>
   </div>
@@ -82,8 +84,14 @@
 
     // Cards come in from the middle outwards; then the visible ones get done one after another, all over the wall.
     const cx = 600, cy = 315;
-    // Where a card sits in the scene, from layout (the entrance animation's transforms don't count).
-    const box = (el) => { const x = wall.offsetLeft + el.offsetLeft, y = wall.offsetTop + el.offsetTop; return { x, y, r: x + el.offsetWidth, b: y + el.offsetHeight, mx: x + el.offsetWidth / 2, my: y + el.offsetHeight / 2 }; };
+    // Where a card sits in the scene, from layout through the wall's zoom (the entrance animation's transforms don't count).
+    const ZOOM = 1.4;
+    const box = (el) => {
+      const sx = (v) => cx + (v - cx) * ZOOM, sy = (v) => cy + (v - cy) * ZOOM;
+      const lx = wall.offsetLeft + el.offsetLeft, ly = wall.offsetTop + el.offsetTop;
+      const x = sx(lx), y = sy(ly), r = sx(lx + el.offsetWidth), b = sy(ly + el.offsetHeight);
+      return { x, y, r, b, mx: (x + r) / 2, my: (y + b) / 2 };
+    };
     const dist = (el) => { const r = box(el); return Math.hypot(r.mx - cx, (r.my - cy) * 1.4); };
     [...cards].sort((a, b) => dist(a) - dist(b)).forEach((el, i) => { el.style.animationDelay = `${i * 32}ms`; });
     // Cards mostly in frame and not hidden behind the dog.
