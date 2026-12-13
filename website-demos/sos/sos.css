@@ -25,3 +25,12 @@
 .mw-sos .so-call .i { width: 18px; height: 18px; }
 .mw-sos .so-call[data-pressed] { transform: scale(0.92); }
 .mw-sos .so-call[data-on] { background: var(--green, #34c759); color: #fff; }
+
+/* Calling: the waves come on inside out, hold, then go out together, and again. */
+.mw-sos .so-ring { width: 20px; height: 20px; overflow: visible; }
+.mw-sos .so-wave { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: 0; animation: so-wave 1400ms ease-out infinite both; }
+@keyframes so-wave { 0% { opacity: 0; } 14% { opacity: 1; } 72% { opacity: 1; } 86%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mw-sos .so-wave { animation: none; opacity: 1; } }
+
+/* After the show: what the visitor can tap. */
+.mw-sos .so-list[data-live] .so-call[data-target] { cursor: pointer; }

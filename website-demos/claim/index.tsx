@@ -1,5 +1,5 @@
-import type { CSSProperties } from 'react'
-import { useColorIcon } from '../shared'
+import { useEffect, useRef, type CSSProperties } from 'react'
+import { useColorIcon, useOwn } from '../shared'
 import { Stage } from '../kit/stage'
 import { Bar } from '../kit/window'
 import { Phone } from '../kit/phone'
@@ -28,7 +28,7 @@ import './claim.css'
 // Real strings: 5:30 PM, Tomorrow, I'll do it, You're on it, I can't anymore,
 // Evening walk, S. The history under the control is filler and bleeds.
 
-type S = { claimed: boolean; badge: boolean }
+type S = { claimed: boolean; badge: boolean; done: boolean }
 
 // The site's icons, beside the built file (website/js/demos → website/assets/icons). Vite must
 // not treat this as an asset import, so the path is built outside new URL().
@@ -59,6 +59,7 @@ async function script(a: Act<S>) {
   a.mark('badge')
   await a.set({ badge: true })
   await a.wait(1600)
+  await a.set({ done: true })
 }
 
 const HISTORY = [
@@ -109,61 +110,78 @@ export default function ClaimDemo({ width = 412, height = 342 }: { width?: numbe
     <Stage<S>
       width={width}
       height={height}
-      initial={{ claimed: false, badge: false }}
-      poster={{ claimed: true, badge: true }}
+      initial={{ claimed: false, badge: false, done: false }}
+      poster={{ claimed: true, badge: true, done: true }}
       play="once"
       script={script}
       cursor={{ at: { x: width - 80, y: height - 40 }, style: 'touch' }}
       className={`mw-claim${width < 446 ? ' is-narrow' : ''}${wide ? ' is-wide' : ''}`}
     >
-      {(s) => (
-        <>
-          {/* Narrow: the sheet ends at the card's edge and sits low enough that the button keeps one gutter (20)
-              above it; its head
-              (152 to the button's foot) clears the satellite above it. */}
-          <div className="cl-sheet" style={width < 446 ? { top: 76 } : wide ? { right: pw - 76 } : undefined}>
-            <div className="cl-head">
-              <Tile icon="walk" size={50} />
-              <div>
-                <b>5:30 PM</b>
-                <small>Tomorrow</small>
-              </div>
-            </div>
-            <div className="cl-morph" data-claimed={s.claimed || undefined} data-target="claim">
-              <span className="cl-morph__do">
-                <i className="i" style={glyph('hand')} />
-                I’ll do it
-              </span>
-              <span className="cl-morph__on">
-                <span className="cl-avatar">S</span>
-                <b>You’re on it</b>
-                <span className="cl-release">I can’t anymore</span>
-              </span>
-            </div>
-            <div className="cl-history">
-              {HISTORY.map(([a, b], i) => (
-                <div key={i} className="cl-history__row">
-                  <span className="cl-history__dot" />
-                  <Bar w={a} h={10} r={5} tone={3} />
-                  <Bar w={b} h={10} r={5} tone={2} />
-                </div>
-              ))}
+      {(s) => <Scene s={s} width={width} wide={wide} pw={pw} />}
+    </Stage>
+  )
+}
+
+/**
+ * The sheet and the Activity card. After the show the control is the visitor's: "I can't anymore"
+ * gives the walk back (the avatar leaves the card), "I'll do it" takes it again (it lands a beat later).
+ */
+function Scene({ s, width, wide, pw }: { s: S; width: number; wide: boolean; pw: number }) {
+  const [v, set] = useOwn({ claimed: s.claimed, badge: s.badge })
+  const timer = useRef(0)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const tap = (e: React.MouseEvent) => {
+    window.clearTimeout(timer.current)
+    // Claimed, only "I can't anymore" lets go; the rest of the banner is just the banner.
+    if (v.claimed) return (e.target as HTMLElement).closest('.cl-release') ? set(() => ({ claimed: false, badge: false })) : undefined
+    set(() => ({ claimed: true, badge: false }))
+    timer.current = window.setTimeout(() => set(() => ({ claimed: true, badge: true })), 380)
+  }
+  return (
+      <>
+        {/* Narrow and wide alike the sheet starts at 36 (claim.css), as tall as the Meet stack in its row.
+            Narrow: the satellite card's foot (122) still clears the button's top (124). */}
+        <div className="cl-sheet" style={width < 446 ? { top: 36 } : wide ? { right: pw - 76 } : undefined}>
+          <div className="cl-head">
+            <Tile icon="walk" size={50} />
+            <div>
+              <b>5:30 PM</b>
+              <small>Tomorrow</small>
             </div>
           </div>
+          <div className="cl-morph" data-claimed={v.claimed || undefined} data-target="claim" data-live={s.done || undefined} onClick={s.done ? tap : undefined}>
+            <span className="cl-morph__do">
+              <i className="i" style={glyph('hand')} />
+              I’ll do it
+            </span>
+            <span className="cl-morph__on">
+              <span className="cl-avatar">S</span>
+              <b>You’re on it</b>
+              <span className="cl-release">I can’t anymore</span>
+            </span>
+          </div>
+          <div className="cl-history">
+            {HISTORY.map(([a, b], i) => (
+              <div key={i} className="cl-history__row">
+                <span className="cl-history__dot" />
+                <Bar w={a} h={10} r={5} tone={3} />
+                <Bar w={b} h={10} r={5} tone={2} />
+              </div>
+            ))}
+          </div>
+        </div>
 
-          {wide ? (
-            <Phone width={pw} className="cl-phone" wallpaper="#f6f4f1" style={{ right: -36 }}>
-              <Activity badge={s.badge} />
-            </Phone>
-          ) : (
-            <div className="cl-card">
-              <Tile icon="walk" size={40} badge={s.badge} />
-              <div className="cl-card__title">Evening walk</div>
-              <div className="cl-card__sub">5:30 PM</div>
-            </div>
-          )}
-        </>
-      )}
-    </Stage>
+        {wide ? (
+          <Phone width={pw} className="cl-phone" wallpaper="#f6f4f1" style={{ right: -36 }}>
+            <Activity badge={v.badge} />
+          </Phone>
+        ) : (
+          <div className="cl-card">
+            <Tile icon="walk" size={40} badge={v.badge} />
+            <div className="cl-card__title">Evening walk</div>
+            <div className="cl-card__sub">5:30 PM</div>
+          </div>
+        )}
+      </>
   )
 }

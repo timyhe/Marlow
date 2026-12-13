@@ -9,3 +9,6 @@
 .mw-codes .co-person b { font-weight: 600; color: var(--ink); }
 .mw-codes .co-initial { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--field); color: #fff; font-size: 13px; font-weight: 700; }
 .mw-codes .co-toggle { margin-left: auto; }
+
+/* After the show: what the visitor can tap. */
+.mw-codes .co-card[data-live] .co-toggle, .mw-codes .co-card[data-live] .co-dots { cursor: pointer; }

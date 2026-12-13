@@ -154,20 +154,21 @@
 .mw-claim .cl-card__sub { font-size: 15px; font-weight: 470; line-height: 1.33; color: var(--text-2); }
 .mw-claim .cl-card .cl-tile { border-radius: 12px; }
 
-/* Narrow cards (a three-column row, or a phone): the sheet keeps the copy's gutter, and the Activity card runs off the card's right edge above the sheet's
-   head row, so it covers only the sheet's top padding and never the time beside the tile. */
-.mw-claim.is-narrow .cl-sheet { top: 76px; }
-/* Overlaps the sheet's head row, over its empty right half: clear of the time beside the tile. */
-.mw-claim.is-narrow .cl-card { top: 14px; right: -25px; width: 172px; }
+/* Narrow cards (a three-column row, or a phone): the sheet starts at 36, matching the height it has beside
+   the Meet stack in the same row. The Activity card runs off the card's right edge above the sheet's head
+   row, over its empty right half: clear of the time beside the tile, and its foot still clears the button
+   (sheet top 36 + padding 20 + head 50 + gap 18 = 124, just under the card's foot at 6 + 116 = 122). */
+.mw-claim.is-narrow .cl-sheet { top: 36px; }
+.mw-claim.is-narrow .cl-card { top: 6px; right: -25px; width: 172px; }
 /* Narrow: the sheet ends at the card's edge a gutter below the button (claim/index.tsx), so there is no
    room for the history under it. */
 
 
-/* Wide cards: the sheet on the left, starting a gutter below the copy; on the right a phone on the
-   Activity screen (ActivityView.swift: a large title, then the day's tasks two to a row as cards).
-   The phone runs off the card's bottom edge. */
-.mw-claim.is-wide .cl-sheet { top: 24px; padding-right: 60px; }
-.mw-claim .cl-phone { position: absolute; top: 24px; }
+/* Wide cards: the sheet on the left and a phone on the right, both starting at 36 in the full-height
+   stage, so what shows of them is as tall as the Meet stack beside them. (ActivityView.swift: a large
+   title, then the day's tasks two to a row as cards.) Both run off the card's bottom edge. */
+.mw-claim.is-wide .cl-sheet { top: 36px; padding-right: 60px; }
+.mw-claim .cl-phone { position: absolute; top: 36px; }
 .mw-claim .cl-screen { padding: 62px 16px 0; }
 .mw-claim .cl-screen__title { font-size: 34px; font-weight: 700; line-height: 41px; letter-spacing: 0.01em; color: var(--ink); padding: 0 4px 12px; }
 .mw-claim .cl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -175,3 +176,6 @@
 .mw-claim .cl-task .cl-tile { border-radius: 12px; }
 /* In the phone, the claimer's avatar sits on the tile's corner, inside it. */
 .mw-claim .cl-task .cl-who { right: 1px; bottom: 1px; }
+
+/* After the show: what the visitor can tap. */
+.mw-claim .cl-morph[data-live]:not([data-claimed]), .mw-claim .cl-morph[data-live] .cl-release { cursor: pointer; }
