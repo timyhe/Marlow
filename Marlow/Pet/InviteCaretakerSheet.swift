@@ -260,8 +260,6 @@ struct TextInviteButton: View {
     var isPrimary = true
     /// The button's words; by default it names who the text goes to.
     var title: String?
-    /// Optional fixed height for pairing with another full-width button.
-    var minHeight: CGFloat? = nil
 
     @State private var composing = false
 
@@ -287,7 +285,7 @@ struct TextInviteButton: View {
             .minimumScaleFactor(0.8)
             .foregroundStyle(isPrimary ? Color.white : Color.primary)
             .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: minHeight)
+            .frame(maxWidth: .infinity)
     }
 }
 
@@ -417,8 +415,8 @@ struct MemberSheet: View {
             if !member.isJoined, isOwner {
                 VStack(spacing: 12) {
                     if let phone = member.person.phone {
-                        TextInviteButton(name: member.person.displayName, phone: phone, petName: pet.name,
-                                         minHeight: 56)
+                        // Same size as Mark complete, with Withdraw invite matching it below.
+                        TextInviteButton(name: member.person.displayName, phone: phone, petName: pet.name)
                     }
 
                     if !isLastOwner {
@@ -429,7 +427,7 @@ struct MemberSheet: View {
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(CardButtonStyle(minHeight: 56))
+                        .buttonStyle(CardButtonStyle(minHeight: 67, font: .marlow(.title3)))
                         .confirmationDialog("Withdraw invite?", isPresented: $confirmRemove, titleVisibility: .visible) {
                             Button("Withdraw invite", role: .destructive) {
                                 dismiss()
