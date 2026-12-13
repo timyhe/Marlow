@@ -1,0 +1,64 @@
+/* Step 1: the species picker (orange tint and ring when chosen) and the suggested routine. */
+.mw-profile .ss-stage {
+  --ss-font: "Allo", ui-rounded, system-ui, sans-serif;
+  font-variation-settings: "ROND" 100;
+  font-weight: 450;
+  background: transparent;
+  overflow: hidden;
+  /* The stage runs to the card's sides and bottom (site.css): it takes the card's bottom corners. */
+  border-radius: 0 0 24px 24px;
+}
+.mw-profile .pf-grid { position: absolute; left: 28px; right: 28px; top: 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 10px; }
+.mw-profile .pf-pet { display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 16px; color: var(--text-2); transition: color 200ms ease-out; }
+/* A square tile, the glyph inset the same on every side, like an app icon. */
+.mw-profile .pf-tile-pet {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  transition: transform 160ms ease-out, background-color 200ms ease-out, box-shadow 200ms ease-out;
+  will-change: transform;
+}
+.mw-profile .pf-pet[data-pressed] .pf-tile-pet { transform: scale(0.94); }
+.mw-profile .pf-pet[data-on] { color: var(--orange-text); }
+.mw-profile .pf-pet[data-on] .pf-tile-pet { background: var(--orange-tint); box-shadow: inset 0 0 0 1.5px var(--orange); }
+.mw-profile .pf-glyph { width: 26px; height: 26px; }
+.mw-profile .pf-name { white-space: nowrap; }
+
+/* The suggestion: a card that rises in under the picker and runs off the card's bottom edge. */
+.mw-profile .pf-routine {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 212px;
+  bottom: -40px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 0;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 240ms ease-out, transform 460ms cubic-bezier(0.25, 1, 0.5, 1);
+  will-change: transform;
+}
+.mw-profile .pf-routine[data-in] { opacity: 1; transform: none; }
+.mw-profile .pf-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; line-height: 18px; color: var(--orange-text); }
+.mw-profile .pf-spark { width: 15px; height: 15px; }
+.mw-profile .pf-row { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 20px; }
+.mw-profile .pf-row b { font-weight: 600; color: var(--ink); }
+.mw-profile .pf-row > span:last-child { margin-left: auto; color: var(--text-2); font-weight: 470; }
+.mw-profile .pf-tile { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #fff; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+.mw-profile .pf-tile > span { width: 24px; height: 24px; }
+.mw-profile .pf-tile svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mw-profile .pf-row--filler .pf-tile { background: var(--field); box-shadow: none; }
+/* Each species' first task icon, stacked in one tile: the chosen one fades and grows in, the last fades out. */
+.mw-profile .pf-tile--swap { position: relative; }
+.mw-profile .pf-tile--swap > .pf-swap { position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; opacity: 0; transform: scale(0.6); transition: opacity 200ms ease-out, transform 320ms cubic-bezier(0.34, 1.35, 0.64, 1); }
+.mw-profile .pf-tile--swap > .pf-swap[data-on] { opacity: 1; transform: none; }
+.mw-profile .pf-swap > span { display: block; width: 24px; height: 24px; }

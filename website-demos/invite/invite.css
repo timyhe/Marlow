@@ -1,0 +1,41 @@
+/* Step 2: the People card, a row per person split by hairlines; Invite is the orange primary. */
+.mw-invite .ss-stage {
+  --ss-font: "Allo", ui-rounded, system-ui, sans-serif;
+  font-variation-settings: "ROND" 100;
+  font-weight: 450;
+  background: transparent;
+  overflow: hidden;
+  /* The stage runs to the card's sides and bottom (site.css): it takes the card's bottom corners. */
+  border-radius: 0 0 24px 24px;
+}
+.mw-invite .iv-card { position: absolute; left: 28px; right: 28px; top: 24px; bottom: -40px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+.mw-invite .iv-head { display: flex; align-items: center; padding: 12px 12px 12px 16px; font-size: 16px; line-height: 20px; }
+.mw-invite .iv-head b { font-weight: 650; color: var(--ink); }
+.mw-invite .iv-invite {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  transition: transform 160ms ease-out;
+  will-change: transform;
+}
+.mw-invite .iv-invite[data-pressed] { transform: scale(0.94); }
+.mw-invite .iv-plus { width: 16px; height: 16px; }
+.mw-invite .iv-person { display: flex; align-items: center; gap: 12px; padding: 12px 16px; box-shadow: inset 0 0.5px 0 var(--hairline); }
+.mw-invite .iv-person--new { opacity: 0; transform: translateY(-10px) scale(0.97); transition: opacity 220ms ease-out, transform 420ms cubic-bezier(0.25, 1, 0.5, 1); will-change: transform; }
+.mw-invite .iv-person--new[data-in] { opacity: 1; transform: none; }
+.mw-invite .iv-initial { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; font-size: 15px; font-weight: 700; }
+.mw-invite .iv-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mw-invite .iv-name { font-size: 15px; font-weight: 600; line-height: 19px; color: var(--ink); }
+.mw-invite .iv-role { font-size: 13px; font-weight: 470; line-height: 17px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-invite .iv-badge { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--field); color: var(--control-ink); font-size: 12px; font-weight: 600; line-height: 16px; transition: background-color 240ms ease-out, color 240ms ease-out; }
+.mw-invite .iv-badge[data-green] { background: var(--green-tint); color: var(--on-green-tint); }
+.mw-invite .iv-filler .iv-initial { background: var(--field); }
+.mw-invite .iv-bars { display: grid; gap: 8px; }

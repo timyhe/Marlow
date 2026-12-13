@@ -3,7 +3,8 @@ import { SittingDog, colorIcon, paintColorIcons } from "./art.js";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const ICONS = new URL("../assets/icons/", import.meta.url).href;
+// The trailing slash is forced: Vite's dev server rewrites this URL without it.
+const ICONS = new URL("../assets/icons/", import.meta.url).href.replace(/\/?$/, "/");
 const src = (name) => `url(${ICONS}${name}.svg)`;
 const icon = (name) => `<i class="i" style="--src:${src(name)}"></i>`;
 
@@ -377,212 +378,82 @@ $$("[data-sticker]").forEach((el) => {
     card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop");
   };
 
-  let auto = 0, step = 0, touched = false;
-  grid.addEventListener("click", (e) => {
-    const btn = e.target.closest(".app-btn");
-    if (!btn) return;
-    touched = true; clearInterval(auto);
-    toggle(btn.closest(".app-card"));
+  // Task details (TaskDetailSheet) for Breakfast: amount and how-to, then "I'll do it" and Mark complete.
+  const details = { amount: "1 cup kibble", how: "Mix in a spoonful of wet food. Fresh water in the blue bowl." };
+  app.insertAdjacentHTML("beforeend", `
+    <div class="app-dim"></div>
+    <div class="app-sheet">
+      <div class="app-grab"></div>
+      <div class="app-sheet-bar"><span class="app-glass app-x">${icon("cross")}</span><b>Breakfast</b><span class="app-glass app-edit">Edit</span></div>
+      <div class="app-sheet-body">
+        <div class="app-sheet-head"><span class="app-tile"><span data-color-icon="bowl"></span></span><div><b>8:15 AM</b><small>Today</small></div></div>
+        <div class="app-kv-card">
+          <div class="app-kv">${icon("bowl")}<div><b>Amount</b>${details.amount}</div></div>
+          <div class="app-kv">${icon("quote")}<div><b>How to</b>${details.how}</div></div>
+        </div>
+        <div class="app-sheet-status">
+          <div class="app-sheet-actions"><span class="app-big app-claim">${icon("hand")}I’ll do it</span><span class="app-big app-mark">${icon("check-circle")}Mark complete</span></div>
+          <div class="app-done">${icon("check-circle")}Done by you at 9:41 AM</div>
+        </div>
+      </div>
+    </div>`);
+  paintColorIcons(app.querySelector(".app-sheet"));
+  const sheet = app.querySelector(".app-sheet"), breakfast = cards[1];
+  breakfast.classList.add("has-details");
+  const syncSheet = () => sheet.classList.toggle("done", breakfast.classList.contains("done"));
+  const openSheet = (open) => { syncSheet(); app.classList.toggle("sheet-open", open); };
+
+  // A fingertip on `el`, in the app's own 402×874 space.
+  const tap = (el) => {
+    const a = app.getBoundingClientRect(), r = el.getBoundingClientRect(), k = a.width / 402;
+    const dot = document.createElement("span");
+    dot.className = "app-touch";
+    dot.style.left = `${(r.left + r.width / 2 - a.left) / k}px`;
+    dot.style.top = `${(r.top + r.height / 2 - a.top) / k}px`;
+    app.append(dot);
+    setTimeout(() => dot.remove(), 600);
+  };
+
+  // Someone's own taps: Complete on a card, Breakfast's body opens its details,
+  // Mark complete in the sheet, Close or the dimmed screen to dismiss.
+  let touched = false, timers = [];
+  const stopDemo = () => { touched = true; timers.forEach(clearTimeout); timers = []; };
+  app.addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
+    const btn = e.target.closest(".app-btn"), card = e.target.closest(".app-card");
+    stopDemo();
+    if (btn) toggle(btn.closest(".app-card"));
+    else if (card === breakfast) openSheet(true);
+    else if (e.target.closest(".app-mark")) { toggle(breakfast, true); syncSheet(); }
+    else if (e.target.closest(".app-x, .app-dim")) openSheet(false);
   });
-  // On its own: Morning potty, then Breakfast, then Walk get done; a pause; then the day resets.
-  const tick = () => {
-    if (step < 3) toggle(cards[step], true);
-    else if (step === 5) cards.slice(0, 3).forEach((c) => toggle(c, false));
-    step = (step + 1) % 7;
+
+  // On its own: Morning potty gets done; Breakfast is tapped and its details open; Mark complete there;
+  // the sheet closes; Walk gets done; a pause; then the day resets.
+  const script = [
+    [1000, () => { tap(cards[0].querySelector(".app-btn")); toggle(cards[0], true); }],
+    [1100, () => { tap(breakfast.querySelector(".app-title")); openSheet(true); }],
+    [2800, () => { tap(sheet.querySelector(".app-mark")); toggle(breakfast, true); syncSheet(); }],
+    [1400, () => { tap(sheet.querySelector(".app-x")); openSheet(false); }],
+    [900, () => { tap(cards[2].querySelector(".app-btn")); toggle(cards[2], true); }],
+    [2600, () => { cards.slice(0, 3).forEach((c) => toggle(c, false)); }],
+  ];
+  const play = () => {
+    let at = 0;
+    for (const [wait, act] of script) { at += wait; timers.push(setTimeout(act, at)); }
+    timers.push(setTimeout(play, at + 1000));
   };
   whenVisible(app, (on) => {
-    clearInterval(auto);
-    if (on && !touched && !reduceMotion.matches) auto = setInterval(tick, 1300);
+    timers.forEach(clearTimeout); timers = [];
+    if (!on || touched || reduceMotion.matches) return;
+    openSheet(false);
+    cards.slice(0, 3).forEach((c) => c.classList.contains("done") && toggle(c, false));
+    play();
   });
 }
 
-// MARK: Step 1: species picker. Selected shows instantly.
+// MARK: Final dog
 
-const avatarIcon = { dog: "dog-fill", cat: "cat-fill" };
-$("#species").addEventListener("click", (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  $$("#species button").forEach((x) => x.classList.toggle("on", x === b));
-  const name = avatarIcon[b.dataset.pet] || b.dataset.pet;
-  $(".avatar .i")?.style.setProperty("--src", src(name));
-});
-
-// MARK: Step 3: an update arrives at the top of the Updates sheet while it's on screen, then the sheet resets.
-
-{
-  const feed = $("#feed"), bar = feed.querySelector(".up-bar");
-  const incoming = `<span class="up-icon"><span data-color-icon="drop"></span></span><div class="up-main"><span class="initial" style="background:var(--pink)">J</span><div class="up-line"><div><b>Jo did Fresh water</b> <span class="up-ago">now</span></div><span class="up-dot"></span></div></div>`;
-  let timers = [];
-  const reset = () => feed.querySelector(".up-row.incoming")?.remove();
-  const arrive = () => {
-    const row = document.createElement("div");
-    row.className = "up-row incoming";
-    row.innerHTML = incoming;
-    paintColorIcons(row);
-    bar.after(row);
-  };
-  whenVisible(feed, (on) => {
-    timers.forEach(clearTimeout); timers.forEach(clearInterval); timers = [];
-    reset();
-    if (!on || reduceMotion.matches) return;
-    const run = () => { reset(); timers.push(setTimeout(arrive, 1600)); };
-    run(); timers.push(setInterval(run, 6000));
-  });
-}
-
-// MARK: Claim
-
-$("#claims").addEventListener("click", (e) => {
-  const btn = e.target.closest(".claim-btn");
-  if (!btn) return;
-  const on = btn.classList.toggle("on");
-  btn.textContent = on ? "You’re on it" : "I’ll do it";
-  // The time stays as it is; Sam's avatar on the tile shows the claim instead. The badge is created
-  // here rather than shipped in the HTML, so it can never appear unclaimed (a cached HTML/CSS pair
-  // used to show it by default), and `data-time` stays put for older cached copies of this script.
-  const tile = btn.closest(".claim-card").querySelector(".tile");
-  tile.querySelector(".claim-who")?.remove();
-  tile.classList.toggle("has-badge", on);
-  if (on) {
-    const who = document.createElement("span");
-    who.className = "who claim-who";
-    who.style.background = "var(--purple)";
-    who.setAttribute("aria-hidden", "true");
-    who.textContent = "S";
-    tile.appendChild(who);
-    void who.offsetWidth; // Commit the hidden start state, then pop in.
-    who.classList.add("in");
-  }
-});
-
-// MARK: Getting in
-
-const code = $("#code");
-$("#reveal-code").addEventListener("click", (e) => {
-  const shown = code.classList.toggle("masked");
-  code.textContent = shown ? "••••" : "4827";
-  e.currentTarget.querySelector(".i").style.setProperty("--src", src(shown ? "eye" : "eye-off"));
-});
-
-// MARK: Home screen widget: the first task gets ticked off, as the widget's checkbox does, then resets.
-
-{
-  const row = $("#widget-first"), count = $("#widget-count"), time = row.querySelector("small");
-  const set = (done) => {
-    row.classList.toggle("done", done);
-    time.textContent = done ? "Done at 8:15 AM" : "8:15 AM";
-    count.textContent = done ? "3/6" : "2/6";
-  };
-  let timers = [];
-  whenVisible($("#home"), (on) => {
-    timers.forEach(clearTimeout); timers.forEach(clearInterval); timers = [];
-    set(false);
-    if (!on || reduceMotion.matches) return;
-    const run = () => { set(false); timers.push(setTimeout(() => set(true), 1400)); };
-    run(); timers.push(setInterval(run, 4200));
-  });
-}
-
-// MARK: Note scan: one laser sweep, each card pops in as it passes its line, then the full grid holds before the next scan.
-
-{
-  const scan = $("#scan"), laser = scan.querySelector(".laser"), fields = $$("#scan .field");
-  const HOLD = 6000, FIRST = 500, STEP = 520;
-  let timers = [];
-  const clear = () => { timers.forEach(clearTimeout); timers = []; };
-  const run = () => {
-    clear();
-    fields.forEach((f) => { f.classList.remove("lit"); f.style.visibility = "hidden"; });
-    // Restart the sweep: drop the class, force a style flush, add it back.
-    scan.classList.remove("scanning"); void laser.offsetWidth; scan.classList.add("scanning");
-    fields.forEach((f, i) => timers.push(setTimeout(() => { f.style.visibility = ""; f.classList.add("lit"); }, FIRST + i * STEP)));
-    timers.push(setTimeout(() => scan.classList.remove("scanning"), 2700));
-    timers.push(setTimeout(run, FIRST + (fields.length - 1) * STEP + HOLD));
-  };
-  whenVisible(scan, (on) => {
-    clear();
-    scan.classList.remove("scanning");
-    if (on && !reduceMotion.matches) run();
-    else fields.forEach((f) => { f.style.visibility = ""; f.classList.remove("lit"); });
-  });
-}
-
-// MARK: Small dogs
-
-const meetDog = SittingDog($("#meet-dog"));
-whenVisible($("#meet-dog"), (on) => meetDog.setRunning(on));
-
-// MARK: Meet Max: swipe left for the next card, right to go back (MeetThePetView's stack).
-// It flips through on its own until someone drags, clicks or uses the arrow keys.
-
-{
-  const stack = $("#meet"), cards = [...stack.children], count = cards.length, threshold = 90;
-  let page = 0, drag = 0, startX = 0, startY = 0, pointer = null, horizontal = false, lastX = 0, lastT = 0, velocity = 0, auto = 0, touched = false;
-
-  const layout = () => {
-    const progress = Math.min(Math.abs(drag) / threshold, 1);
-    cards.forEach((card, i) => {
-      const isTop = i === page, isGone = i < page;
-      const depth = Math.max(i - page - (isTop || isGone ? 0 : progress), 0);
-      let t, o = 1;
-      if (isGone) { t = reduceMotion.matches ? "none" : "translateX(-600px) rotate(-18deg)"; o = 0; }
-      else if (isTop) t = `translateX(${drag}px) rotate(${drag / 22}deg)`;
-      else {
-        // Cards hug their content, so line each one's bottom up with the top card's before it peeks out below.
-        const lift = cards[page].offsetHeight - card.offsetHeight;
-        t = `translateY(${lift + 14 * depth}px) scale(${1 - 0.05 * depth})`;
-        if (depth > 2) o = 0;
-      }
-      card.style.transform = t;
-      card.style.opacity = o;
-      card.style.zIndex = count - i;
-      card.setAttribute("aria-hidden", isTop ? "false" : "true");
-    });
-  };
-  const go = (to) => { page = Math.max(0, Math.min(count - 1, to)); drag = 0; layout(); };
-  const stop = () => { touched = true; clearInterval(auto); };
-
-  stack.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    pointer = e.pointerId; startX = lastX = e.clientX; startY = e.clientY; lastT = e.timeStamp; horizontal = false; velocity = 0;
-  });
-  stack.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== pointer) return;
-    const dx = e.clientX - startX, dy = e.clientY - startY;
-    if (!horizontal) {
-      if (Math.abs(dx) < 12) return;
-      if (Math.abs(dy) > Math.abs(dx)) { pointer = null; return; } // a scroll, not a swipe
-      horizontal = true; stop(); stack.setPointerCapture(e.pointerId); stack.classList.add("dragging");
-    }
-    const canGo = dx < 0 ? page < count - 1 : page > 0;
-    drag = canGo ? dx : dx * 0.25; // rubber-band when there's nothing to flip to
-    velocity = (e.clientX - lastX) / Math.max(e.timeStamp - lastT, 1); lastX = e.clientX; lastT = e.timeStamp;
-    layout();
-  });
-  const release = (e) => {
-    if (e.pointerId !== pointer) return;
-    pointer = null;
-    if (!horizontal) return;
-    stack.classList.remove("dragging");
-    const flung = Math.abs(velocity) > 0.5 && Math.abs(drag) > threshold / 2;
-    if (Math.abs(drag) > threshold || flung) go(drag < 0 ? page + 1 : page - 1);
-    else go(page);
-  };
-  stack.addEventListener("pointerup", release);
-  stack.addEventListener("pointercancel", release);
-  // A click (no drag) on the stack moves on a card, back to the first after the last.
-  stack.addEventListener("click", () => { if (horizontal) return; stop(); go(page === count - 1 ? 0 : page + 1); });
-  stack.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { stop(); go(page + 1); e.preventDefault(); }
-    if (e.key === "ArrowLeft") { stop(); go(page - 1); e.preventDefault(); }
-  });
-
-  layout();
-  whenVisible(stack, (on) => {
-    clearInterval(auto);
-    if (on && !touched && !reduceMotion.matches) auto = setInterval(() => go(page === count - 1 ? 0 : page + 1), 2600);
-  });
-}
 const finalDog = SittingDog($("#final-dog"));
 whenVisible($("#final-dog"), (on) => finalDog.setRunning(on));
 

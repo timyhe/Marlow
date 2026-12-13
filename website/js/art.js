@@ -3,8 +3,9 @@
 // - colorIcon:  Marlow/Shared/ColorIcons.swift (24-unit canvas, real-life colors)
 // Keep the numbers in step with those files when the app's drawings change.
 
-let uid = 0;
-const nextId = (p) => `${p}${++uid}`;
+// One counter for the whole page, even if this module is loaded twice (the site and the demos bundle
+// both import it): two drawings sharing a gradient or clip id paint with each other's.
+const nextId = (p) => `${p}${(globalThis.__marlowUid = (globalThis.__marlowUid || 0) + 1)}`;
 
 // MARK: - Colored icons
 
@@ -75,7 +76,7 @@ const art = {
   },
   pill(d) {
     const cap = rrect(3, 8, 18, 8, 4);
-    const halves = (l, r) => fill(rect(0, 0, 12, 24), l) + fill(rect(12, 0, 12, 24), r);
+    const halves = (l, r) => fill(rect(3, 4, 9, 14), l) + fill(rect(12, 4, 9, 14), r); // just past the capsule, which clips them
     const shifted = inside(`<rect x="3" y="6.2" width="18" height="8" rx="4"/>`, halves("#EF4E5A", "#F6F3EF"), d);
     return rot(-45, inside(cap, halves("#C93444", "#D5CFC6") + shifted, d) +
       line("M12 8.2V15.8", "rgba(0,0,0,0.12)", 0.6) + line("M6.4 10.2H9.8", W(0.7), 1.1));
@@ -288,6 +289,32 @@ const art = {
       shaded(leaf, "#C97C45", "#AE6535", 1, 1, d) +
       fill(P("M8.2 7.2L11.9 8.1C12.1 8.2 12.2 8.3 12.2 8.5V11.5C12.2 11.8 12 11.9 11.7 11.9L8.4 11.5C8.2 11.5 8 11.3 8 11.1V7.6C8 7.3 8.1 7.2 8.2 7.2Z"), "#B36A39") +
       fill(circle(12.2, 14.4, 0.8), "#F5C64E") + fill(circle(12, 14.2, 0.3), W(0.6));
+  },
+  // For the closing section's stickers: getting in, photo updates, messages, a task done.
+  key(d) {
+    // A gold house key at 45°: a round bow with a hole, a blade with two teeth.
+    const bow = circle(7.4, 12, 4.6), blade = P("M11 10.8H20.4C21 10.8 21.4 11.2 21.4 11.8V12.2C21.4 12.8 21 13.2 20.4 13.2H19.2V15.4C19.2 15.8 18.9 16.1 18.5 16.1H17.6C17.2 16.1 16.9 15.8 16.9 15.4V13.2H15.8V14.6C15.8 15 15.5 15.3 15.1 15.3H14.4C14 15.3 13.7 15 13.7 14.6V13.2H11Z");
+    return rot(-45,
+      shaded(blade, "#F5C44A", "#DDA22A", 0, 1, d) + shaded(bow, "#FFD35C", "#E5A92E", 1.2, 1.2, d) +
+      fill(circle(6.4, 12, 1.5), "#fff") + fill(rrect(11.6, 11.2, 6, 0.7, 0.35), W(0.55)) + line("M5 9.2C5.6 8.6 6.4 8.2 7.4 8.2", W(0.7), 0.9), 12, 12);
+  },
+  camera(d) {
+    const body = rrect(2.4, 7, 19.2, 13, 3.2);
+    return fill(rrect(8.2, 4.4, 7.6, 4.4, 1.6), "#4A4A52") +
+      shaded(body, "#6B6B75", "#55555E", 1.2, 1.2, d) + inside(body, fill(rect(0, 11.6, 24, 3.6), "#4A4A52"), d) +
+      shaded(circle(12, 13.4, 4.6), "#EDEDF2", "#C9C9D2", 0.8, 0.8, d) + shaded(circle(12, 13.4, 3.2), "#3D7BE0", "#2A5DB5", 0.8, 0.8, d) +
+      fill(circle(11, 12.4, 0.9), W(0.75)) + fill(rrect(16.6, 8.6, 2.6, 1.6, 0.8), "#FFC83D");
+  },
+  "chat-heart"(d) {
+    const bubble = P("M12 3.6C17 3.6 21 6.9 21 11C21 15.1 17 18.4 12 18.4C10.9 18.4 9.9 18.2 8.9 17.9L5 20.2C4.5 20.5 3.9 20 4.1 19.4L5.1 16.2C3.8 14.8 3 13 3 11C3 6.9 7 3.6 12 3.6Z");
+    const heart = P("M12 14.6C11.8 14.6 11.6 14.5 11.4 14.4C9.6 13.1 8.2 11.8 8.2 10.2C8.2 9 9.1 8.1 10.2 8.1C11 8.1 11.6 8.5 12 9.1C12.4 8.5 13 8.1 13.8 8.1C14.9 8.1 15.8 9 15.8 10.2C15.8 11.8 14.4 13.1 12.6 14.4C12.4 14.5 12.2 14.6 12 14.6Z");
+    return shaded(bubble, "#4FA3FF", "#2F84E6", 1.2, 1.2, d) + shaded(heart, "#FFFFFF", "#E7EEF8", 0.6, 0.6, d) +
+      line("M6.6 8.2C7.4 7 8.6 6.2 10 5.8", W(0.5), 1);
+  },
+  "check-badge"(d) {
+    const disc = circle(12, 12, 9.2);
+    return shaded(disc, "#43C768", "#2EA954", 1.4, 1.4, d) + line("M7.6 12.4L10.6 15.4L16.6 9", "#fff", 2.4) +
+      line("M6.2 8.6C7 7.2 8.3 6.1 9.8 5.5", W(0.45), 1.1);
   },
 };
 

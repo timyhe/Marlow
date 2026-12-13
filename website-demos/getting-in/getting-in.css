@@ -1,0 +1,52 @@
+/* Getting in: InfoCard (card padding 18, rows 14 apart) of KeyValueRows. Callout is 16pt:
+   the label semibold in textSecondary, the value regular in ink. */
+.mw-gettingin .ss-stage {
+  --ss-font: "Allo", ui-rounded, system-ui, sans-serif;
+  font-variation-settings: "ROND" 100;
+  font-weight: 450;
+  background: transparent;
+  overflow: hidden;
+  /* The stage runs to the card's sides and bottom (site.css): it takes the card's bottom corners. */
+  border-radius: 0 0 24px 24px;
+}
+.mw-gettingin .gi-card {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 24px;
+  bottom: -60px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 12px 0 18px;
+  overflow: hidden;
+  border-radius: 24px 24px 0 0;
+  background: var(--card, #fff);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+.mw-gettingin .gi-row { display: flex; align-items: flex-start; gap: 12px; }
+.mw-gettingin .gi-icon { flex: none; width: 20px; height: 22px; color: var(--text-2); }
+.mw-gettingin .gi-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mw-gettingin .gi-label { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--text-2); }
+.mw-gettingin .gi-value { font-size: 16px; line-height: 1.3; color: var(--ink); white-space: nowrap; }
+.mw-gettingin .gi-code { font-variant-numeric: tabular-nums; }
+.mw-gettingin .gi-filler { gap: 11px; padding-top: 5px; }
+/* Show/hide and copy: a 14pt glyph in textSecondary, in a 36 x 44 target */
+.mw-gettingin .gi-act {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 44px;
+  margin-top: -2px;
+  color: var(--text-2);
+  transition: transform 160ms ease-out;
+  will-change: transform;
+}
+.mw-gettingin .gi-act .i { width: 16px; height: 16px; grid-area: 1 / 1; }
+.mw-gettingin .gi-act[data-pressed] { transform: scale(0.88); }
+.mw-gettingin .gi-eye .i { transition: opacity 180ms ease-out, transform 260ms cubic-bezier(0.25, 1, 0.5, 1); will-change: transform; }
+.mw-gettingin .gi-eye__off { opacity: 0; transform: scale(0.6); }
+.mw-gettingin .gi-eye[data-shown] .gi-eye__open { opacity: 0; transform: scale(0.6); }
+.mw-gettingin .gi-eye[data-shown] .gi-eye__off { opacity: 1; transform: none; }
