@@ -166,6 +166,11 @@
    (sheet top 36 + padding 20 + head 50 + gap 18 = 124, just under the card's foot at 6 + 116 = 122). */
 .mw-claim.is-narrow .cl-sheet { top: 36px; }
 .mw-claim.is-narrow .cl-card { top: 6px; right: -25px; width: 172px; }
+/* Phones: the card is alone in its row, so the Activity card goes and the sheet starts a gutter down. */
+@media (max-width: 680px) {
+  .mw-claim.is-narrow .cl-sheet { top: 24px; }
+  .mw-claim .cl-card { display: none; }
+}
 /* Narrow: the sheet ends at the card's edge a gutter below the button (claim/index.tsx), so there is no
    room for the history under it. */
 

@@ -12,8 +12,8 @@ import './scan.css'
 
 type S = { line: number; scanning: boolean }
 
-// The whole note (wide cards); narrower cards show the last four lines, three on phones
-// (last line and its card dropped), or two in a short two-to-row card.
+// The whole note (wide cards); narrower cards show the last four lines, or two in a short card
+// (two to a row, or a phone).
 const NOTE_ALL = ['breakfast 7:30 ~ 1 cup', 'walk before 9, he whines!', 'pill w/ dinner (6pm!)', 'potty before bed, ~10', '2 treats a day, max', 'NO grapes / choc!!']
 const CARDS_ALL: { icon?: string; no?: boolean; title: string; detail: string }[] = [
   { icon: 'bowl', title: 'Breakfast', detail: '7:30 AM, 1 cup' },
@@ -26,8 +26,7 @@ const CARDS_ALL: { icon?: string; no?: boolean; title: string; detail: string }[
 const NOTE = NOTE_ALL.slice(2)
 const SWEEP = 2400
 
-// n: how many of the note's lines show (a short narrow stage, 256px in site.css, has room for
-// two; the taller phone column shows three, dropping the last line and its card).
+// n: how many of the note's lines show (a short narrow stage, 256px in site.css, has room for two).
 const makeScript = (n: number) => async (a: Act<S>) => {
   const sweep = n === 4 ? SWEEP : 520 + 440 * (n - 1) + 400
   await a.wait(600)
@@ -45,7 +44,7 @@ const makeScript = (n: number) => async (a: Act<S>) => {
 
 export default function ScanDemo({ width = 480, height = 342 }: { width?: number; height?: number }) {
   const narrow = width < 476
-  // A short narrow card (two to a row) shows a shorter note: two lines and their two cards.
+  // A short narrow card (two to a row, or a phone) shows a shorter note: two lines and their two cards.
   // Wide cards: the whole note, its cards in two columns to its right.
   const wide = width >= 640
   const n = wide ? NOTE_ALL.length : narrow && height < 320 ? 2 : narrow ? 3 : NOTE.length

@@ -108,7 +108,7 @@
 .mw-scan .sc-text b { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink); white-space: nowrap; }
 .mw-scan .sc-text small { font-size: 13px; font-weight: 470; line-height: 1.3; color: var(--text-2); white-space: nowrap; }
 
-/* Phone column: a taller stage (site.css), the note's lines a little smaller, the cards in one column. */
+/* Narrow cards: the note's lines a little smaller, the cards in one column. */
 .mw-scan.is-narrow .sc-note { font-size: 20px; }
 .mw-scan.is-narrow .sc-cards { grid-template-columns: minmax(0, 1fr); top: 150px; left: 32px; right: 32px; width: auto; padding: 0; }
 .mw-scan.is-short .sc-cards { top: 108px; }

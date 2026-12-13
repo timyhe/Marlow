@@ -6742,7 +6742,7 @@ function A0({ s: o, width: c, wide: u, pw: x }) {
     w(() => ({ claimed: !0, badge: !1 })), P.current = window.setTimeout(() => w(() => ({ claimed: !0, badge: !0 })), 380);
   };
   return /* @__PURE__ */ s.jsxs(s.Fragment, { children: [
-    /* @__PURE__ */ s.jsxs("div", { className: "cl-sheet", style: c < 446 ? { top: 36 } : u ? { right: x - 76 } : void 0, children: [
+    /* @__PURE__ */ s.jsxs("div", { className: "cl-sheet", style: u ? { right: x - 76 } : void 0, children: [
       /* @__PURE__ */ s.jsxs("div", { className: "cl-head", children: [
         /* @__PURE__ */ s.jsx(To, { icon: "walk", size: 50 }),
         /* @__PURE__ */ s.jsxs("div", { children: [

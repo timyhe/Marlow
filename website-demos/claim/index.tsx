@@ -162,8 +162,8 @@ function Scene({ s, width, wide, pw }: { s: S; width: number; wide: boolean; pw:
   return (
       <>
         {/* Narrow and wide alike the sheet starts at 36 (claim.css), as tall as the Meet stack in its row.
-            Narrow: the satellite card's foot (122) still clears the button's top (124). */}
-        <div className="cl-sheet" style={width < 446 ? { top: 36 } : wide ? { right: pw - 76 } : undefined}>
+            Narrow: the satellite card's foot (122) still clears the button's top (124). Phones drop the card (claim.css). */}
+        <div className="cl-sheet" style={wide ? { right: pw - 76 } : undefined}>
           <div className="cl-head">
             <Tile icon="walk" size={50} />
             <div>
