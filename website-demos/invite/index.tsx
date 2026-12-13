@@ -5,7 +5,7 @@ import type { Act } from '../kit/act'
 import { Glyph } from '../shared'
 import './invite.css'
 
-// Step 2, "Invite the crew": the People list. One thing happens, once, on scroll-in: a tap on Invite
+// Step 2, "Invite the crew": the Care team list. One thing happens, once, on scroll-in: a tap on Invite
 // adds Jo, the neighbor, as Invited; a moment later Jo opens the link and the badge turns to Joined.
 
 type S = { jo: boolean; joined: boolean }
@@ -48,7 +48,7 @@ export default function InviteDemo({ width = 340, height = 360 }: { width?: numb
       {(s) => (
         <div className="iv-card">
           <div className="iv-head">
-            <b>People</b>
+            <b>Care team</b>
             <span className="iv-invite" data-target="invite">
               <Glyph name="person-plus" className="iv-plus" />
               Invite
