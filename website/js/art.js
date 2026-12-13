@@ -272,13 +272,10 @@ const art = {
       shaded(dome, "#F2445A", "#CF2C44", 1.8, 0, d) + fill(rrect(8.8, 9.6, 1.6, 5.6, 0.8), W(0.6)) +
       shaded(rrect(4.6, 16.4, 14.8, 4, 1.4), "#5E5E66", "#46464D", 0, 1.2, d) + fill(rrect(6, 17.2, 4, 0.7, 0.35), W(0.3));
   },
-  "note-sparkle"(d) {
-    const note = rrect(3.6, 3, 13.4, 17.4, 2.4);
-    let s = shaded(note, "#FFF7DA", "#EADDAF", 1.2, 1.2, d) + line("M6.6 7.6H14M6.6 10.6H14M6.6 13.6H11", "#D4C38E", 1.1);
-    const big = P(sparkleD(16.6, 16.2, 5.6)), small = P(sparkleD(20.2, 10, 2.4));
-    s += fill(big, "#FFC530") + inside(big, fill(rect(16.6, 0, 8, 24), "#F5A31C"), d);
-    s += fill(small, "#FFD54F") + inside(small, fill(rect(20.2, 0, 4, 24), "#F5B42A"), d);
-    return s;
+  // One purple sparkle (the site's --purple), its right half a shade deeper, like the app's sparkles.
+  sparkle(d) {
+    const s = P(sparkleD(12, 12, 10));
+    return fill(s, "#8F66F2") + inside(s, fill(rect(12, 0, 12, 24), "#7A4FE0"), d);
   },
   "door-open"(d) {
     const step = rrect(3.6, 19.7, 16.8, 1.8, 0.9), frame = rrect(5.6, 2.6, 12.8, 17.6, 2.4), doorway = rrect(7.4, 4.4, 9.2, 15.8, 1.2);
