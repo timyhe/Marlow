@@ -650,6 +650,8 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .stage-demo > * { position: absolute; inset: 0; }
 /* Meet your pet: room for the deck with one gutter (34px) at its sides and foot. */
 #meet-demo { height: 370px; }
+/* The claim stage beside it as tall, so its sheet and phone start level with the deck (both 24px down). */
+.claim-stage { height: 370px; }
 /* Phones: the scan's cards stack in one column under the note, so its stage is taller. */
 /* The scan shares a row with the SOS card: both a little shorter than the rest. The claim stage keeps the
    full height beside the Meet stack, so the sheet and phone can start as high as the stack (claim.css). */

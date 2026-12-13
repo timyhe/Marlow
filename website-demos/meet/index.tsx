@@ -95,8 +95,9 @@ function Dog() {
 const ROUTINE: [string, string, string][] = [
   ['bowl', 'Breakfast', '7:30 AM'],
   ['walk', 'Walk', '8:00 AM'],
-  ['tree', 'Afternoon potty', '2:00 PM'],
+  ['tree', 'Midday potty', '2:00 PM'],
   ['bowl', 'Dinner', '6:00 PM'],
+  ['tree', 'Bedtime potty', '10:00 PM'],
 ]
 
 export default function MeetDemo({ width = 480, height = 342 }: { width?: number; height?: number }) {
@@ -184,7 +185,7 @@ function Deck({ s, width }: { s: S; width: number }) {
         <div className="mt-band"><span className="mt-title">This is Max!</span><Glyph name="paw" className="mt-mark" /></div>
         <div className="mt-body">
           <div className="mt-photo"><Park /><Dog /></div>
-          <div className="mt-about">A 3-year-old cocker spaniel and a gentle soul who greets everyone at the door.</div>
+          <div className="mt-about">A 3-year-old cocker spaniel and a gentle soul who greets everyone.</div>
         </div>
         <div className="mt-pill">1 of 4</div>
       </div>
@@ -212,12 +213,12 @@ function Deck({ s, width }: { s: S; width: number }) {
         <div className="mt-pill">3 of 4</div>
       </div>
       <div {...card(3, 'var(--red)')}>
-        <div className="mt-band"><span className="mt-title">If something’s wrong</span><Glyph name="siren" className="mt-mark" /></div>
+        <div className="mt-band"><span className="mt-title">If something’s wrong</span><Glyph name="siren-fill" className="mt-mark" /></div>
         <div className="mt-body mt-list">
           <Row icon="cross-box" label="Vet" value="Elm Street Vets" />
           <Row icon="phone" label="Vet phone" value="(555) 201-3344" />
           <Row icon="shield-check" label="Vet visits" value="Okay to treat Max" />
-          <Row icon="siren" label="After hours" value="City Animal ER, open 24/7" />
+          <Row icon="siren-fill" label="After hours" value="City Animal ER, open 24/7" />
         </div>
         <div className="mt-pill">4 of 4</div>
       </div>

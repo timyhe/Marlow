@@ -7089,8 +7089,9 @@ function H0() {
 const V0 = [
   ["bowl", "Breakfast", "7:30 AM"],
   ["walk", "Walk", "8:00 AM"],
-  ["tree", "Afternoon potty", "2:00 PM"],
-  ["bowl", "Dinner", "6:00 PM"]
+  ["tree", "Midday potty", "2:00 PM"],
+  ["bowl", "Dinner", "6:00 PM"],
+  ["tree", "Bedtime potty", "10:00 PM"]
 ];
 function Q0({ width: o = 480, height: c = 342 }) {
   return /* @__PURE__ */ s.jsx(
@@ -7161,7 +7162,7 @@ function K0({ s: o, width: c }) {
           /* @__PURE__ */ s.jsx(W0, {}),
           /* @__PURE__ */ s.jsx(H0, {})
         ] }),
-        /* @__PURE__ */ s.jsx("div", { className: "mt-about", children: "A 3-year-old cocker spaniel and a gentle soul who greets everyone at the door." })
+        /* @__PURE__ */ s.jsx("div", { className: "mt-about", children: "A 3-year-old cocker spaniel and a gentle soul who greets everyone." })
       ] }),
       /* @__PURE__ */ s.jsx("div", { className: "mt-pill", children: "1 of 4" })
     ] }),
@@ -7193,13 +7194,13 @@ function K0({ s: o, width: c }) {
     /* @__PURE__ */ s.jsxs("div", { ...oe(3, "var(--red)"), children: [
       /* @__PURE__ */ s.jsxs("div", { className: "mt-band", children: [
         /* @__PURE__ */ s.jsx("span", { className: "mt-title", children: "If something’s wrong" }),
-        /* @__PURE__ */ s.jsx(Ve, { name: "siren", className: "mt-mark" })
+        /* @__PURE__ */ s.jsx(Ve, { name: "siren-fill", className: "mt-mark" })
       ] }),
       /* @__PURE__ */ s.jsxs("div", { className: "mt-body mt-list", children: [
         /* @__PURE__ */ s.jsx(Hn, { icon: "cross-box", label: "Vet", value: "Elm Street Vets" }),
         /* @__PURE__ */ s.jsx(Hn, { icon: "phone", label: "Vet phone", value: "(555) 201-3344" }),
         /* @__PURE__ */ s.jsx(Hn, { icon: "shield-check", label: "Vet visits", value: "Okay to treat Max" }),
-        /* @__PURE__ */ s.jsx(Hn, { icon: "siren", label: "After hours", value: "City Animal ER, open 24/7" })
+        /* @__PURE__ */ s.jsx(Hn, { icon: "siren-fill", label: "After hours", value: "City Animal ER, open 24/7" })
       ] }),
       /* @__PURE__ */ s.jsx("div", { className: "mt-pill", children: "4 of 4" })
     ] })
