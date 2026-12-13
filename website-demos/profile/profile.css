@@ -19,12 +19,25 @@
   border-radius: 18px;
   background: var(--card);
   box-shadow: var(--shadow);
-  transition: transform 160ms ease-out, background-color 200ms ease-out, box-shadow 200ms ease-out;
-  will-change: transform;
+  transition: background-color 200ms ease-out, box-shadow 200ms ease-out;
 }
-.mw-profile .pf-pet[data-pressed] .pf-tile-pet { transform: scale(0.94); }
 .mw-profile .pf-pet[data-on] { color: var(--orange-text); }
 .mw-profile .pf-pet[data-on] .pf-tile-pet { background: var(--orange-tint); box-shadow: inset 0 0 0 1.5px var(--orange); }
+/* As in the app (InstantSelectStyle + selectionPop): a 0.97 shrink while pressed, held at least 120ms,
+   then the newly picked tile bumps to 1.07, dips to 0.99 and settles, 80ms a step.
+   The press scales the whole tile with its name; the pop runs on the square, so re-pressing a picked tile doesn't pop it again. */
+.mw-profile .pf-pet { transition: color 200ms ease-out, transform 150ms ease-out; }
+.mw-profile .pf-pet[data-pressed],
+.mw-profile .pf-pet[data-down] { transform: scale(0.97); }
+.mw-profile .pf-pet[data-on] .pf-tile-pet { animation: pf-pop 240ms cubic-bezier(0.33, 0, 0.67, 1); }
+@keyframes pf-pop {
+  33% { transform: scale(1.07); }
+  67% { transform: scale(0.99); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-profile .pf-pet[data-on] .pf-tile-pet { animation: none; }
+}
 .mw-profile .pf-glyph { width: 26px; height: 26px; }
 .mw-profile .pf-name { white-space: nowrap; }
 

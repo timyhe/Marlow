@@ -2,6 +2,7 @@ import { Stage } from '../kit/stage'
 import { Bar } from '../kit/window'
 import { Roll } from '../kit/motion/Roll'
 import type { Act } from '../kit/act'
+import { useRef, useState } from 'react'
 import { ColorIcon, Glyph, useOwn } from '../shared'
 import './profile.css'
 
@@ -73,6 +74,11 @@ export default function ProfileDemo({ width = 340, height = 360 }: { width?: num
 function Picker({ s }: { s: S }) {
   const [v, set] = useOwn({ pet: s.pet, routine: s.routine })
   const r = ROUTINES[v.pet ?? 'cat']
+  // The press shrink, held at least 120ms so a quick tap still shows it (the app's HeldPress).
+  const [down, setDown] = useState<string | null>(null)
+  const at = useRef(0)
+  const press = (id: string) => { at.current = performance.now(); setDown(id) }
+  const lift = () => { setTimeout(() => setDown(null), Math.max(0, 120 - (performance.now() - at.current))) }
   return (
     <>
       <div className="pf-grid" data-live={s.done || undefined}>
@@ -81,6 +87,10 @@ function Picker({ s }: { s: S }) {
             key={id}
             className="pf-pet"
             data-on={v.pet === id || undefined}
+            data-down={down === id || undefined}
+            onPointerDown={s.done ? () => press(id) : undefined}
+            onPointerUp={s.done ? lift : undefined}
+            onPointerLeave={s.done && down === id ? lift : undefined}
             data-target={['cat', 'rabbit', 'dog'].includes(id) ? id : undefined}
             onClick={s.done ? () => set(() => ({ pet: id, routine: true })) : undefined}
           >
