@@ -234,24 +234,24 @@ struct NotificationsSheet: View {
             Group {
                 if colorIcons {
                     ColorIcon(name: n.symbol, fallback: n.color)
-                        .frame(width: 28, height: 28)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 24, height: 24)
+                        .frame(width: 40, height: 40)
                         .background(Color.fieldFill, in: Circle())
                 } else {
                     Image(n.symbol)
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(n.color)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 40, height: 40)
                         .background(n.color.opacity(0.14), in: Circle())
                 }
             }
             .overlay(alignment: .bottomTrailing) {
                 if let actor = n.actor {
                     // Cut out of the bubble by a ring in the sheet's color.
-                    InitialsAvatar(person: actor, size: 22)
+                    InitialsAvatar(person: actor, size: 20)
                         .padding(2)
                         .background(Color.surface, in: Circle())
-                        .offset(x: 5, y: 4)
+                        .offset(x: 4, y: 3)
                 }
             }
             .padding(.trailing, 4)
