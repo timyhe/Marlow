@@ -7452,7 +7452,7 @@ function c1({ width: o = 340, height: c = 360 }) {
       children: (w) => /* @__PURE__ */ s.jsxs("div", { className: "up-sheet", children: [
         /* @__PURE__ */ s.jsxs("div", { className: "up-bar", children: [
           /* @__PURE__ */ s.jsx("b", { children: "Updates" }),
-          /* @__PURE__ */ s.jsx("span", { className: "up-close", children: /* @__PURE__ */ s.jsx(Qe, { name: "cross" }) })
+          /* @__PURE__ */ s.jsx("span", { className: "up-close", children: /* @__PURE__ */ s.jsx(Qe, { name: "cross-bold" }) })
         ] }),
         /* @__PURE__ */ s.jsxs("div", { className: "up-list", children: [
           /* @__PURE__ */ s.jsx(Cc, { rowRef: u, fresh: w.arrived, icon: "comb", initial: "J", color: "var(--pink)", title: "Jo did Brushing", ago: "now", dot: !0 }),
