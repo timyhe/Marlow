@@ -28,10 +28,6 @@
   --control-ink: #4c4c52;
   --field: #f2f2f7;
   --page: #fafafb;
-  /* Safari chrome: sampled by js/site.js as the page scrolls. Defaults are the hero's top
-     wash over white, and the page's white below it. */
-  --edge-top-background: #ffe5d8;
-  --edge-bottom-background: #ffffff;
   --card: #fff;
   --bubble: #fff;
   --hairline: rgba(0, 0, 0, 0.06);
@@ -69,12 +65,12 @@ html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
   scroll-padding-top: calc(96px + env(safe-area-inset-top));
-  background: var(--edge-top-background);
+  background: #fff;
 }
 
 body {
   margin: 0;
-  background: var(--edge-bottom-background);
+  background: #fff;
   color: var(--ink);
   font-family: "Allo", ui-rounded, system-ui, sans-serif;
   font-variation-settings: "ROND" 100;
@@ -90,36 +86,6 @@ a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 img, svg { display: block; }
 ::selection { background: var(--orange); color: #fff; }
-
-/* A fixed strip painting the area behind mobile Safari's status bar with the color adjacent to
-   it in the page, so the top chrome blends into the page as it scrolls. It lives directly under
-   <body> (no transformed ancestor, or `fixed` would anchor to it), covers only the safe-area
-   sliver, and never takes pointers or layout space. The element itself carries the background
-   (not just ::after): Safari derives its chrome tint from the strip element's background.
-   There is deliberately no bottom strip: a fixed element on the bottom edge makes Safari paint
-   a solid band behind its floating toolbar instead of letting the page show through. */
-.edge-top {
-  position: fixed;
-  left: 0;
-  right: 0;
-  width: 100%;
-  z-index: 40;
-  pointer-events: none;
-}
-.edge-top { top: 0; height: max(12px, env(safe-area-inset-top)); background: var(--edge-top-background); }
-.edge-top::after {
-  content: "";
-  display: block;
-  position: absolute;
-  inset: 0;
-}
-.edge-top::after { background: var(--edge-top-background); }
-
-/* The page paints on its own white base. <html>/<body> carry the sampled chrome colors for
-   Safari and the overscroll areas; without this base the page's translucent backgrounds (the
-   hero wash) would composite over that tint, render darker than the sample, and leave a visible
-   seam above Safari's bottom bar. */
-main, footer { background: #fff; }
 
 .wrap { width: min(var(--maxw), calc(100% - 40px - env(safe-area-inset-left) - env(safe-area-inset-right))); margin-inline: auto; }
 
@@ -246,10 +212,19 @@ main, footer { background: #fff; }
   padding-top: 64px;
   overflow: hidden;
   isolation: isolate;
-  /* A wash of the brand orange behind the copy and phone: 20% easing to 5% by --fade-a, then gone (white) by --fade-b, just past the phone. */
-  --fade-a: 50%;
-  --fade-b: 92%;
-  background: linear-gradient(to bottom, rgb(255 127 58 / 0.2) 0, rgb(255 127 58 / 0.05) var(--fade-a), rgb(255 127 58 / 0) var(--fade-b));
+}
+/* A wash of the brand orange around the phone, clear behind the copy above it (black on orange read badly).
+   Strongest just behind the phone's upper half, gone well before the sides, and faded out over the hero's last
+   fifth so it doesn't stop on a line where the next section starts. */
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 560px 600px at 50% 64%, rgb(255 127 58 / 0.22) 0, rgb(255 127 58 / 0.08) 55%, rgb(255 127 58 / 0) 100%);
+  -webkit-mask: linear-gradient(to bottom, #000 78%, transparent);
+  mask: linear-gradient(to bottom, #000 78%, transparent);
 }
 .hero-copy {
   position: relative;
@@ -691,7 +666,19 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 
 /* MARK: Final CTA */
 
-.final { text-align: center; padding: 140px 0 120px; }
+.final { position: relative; isolation: isolate; overflow: hidden; text-align: center; padding: 140px 0 120px; }
+/* The hero's wash turned upside down: the same orange glow, centred on the dog, faded out over the top
+   fifth instead of the bottom so it rises out of the white rather than stopping on a line. */
+.final::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 560px 600px at 50% 228px, rgb(255 127 58 / 0.22) 0, rgb(255 127 58 / 0.08) 55%, rgb(255 127 58 / 0) 100%);
+  -webkit-mask: linear-gradient(to top, #000 78%, transparent);
+  mask: linear-gradient(to top, #000 78%, transparent);
+}
 .final .mini-dog { width: 200px; margin: 0 auto 32px; cursor: pointer; }
 /* Stickers around the dog, placed from the middle of the column. */
 .final .wrap { position: relative; }
