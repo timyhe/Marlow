@@ -1,0 +1,177 @@
+/* The claim tile. Sizes are the app's points at 1:1 (TaskSheets.swift, ActivityView.swift,
+   Components.swift › IconTile); colors are the site's tokens, which mirror Theme.swift. */
+
+.mw-claim .ss-stage {
+  --ss-font: "Allo", ui-rounded, system-ui, sans-serif;
+  font-variation-settings: "ROND" 100;
+  font-weight: 450;
+  background: transparent;
+  overflow: hidden;
+  /* The stage runs to the card's sides and bottom (site.css): it takes the card's bottom corners. */
+  border-radius: 0 0 24px 24px;
+}
+
+/* The task sheet, pinned to the copy's gutters, off the bottom of the card */
+.mw-claim .cl-sheet {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 96px;
+  /* Runs past the card's bottom edge; its history is cut by the sheet, not by its padding. */
+  bottom: -40px;
+  overflow: hidden;
+  padding: 20px 20px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  border-radius: 32px 32px 0 0;
+  background: var(--card, #fff);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+
+.mw-claim .cl-head { display: flex; align-items: center; gap: 12px; }
+.mw-claim .cl-head b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--ink); }
+.mw-claim .cl-head small { display: block; font-size: 15px; font-weight: 470; line-height: 1.3; color: var(--text-2); }
+
+/* Tiles: the colored icon on white with a hairline edge; the claimer's avatar on the bottom-right
+   corner, 18pt, hanging 4pt past it, with a 2pt ring in the surface's color. */
+.mw-claim .cl-tile {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  will-change: transform;
+}
+.mw-claim .cl-art { display: block; }
+.mw-claim .cl-art svg { display: block; width: 100%; height: 100%; }
+.mw-claim .cl-who {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--purple);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+  box-shadow: 0 0 0 2px var(--card, #fff);
+  opacity: 0;
+  transform: scale(0.7);
+  /* The app's .spring(duration: 0.3, bounce: 0.15) */
+  transition: opacity 180ms ease-out, transform 300ms cubic-bezier(0.34, 1.35, 0.64, 1);
+  will-change: transform;
+}
+.mw-claim .cl-who[data-on] { opacity: 1; transform: none; }
+
+/* "I'll do it" and the "on it" banner share one frame: the button grows into the banner.
+   The app animates it with .spring(duration: 0.35, bounce: 0) and a 0.97 scale on the crossfade. */
+.mw-claim .cl-morph {
+  position: relative;
+  flex: none;
+  height: 64px;
+  border-radius: 32px;
+  background: var(--field);
+  transition: height 350ms cubic-bezier(0.25, 1, 0.5, 1), border-radius 350ms cubic-bezier(0.25, 1, 0.5, 1), transform 160ms ease-out;
+  will-change: transform;
+}
+.mw-claim .cl-morph[data-pressed] { transform: scale(0.97); }
+.mw-claim .cl-morph[data-claimed] { height: 56px; border-radius: 20px; }
+.mw-claim .cl-morph__do,
+.mw-claim .cl-morph__on {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  transition: opacity 220ms ease-out, transform 350ms cubic-bezier(0.25, 1, 0.5, 1);
+  will-change: transform;
+}
+.mw-claim .cl-morph__do {
+  justify-content: center;
+  gap: 8px;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--control-ink);
+}
+.mw-claim .cl-morph__do .i { width: 22px; height: 22px; }
+.mw-claim .cl-morph__on { gap: 10px; padding: 0 14px; opacity: 0; transform: scale(0.97); }
+.mw-claim .cl-morph[data-claimed] .cl-morph__do { opacity: 0; transform: scale(0.97); }
+.mw-claim .cl-morph[data-claimed] .cl-morph__on { opacity: 1; transform: none; transition-delay: 60ms; }
+.mw-claim .cl-morph__on b { font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.mw-claim .cl-avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--purple);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+/* "I can't anymore": a glass button, controlInk on the banner */
+.mw-claim .cl-release {
+  margin-left: auto;
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--control-ink);
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 0 0 0.75px rgba(0, 0, 0, 0.11), 0 4px 10px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* The task's past days, filler that runs off the card */
+.mw-claim .cl-history { display: grid; gap: 4px; }
+.mw-claim .cl-history__row { display: flex; align-items: center; gap: 10px; height: 36px; }
+.mw-claim .cl-history__dot { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--field); }
+
+/* The same task's card on the Activity screen, straddling the sheet's top edge on its right */
+.mw-claim .cl-card {
+  position: absolute;
+  right: 44px;
+  top: 24px;
+  width: 160px;
+  padding: 12px;
+  border-radius: 24px;
+  background: var(--card, #fff);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(0, 0, 0, 0.05), 0 10px 24px -6px rgba(31, 27, 36, 0.16);
+}
+.mw-claim .cl-card__title { margin-top: 12px; font-size: 16px; font-weight: 600; line-height: 1.25; color: var(--ink); white-space: nowrap; }
+.mw-claim .cl-card__sub { font-size: 15px; font-weight: 470; line-height: 1.33; color: var(--text-2); }
+.mw-claim .cl-card .cl-tile { border-radius: 12px; }
+
+/* Narrow cards (a three-column row, or a phone): the sheet keeps the copy's gutter, and the Activity card runs off the card's right edge above the sheet's
+   head row, so it covers only the sheet's top padding and never the time beside the tile. */
+.mw-claim.is-narrow .cl-sheet { top: 76px; }
+/* Overlaps the sheet's head row, over its empty right half: clear of the time beside the tile. */
+.mw-claim.is-narrow .cl-card { top: 14px; right: -25px; width: 172px; }
+/* Narrow: the sheet ends at the card's edge a gutter below the button (claim/index.tsx), so there is no
+   room for the history under it. */
+
+
+/* Wide cards: the sheet on the left, starting a gutter below the copy; on the right a phone on the
+   Activity screen (ActivityView.swift: a large title, then the day's tasks two to a row as cards).
+   The phone runs off the card's bottom edge. */
+.mw-claim.is-wide .cl-sheet { top: 24px; padding-right: 60px; }
+.mw-claim .cl-phone { position: absolute; top: 24px; }
+.mw-claim .cl-screen { padding: 62px 16px 0; }
+.mw-claim .cl-screen__title { font-size: 34px; font-weight: 700; line-height: 41px; letter-spacing: 0.01em; color: var(--ink); padding: 0 4px 12px; }
+.mw-claim .cl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mw-claim .cl-task { padding: 14px; border-radius: 24px; background: var(--card, #fff); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(31, 27, 36, 0.06); }
+.mw-claim .cl-task .cl-tile { border-radius: 12px; }
+/* In the phone, the claimer's avatar sits on the tile's corner, inside it. */
+.mw-claim .cl-task .cl-who { right: 1px; bottom: 1px; }

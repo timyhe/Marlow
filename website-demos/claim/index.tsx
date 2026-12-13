@@ -1,0 +1,169 @@
+import type { CSSProperties } from 'react'
+import { useColorIcon } from '../shared'
+import { Stage } from '../kit/stage'
+import { Bar } from '../kit/window'
+import { Phone } from '../kit/phone'
+import type { Act } from '../kit/act'
+import './claim.css'
+
+// The "I'll do it" feature card, built with stageshow.
+//
+// A bento tile shows one component, not a phone (the page's hero already has
+// the phone, and bento.md keeps device chrome to one tile). The component is
+// the task sheet's claim control (TaskSheets.swift), at real size, pinned to
+// the copy's gutters and running off the card's bottom edge. Its satellite is
+// the same task's card on the Activity screen, straddling the sheet's top edge
+// over its empty right margin: what everyone else sees.
+//
+// One small thing happens, once, as the card scrolls into view:
+// 1. A tap on "I'll do it".
+// 2. The button grows into the "You're on it" banner in the same frame, as the
+//    app's matchedGeometryEffect does.
+// 3. A beat later Sam's avatar lands on the task's tile in the Activity card.
+// The payoff holds; it is also the poster.
+//
+// The day is tomorrow, so the sheet has no Mark complete (the app hides it for
+// future days), which keeps orange off the frame and the eye on the claim.
+//
+// Real strings: 5:30 PM, Tomorrow, I'll do it, You're on it, I can't anymore,
+// Evening walk, S. The history under the control is filler and bleeds.
+
+type S = { claimed: boolean; badge: boolean }
+
+// The site's icons, beside the built file (website/js/demos → website/assets/icons). Vite must
+// not treat this as an asset import, so the path is built outside new URL().
+const ICONS = new URL(/* @vite-ignore */ ['..', '..', 'assets', 'icons', ''].join('/'), import.meta.url).href
+const glyph = (name: string) => ({ ['--src' as string]: `url(${ICONS}${name}.svg)` }) as CSSProperties
+// (The other demos use Glyph from ../shared.)
+
+function Tile({ icon, size, badge, who = 'S', color }: { icon: string; size: number; badge?: boolean; who?: string; color?: string }) {
+  const art = useColorIcon(icon)
+  return (
+    <span className="cl-tile" style={{ width: size, height: size, borderRadius: size * 0.3 }}>
+      <span className="cl-art" style={{ width: size * 0.66, height: size * 0.66 }} dangerouslySetInnerHTML={{ __html: art }} />
+      {badge !== undefined && (
+        <span className="cl-who" data-on={badge || undefined} style={color ? { background: color } : undefined}>
+          {who}
+        </span>
+      )}
+    </span>
+  )
+}
+
+async function script(a: Act<S>) {
+  await a.wait(700)
+  a.mark('claim')
+  await a.click({ at: 'claim', x: 0.64, y: 0.6 })
+  a.put({ claimed: true })
+  await a.wait(380)
+  a.mark('badge')
+  await a.set({ badge: true })
+  await a.wait(1600)
+}
+
+const HISTORY = [
+  [92, 58],
+  [76, 64],
+  [104, 52],
+  [84, 60],
+  [96, 48],
+  [70, 56],
+  [88, 62],
+  [100, 50],
+]
+
+// Wide cards: the Activity screen on a phone beside the sheet, where everyone sees who's on what.
+const DAY: { icon: string; title: string; time: string; who?: [string, string] }[] = [
+  { icon: 'bowl', title: 'Breakfast', time: '7:30 AM', who: ['A', 'var(--teal)'] },
+  { icon: 'walk', title: 'Morning walk', time: '8:00 AM', who: ['A', 'var(--teal)'] },
+  { icon: 'tree', title: 'Afternoon potty', time: '2:00 PM' },
+  { icon: 'walk', title: 'Evening walk', time: '5:30 PM' },
+  { icon: 'bowl', title: 'Dinner', time: '6:00 PM', who: ['J', 'var(--pink)'] },
+  { icon: 'pill', title: 'Medication', time: '6:00 PM' },
+]
+
+function Activity({ badge }: { badge: boolean }) {
+  return (
+    <div className="cl-screen">
+      <div className="cl-screen__title">Tomorrow</div>
+      <div className="cl-grid">
+        {DAY.map((t) => {
+          const mine = t.title === 'Evening walk'
+          return (
+            <div key={t.title} className="cl-task">
+              <Tile icon={t.icon} size={40} badge={mine ? badge : t.who ? true : undefined} who={t.who?.[0]} color={t.who?.[1]} />
+              <div className="cl-card__title">{t.title}</div>
+              <div className="cl-card__sub">{t.time}</div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export default function ClaimDemo({ width = 412, height = 342 }: { width?: number; height?: number }) {
+  const wide = width >= 640
+  const pw = 260
+  return (
+    <Stage<S>
+      width={width}
+      height={height}
+      initial={{ claimed: false, badge: false }}
+      poster={{ claimed: true, badge: true }}
+      play="once"
+      script={script}
+      cursor={{ at: { x: width - 80, y: height - 40 }, style: 'touch' }}
+      className={`mw-claim${width < 446 ? ' is-narrow' : ''}${wide ? ' is-wide' : ''}`}
+    >
+      {(s) => (
+        <>
+          {/* Narrow: the sheet ends at the card's edge and sits low enough that the button keeps one gutter (20)
+              above it; its head
+              (152 to the button's foot) clears the satellite above it. */}
+          <div className="cl-sheet" style={width < 446 ? { top: 76 } : wide ? { right: pw - 76 } : undefined}>
+            <div className="cl-head">
+              <Tile icon="walk" size={50} />
+              <div>
+                <b>5:30 PM</b>
+                <small>Tomorrow</small>
+              </div>
+            </div>
+            <div className="cl-morph" data-claimed={s.claimed || undefined} data-target="claim">
+              <span className="cl-morph__do">
+                <i className="i" style={glyph('hand')} />
+                I’ll do it
+              </span>
+              <span className="cl-morph__on">
+                <span className="cl-avatar">S</span>
+                <b>You’re on it</b>
+                <span className="cl-release">I can’t anymore</span>
+              </span>
+            </div>
+            <div className="cl-history">
+              {HISTORY.map(([a, b], i) => (
+                <div key={i} className="cl-history__row">
+                  <span className="cl-history__dot" />
+                  <Bar w={a} h={10} r={5} tone={3} />
+                  <Bar w={b} h={10} r={5} tone={2} />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {wide ? (
+            <Phone width={pw} className="cl-phone" wallpaper="#f6f4f1" style={{ right: -36 }}>
+              <Activity badge={s.badge} />
+            </Phone>
+          ) : (
+            <div className="cl-card">
+              <Tile icon="walk" size={40} badge={s.badge} />
+              <div className="cl-card__title">Evening walk</div>
+              <div className="cl-card__sub">5:30 PM</div>
+            </div>
+          )}
+        </>
+      )}
+    </Stage>
+  )
+}

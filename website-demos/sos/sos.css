@@ -1,0 +1,27 @@
+/* "In an emergency": three contact cards, each with a call button. */
+.mw-sos .ss-stage {
+  --ss-font: "Allo", ui-rounded, system-ui, sans-serif;
+  font-variation-settings: "ROND" 100;
+  font-weight: 450;
+  background: transparent;
+  overflow: hidden;
+  /* The stage runs to the card's sides and bottom (site.css): it takes the card's bottom corners. */
+  border-radius: 0 0 24px 24px;
+}
+.mw-sos .so-list { position: absolute; left: 28px; right: 28px; top: 20px; bottom: -100px; padding: 4px 14px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+/* One card of contacts, a gutter in from the sides, off the bottom; hairlines between rows. */
+.mw-sos .so-row { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.mw-sos .so-row + .so-row::before { content: ""; position: absolute; left: 52px; right: 0; top: 0; height: 0.5px; background: var(--hairline); }
+.mw-sos .so-filler .so-tile { background: var(--field); box-shadow: none; }
+.mw-sos .so-bars { display: grid; gap: 8px; }
+.mw-sos .so-tile { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: #fff; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+.mw-sos .so-tile .i { width: 22px; height: 22px; }
+.mw-sos .so-tile--red { color: var(--red, #f04848); }
+.mw-sos .so-initial { border-radius: 50%; box-shadow: none; color: #fff; font-size: 16px; font-weight: 700; }
+.mw-sos .so-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.mw-sos .so-text b { font-size: 15px; font-weight: 600; line-height: 20px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-sos .so-text > span { font-size: 14px; font-weight: 470; line-height: 18px; color: var(--text-2); white-space: nowrap; }
+.mw-sos .so-call { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--field); color: var(--ink); transition: background-color 240ms ease-out, color 240ms ease-out, transform 160ms ease-out; }
+.mw-sos .so-call .i { width: 18px; height: 18px; }
+.mw-sos .so-call[data-pressed] { transform: scale(0.92); }
+.mw-sos .so-call[data-on] { background: var(--green, #34c759); color: #fff; }

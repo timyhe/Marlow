@@ -1,0 +1,48 @@
+/* Meet Max: a stack of cards, bottom-aligned so the ones behind peek out below the front one. */
+.mw-meet .ss-stage {
+  --ss-font: "Allo", ui-rounded, system-ui, sans-serif;
+  font-variation-settings: "ROND" 100;
+  font-weight: 450;
+  background: transparent;
+  overflow: hidden;
+  /* The stage runs to the card's sides and bottom (site.css): it takes the card's bottom corners. */
+  border-radius: 0 0 24px 24px;
+}
+/* One grid cell: every card as tall as the tallest, under a full top gutter, the two behind peeking below. */
+/* 34 a side: the card's gutter plus the 6px the finger drags it. */
+.mw-meet .mt-stack { position: absolute; left: 34px; right: 34px; top: 24px; bottom: 52px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.mw-meet .mt-card {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  background: var(--card, #fff);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  transform-origin: 50% 100%;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+/* Under the finger: no lag. Thrown: on at the finger's speed. */
+.mw-meet .mt-card[data-held] { transition: none; }
+/* Once off the stage it fades, so nothing of it lingers past the edge. */
+.mw-meet .mt-card[data-throw] { opacity: 0; transition: transform 520ms cubic-bezier(0.25, 1, 0.5, 1), opacity 160ms linear 360ms; }
+/* The title band, with the card's big icon tucked into its trailing corner, faded (JoinAndMeet.swift › MeetCard). */
+.mw-meet .mt-band { position: relative; overflow: hidden; display: flex; align-items: center; margin: 8px; padding: 11px 52px 11px 14px; border-radius: 18px; background: var(--band); color: #fff; }
+.mw-meet .mt-mark { position: absolute; right: 12px; top: 50%; width: 30px; height: 30px; margin-top: -15px; color: #fff; opacity: 0.3; transform: rotate(-14deg); }
+.mw-meet .mt-title { flex: 1; font-size: 17px; font-weight: 750; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; }
+/* Progress: a full-width pill at the card's foot, on the field fill. */
+.mw-meet .mt-pill { flex: none; margin: 0 12px 12px; padding: 5px 0; border-radius: 999px; background: var(--field); color: var(--text-2); text-align: center; font-size: 13px; font-weight: 650; line-height: 18px; font-variant-numeric: tabular-nums; }
+.mw-meet .mt-body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 2px 22px 10px; }
+/* Text shares the title's left edge; the photo reaches out to the band's. */
+.mw-meet .mt-body > .mt-photo { margin: 0 -14px; }
+.mw-meet .mt-about { margin: 0; font-size: 14px; line-height: 1.35; color: var(--text-2); font-weight: 470; }
+.mw-meet .mt-photo { position: relative; flex: 1; min-height: 96px; border-radius: 16px; overflow: hidden; display: grid; place-items: end center; }
+.mw-meet .mt-park { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mw-meet .mt-dog { position: relative; width: 84px; margin-bottom: 2px; }
+.mw-meet .mt-dog img { display: block; width: 100%; height: auto; }
+.mw-meet .mt-row { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.3; }
+.mw-meet .mt-row b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+.mw-meet .mt-row > span:last-child { margin-left: auto; padding-left: 8px; white-space: nowrap; color: var(--text-2); font-weight: 470; }
+.mw-meet .mt-tile { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: #fff; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+.mw-meet .mt-tile > span { width: 22px; height: 22px; }
+.mw-meet .mt-tile svg { display: block; width: 100%; height: 100%; overflow: visible; }
