@@ -391,6 +391,8 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
+/* The sticker, the name and "’s routine," stay on one line, whichever name is showing. */
+.hero h1 .nowrap { white-space: nowrap; }
 .pet-name {
   display: inline-block;
   transform-origin: 50% 70%;
