@@ -62,3 +62,6 @@
 .mw-profile .pf-tile--swap > .pf-swap { position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; opacity: 0; transform: scale(0.6); transition: opacity 200ms ease-out, transform 320ms cubic-bezier(0.34, 1.35, 0.64, 1); }
 .mw-profile .pf-tile--swap > .pf-swap[data-on] { opacity: 1; transform: none; }
 .mw-profile .pf-swap > span { display: block; width: 24px; height: 24px; }
+
+/* After the show: what the visitor can tap. */
+.mw-profile .pf-grid[data-live] .pf-pet { cursor: pointer; }

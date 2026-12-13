@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { colorIcon } from 'marlow-art'
 
@@ -19,4 +19,14 @@ export const useColorIcon = (name: string) => useMemo(() => colorIcon(name), [na
 /** One of the app's colored task icons (website/js/art.js). */
 export function ColorIcon({ name, className }: { name: string; className?: string }) {
   return <span className={className} dangerouslySetInnerHTML={{ __html: useColorIcon(name) }} />
+}
+
+/**
+ * After a stage's one-time show, the visitor's own state: it follows the script's state until the
+ * first tap or drag, then keeps what they did. `set` takes the current value and returns the next.
+ */
+export function useOwn<T>(from: T): [T, (next: (v: T) => T) => void] {
+  const [own, setOwn] = useState<T | null>(null)
+  const v = own ?? from
+  return [v, (next) => setOwn((o) => next(o ?? from))]
 }

@@ -2,13 +2,13 @@ import { Stage } from '../kit/stage'
 import { Bar } from '../kit/window'
 import { Toggle } from '../kit/controls/Toggle'
 import type { Act } from '../kit/act'
-import { Glyph } from '../shared'
+import { Glyph, useOwn } from '../shared'
 import './codes.css'
 
 // Trust, "Codes for chosen people": the door code, hidden, and who may see it. Once, on scroll-in, a tap
 // turns Alex on; Jo stays off. The owner is always on.
 
-type S = { alex: boolean }
+type S = { alex: boolean; done: boolean }
 
 async function script(a: Act<S>) {
   await a.wait(700)
@@ -16,6 +16,7 @@ async function script(a: Act<S>) {
   await a.click('alex')
   await a.set({ alex: true })
   await a.wait(1500)
+  await a.set({ done: true })
 }
 
 function Person({ initial, color, name, children }: { initial: string; color: string; name: string; children: React.ReactNode }) {
@@ -30,20 +31,27 @@ function Person({ initial, color, name, children }: { initial: string; color: st
 
 export default function CodesDemo({ width = 340, height = 210 }: { width?: number; height?: number }) {
   return (
-    <Stage<S> width={width} height={height} initial={{ alex: false }} poster={{ alex: true }} play="once" script={script} cursor={{ at: { x: width - 40, y: height - 20 }, style: 'touch' }} className="mw-codes">
-      {(s) => (
-        <div className="co-card">
-          <div className="co-code">
-            <Glyph name="lock" className="co-lock" />
-            <b>Door code</b>
-            <span className="co-dots">••••</span>
-          </div>
-          <Person initial="S" color="var(--purple)" name="Sam"><Toggle on className="co-toggle" /></Person>
-          <Person initial="A" color="var(--teal)" name="Alex"><Toggle on={s.alex} className="co-toggle" data-target="alex" /></Person>
-          <Person initial="J" color="var(--pink)" name="Jo"><Toggle on={false} className="co-toggle" /></Person>
-          <div className="co-person co-filler"><span className="co-initial" /><Bar w={80} h={8} r={4} /></div>
-        </div>
-      )}
+    <Stage<S> width={width} height={height} initial={{ alex: false, done: false }} poster={{ alex: true, done: true }} play="once" script={script} cursor={{ at: { x: width - 40, y: height - 20 }, style: 'touch' }} className="mw-codes">
+      {(s) => <Card s={s} />}
     </Stage>
+  )
+}
+
+/** The card. After the show every switch is the visitor's, and the eye shows or hides the code. */
+function Card({ s }: { s: S }) {
+  const [v, set] = useOwn({ sam: true, alex: s.alex, jo: false, shown: false })
+  const flip = (k: keyof typeof v) => (s.done ? () => set((o) => ({ ...o, [k]: !o[k] })) : undefined)
+  return (
+    <div className="co-card" data-live={s.done || undefined}>
+      <div className="co-code">
+        <Glyph name="lock" className="co-lock" />
+        <b>Door code</b>
+        <span className="co-dots" onClick={flip('shown')}>{v.shown ? '1934' : '••••'}</span>
+      </div>
+      <Person initial="S" color="var(--purple)" name="Sam"><Toggle on={v.sam} className="co-toggle" onClick={flip('sam')} /></Person>
+      <Person initial="A" color="var(--teal)" name="Alex"><Toggle on={v.alex} className="co-toggle" data-target="alex" onClick={flip('alex')} /></Person>
+      <Person initial="J" color="var(--pink)" name="Jo"><Toggle on={v.jo} className="co-toggle" onClick={flip('jo')} /></Person>
+      <div className="co-person co-filler"><span className="co-initial" /><Bar w={80} h={8} r={4} /></div>
+    </div>
   )
 }

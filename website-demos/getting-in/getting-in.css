@@ -50,3 +50,6 @@
 .mw-gettingin .gi-eye__off { opacity: 0; transform: scale(0.6); }
 .mw-gettingin .gi-eye[data-shown] .gi-eye__open { opacity: 0; transform: scale(0.6); }
 .mw-gettingin .gi-eye[data-shown] .gi-eye__off { opacity: 1; transform: none; }
+
+/* After the show: what the visitor can tap. */
+.mw-gettingin .gi-card[data-live] .gi-eye { cursor: pointer; }

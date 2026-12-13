@@ -647,9 +647,10 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .stage-demo { position: relative; flex: none; height: 342px; margin: auto -28px -28px; padding-top: 0; }
 .stage-demo > * { position: absolute; inset: 0; }
 /* Phones: the scan's cards stack in one column under the note, so its stage is taller. */
-/* The claim and the scan share a row: both a little shorter than the rest. */
+/* The scan shares a row with the SOS card: both a little shorter than the rest. The claim stage keeps the
+   full height beside the Meet stack, so the sheet and phone can start as high as the stack (claim.css). */
 /* Narrow cards (three to a row, two, or a phone): the claim sheet and its Activity card overlap, so the row is short. */
-.claim-stage, .scan-stage, .sos-stage { height: 304px; }
+.scan-stage, .sos-stage { height: 304px; }
 @media (max-width: 1000px) { .claim-stage, .scan-stage, .sos-stage { height: 256px; } }
 /* Two-up: the claim stage takes the row's spare height (a taller card beside it), so its picture sits a gutter under the copy. */
 @media (max-width: 1000px) { .claim-stage { height: auto; flex: 1 0 256px; } }
