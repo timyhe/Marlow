@@ -22,6 +22,8 @@
 
   /* Neutrals */
   --ink: #1f1b24;
+  /* Headings (h1, h2, h3): a warm charcoal, softer than ink at heavy weights and large sizes. */
+  --heading: #3a3035;
   --on-ink: #fff;
   --text-2: #68686e;
   --text-3: #8c8c92;
@@ -382,6 +384,7 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 .app-fab { width: 62px; height: 62px; border-radius: 50%; background: var(--orange); color: #fff; display: grid; place-items: center; box-shadow: 0 6px 16px rgba(255, 127, 58, 0.35); }
 .app-fab .i { width: 26px; height: 26px; }
 .hero h1 {
+  color: var(--heading);
   font-size: clamp(28px, calc(5vw + 12px), 74px);
   font-weight: 800;
   line-height: 0.98;
@@ -451,13 +454,14 @@ section { position: relative; }
 .section-head { max-width: 760px; margin: 0 auto 56px; text-align: center; }
 .section-head.left { margin-inline: 0; text-align: left; }
 h2 {
+  color: var(--heading);
   font-size: clamp(34px, 4.6vw, 56px);
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
-h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+h3 { color: var(--heading); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
 .section-head p, .split-copy > p { margin-top: 18px; font-size: 19px; color: var(--text-2); font-weight: 470; text-wrap: pretty; }
 
 /* MARK: Day demo (Activity) */
