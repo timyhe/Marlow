@@ -50,8 +50,8 @@
   bottom: -40px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 14px 0;
+  gap: 16px;
+  padding: 18px 14px 0;
   border-radius: 20px;
   background: var(--card);
   box-shadow: var(--shadow);
@@ -61,16 +61,13 @@
   will-change: transform;
 }
 .mw-profile .pf-routine[data-in] { opacity: 1; transform: none; }
-.mw-profile .pf-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; line-height: 18px; color: var(--orange-text); }
-.mw-profile .pf-spark { width: 15px; height: 15px; }
 .mw-profile .pf-row { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 20px; }
 .mw-profile .pf-row b { font-weight: 600; color: var(--ink); }
 .mw-profile .pf-row > span:last-child { margin-left: auto; color: var(--text-2); font-weight: 470; }
 .mw-profile .pf-tile { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #fff; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
 .mw-profile .pf-tile > span { width: 24px; height: 24px; }
 .mw-profile .pf-tile svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.mw-profile .pf-row--filler .pf-tile { background: var(--field); box-shadow: none; }
-/* Each species' first task icon, stacked in one tile: the chosen one fades and grows in, the last fades out. */
+/* Each task's icons, stacked in one tile: the chosen one fades and grows in, the last fades out. */
 .mw-profile .pf-tile--swap { position: relative; }
 .mw-profile .pf-tile--swap > .pf-swap { position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; opacity: 0; transform: scale(0.6); transition: opacity 200ms ease-out, transform 320ms cubic-bezier(0.34, 1.35, 0.64, 1); }
 .mw-profile .pf-tile--swap > .pf-swap[data-on] { opacity: 1; transform: none; }

@@ -285,11 +285,16 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 .app-sys { position: absolute; right: 0; width: 140px; top: 21px; display: flex; justify-content: center; align-items: center; gap: 6px; color: #000; }
 .app-sys svg { display: block; fill: currentColor; }
 
-/* Glass: the app's .glassEffect(.regular), approximated. */
+/* Glass: the app's Liquid Glass, approximated. A blurred, saturated backdrop under a diagonal white sheen,
+   a hairline white rim and a lit top edge. Positioned glass (.app-date) keeps its own position, set later. */
 .app-glass {
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
-  box-shadow: 0 0 0 0.75px rgba(0, 0, 0, 0.11), 0 6px 16px rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  position: relative;
+  overflow: hidden;
+  -webkit-backdrop-filter: blur(14px) saturate(1.45); backdrop-filter: blur(14px) saturate(1.45);
+  background: linear-gradient(135deg, #ffffff6b 0%, #fff3 52%, #ffffff1a 100%);
+  border: 1px solid #ffffff6b;
+  box-shadow: inset 0 1px #ffffff9e, inset 0 -1px 1px #ffffff1f, 0 6px 16px #1f435b1f, 0 1px 1px #0000000f;
+  transition: background 0.16s, border-color 0.16s;
 }
 .app-header { position: absolute; left: 16px; right: 16px; top: 70px; height: 46px; display: flex; align-items: center; justify-content: space-between; z-index: 3; }
 .app-pet, .app-bell { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; }
@@ -308,7 +313,7 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 .app-card-top { display: flex; justify-content: space-between; align-items: flex-start; }
 .app-tile { width: 40px; height: 40px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.12); display: grid; place-items: center; }
 .app-tile svg { width: 26.4px; height: 26.4px; }
-.app-info { width: 14px; height: 14px; color: #D1D1D6; }
+.app-info { width: 17px; height: 17px; color: #D1D1D6; }
 .app-title { margin-top: 12px; font-size: 16px; font-weight: 600; line-height: 1.25; white-space: nowrap; }
 .app-sub { font-size: 15px; font-weight: 470; color: #68686E; line-height: 1.33; }
 .app-btn {
@@ -400,7 +405,7 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 .hero .lede {
   margin: 18px auto 0;
   max-width: 58ch;
-  font-size: clamp(16px, calc(2vw - 2px), 20px);
+  font-size: clamp(19px, calc(2vw + 1px), 23px);
   color: var(--text-2);
   font-weight: 470;
   text-wrap: balance;
@@ -675,7 +680,7 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(ellipse 560px 600px at 50% 228px, rgb(255 127 58 / 0.22) 0, rgb(255 127 58 / 0.08) 55%, rgb(255 127 58 / 0) 100%);
+  background: radial-gradient(ellipse 560px 600px at 50% 228px, rgb(255 127 58 / 0.16) 0, rgb(255 127 58 / 0.06) 55%, rgb(255 127 58 / 0) 100%);
   -webkit-mask: linear-gradient(to top, #000 78%, transparent);
   mask: linear-gradient(to top, #000 78%, transparent);
 }
@@ -686,6 +691,9 @@ h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.
 .final-sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
 @media (max-width: 900px) { .final-sticker { left: calc(50% + var(--x) * 0.82); } }
 @media (max-width: 560px) { .final-sticker { width: calc(var(--z, 72px) * 0.72); height: calc(var(--z, 72px) * 0.72); left: calc(50% + var(--x) * 0.62); } }
+/* The dog's cream back paws and their toe lines, a step darker so they hold up on the orange wash. */
+.final .mini-dog path[fill="#FFE4D2"] { fill: #F9D2B8; }
+.final .mini-dog path[stroke="#F0C4AC"] { stroke: #DFA481; }
 .final .mini-dog svg { width: 100%; height: auto; overflow: visible; }
 
 /* MARK: Footer */

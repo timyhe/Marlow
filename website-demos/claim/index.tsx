@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
-import { useColorIcon, useOwn } from '../shared'
+import { Glyph, useColorIcon, useOwn } from '../shared'
 import { Stage } from '../kit/stage'
 import { Bar } from '../kit/window'
 import { Phone } from '../kit/phone'
@@ -26,7 +26,7 @@ import './claim.css'
 // future days), which keeps orange off the frame and the eye on the claim.
 //
 // Real strings: 5:30 PM, Tomorrow, I'll do it, You're on it, I can't anymore ("Undo" on narrow cards),
-// Evening walk, S. The history under the control is filler and bleeds.
+// Evening walk, S, and the phone's date pill. The history under the control and the phone's other tasks are skeleton.
 
 type S = { claimed: boolean; badge: boolean; done: boolean }
 
@@ -36,11 +36,11 @@ const ICONS = new URL(/* @vite-ignore */ ['..', '..', 'assets', 'icons', ''].joi
 const glyph = (name: string) => ({ ['--src' as string]: `url(${ICONS}${name}.svg)` }) as CSSProperties
 // (The other demos use Glyph from ../shared.)
 
-function Tile({ icon, size, badge, who = 'S', color }: { icon: string; size: number; badge?: boolean; who?: string; color?: string }) {
+function Tile({ icon, size, badge, who = 'S', color, skel }: { icon: string; size: number; badge?: boolean; who?: string; color?: string; skel?: boolean }) {
   const art = useColorIcon(icon)
   return (
-    <span className="cl-tile" style={{ width: size, height: size, borderRadius: size * 0.3 }}>
-      <span className="cl-art" style={{ width: size * 0.66, height: size * 0.66 }} dangerouslySetInnerHTML={{ __html: art }} />
+    <span className="cl-tile" data-skel={skel || undefined} style={{ width: size, height: size, borderRadius: size * 0.3 }}>
+      {!skel && <span className="cl-art" style={{ width: size * 0.66, height: size * 0.66 }} dangerouslySetInnerHTML={{ __html: art }} />}
       {badge !== undefined && (
         <span className="cl-who" data-on={badge || undefined} style={color ? { background: color } : undefined}>
           {who}
@@ -74,11 +74,16 @@ const HISTORY = [
 ]
 
 // Wide cards: the Activity screen on a phone beside the sheet, where everyone sees who's on what.
+// Its header is the hero phone's (pet, date pill, bell), on the day after the hero's Fri Dec 11.
+// Only the walk being claimed has words (stageshow's standard fidelity); the rest of the day is
+// skeleton, its tiles keeping the avatars of who's already on them.
+const DATE = 'Sat Dec 12'
+const MINE = 'Evening walk'
 const DAY: { icon: string; title: string; time: string; who?: [string, string] }[] = [
   { icon: 'bowl', title: 'Breakfast', time: '7:30 AM', who: ['A', 'var(--teal)'] },
   { icon: 'walk', title: 'Morning walk', time: '8:00 AM', who: ['A', 'var(--teal)'] },
   { icon: 'tree', title: 'Afternoon potty', time: '2:00 PM' },
-  { icon: 'walk', title: 'Evening walk', time: '5:30 PM' },
+  { icon: 'walk', title: MINE, time: '5:30 PM' },
   { icon: 'bowl', title: 'Dinner', time: '6:00 PM', who: ['J', 'var(--pink)'] },
   { icon: 'pill', title: 'Medication', time: '6:00 PM' },
 ]
@@ -86,15 +91,31 @@ const DAY: { icon: string; title: string; time: string; who?: [string, string] }
 function Activity({ badge }: { badge: boolean }) {
   return (
     <div className="cl-screen">
-      <div className="cl-screen__title">Tomorrow</div>
+      <div className="cl-appbar">
+        <span className="cl-glass cl-appbar__pet"><span><Glyph name="dog-fill" /></span></span>
+        <span className="cl-glass cl-appbar__date"><Glyph name="calendar-line" />{DATE}</span>
+        <span className="cl-glass cl-appbar__bell"><Glyph name="bell-line" /></span>
+      </div>
       <div className="cl-grid">
         {DAY.map((t) => {
-          const mine = t.title === 'Evening walk'
+          const mine = t.title === MINE
           return (
-            <div key={t.title} className="cl-task">
-              <Tile icon={t.icon} size={40} badge={mine ? badge : t.who ? true : undefined} who={t.who?.[0]} color={t.who?.[1]} />
-              <div className="cl-card__title">{t.title}</div>
-              <div className="cl-card__sub">{t.time}</div>
+            <div key={t.title} className="cl-task" data-skel={!mine || undefined}>
+              <div className="cl-task__top">
+                <Tile icon={t.icon} size={40} badge={mine ? badge : t.who ? true : undefined} who={t.who?.[0]} color={t.who?.[1]} skel={!mine} />
+                <Glyph name="info" className="cl-info" />
+              </div>
+              {mine ? (
+                <>
+                  <div className="cl-card__title">{t.title}</div>
+                  <div className="cl-card__sub">{t.time}</div>
+                </>
+              ) : (
+                <div className="cl-task__bars" aria-hidden>
+                  <Bar w={Math.round(t.title.length * 8)} h={10} r={5} />
+                  <Bar w={Math.round(t.time.length * 7)} h={8} r={4} />
+                </div>
+              )}
             </div>
           )
         })}
@@ -173,7 +194,7 @@ function Scene({ s, width, wide, pw }: { s: S; width: number; wide: boolean; pw:
         </div>
 
         {wide ? (
-          <Phone width={pw} className="cl-phone" wallpaper="#f6f4f1" style={{ right: -36 }}>
+          <Phone width={pw} className="cl-phone" wallpaper="#fafafb" style={{ right: -36 }}>
             <Activity badge={v.badge} />
           </Phone>
         ) : (

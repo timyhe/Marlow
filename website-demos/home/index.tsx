@@ -1,4 +1,5 @@
 import { Stage } from '../kit/stage'
+import { Bar } from '../kit/window'
 import { Phone } from '../kit/phone'
 import { Roll } from '../kit/motion/Roll'
 import { Count } from '../kit/motion/Count'
@@ -12,6 +13,7 @@ import './home.css'
 // One thing happens, once, on scroll-in: a tap on Fresh water's box fills it and draws the check, the
 // detail becomes "Done at 8:15 AM" and the count in the header rolls from 2/6 to 3/6.
 // App icons are iOS's own (website/assets/ios), labels are blank pills so the eye stays on the widget.
+// Likewise the second task is skeleton: the words are Marlow, the count and the row being ticked.
 
 type S = { done: boolean }
 
@@ -68,11 +70,12 @@ export default function HomeDemo({ width = 350, height = 342 }: { width?: number
                   <svg viewBox="0 0 24 24" aria-hidden><path pathLength="1" d="M5 12.5L9.6 17L19 7.5" /></svg>
                 </span>
               </div>
-              <div className="hm-row">
-                <span className="hm-tile"><ColorIcon name="ball" /></span>
+              {/* The next task as skeleton (stageshow's standard fidelity): only the row being ticked carries words. */}
+              <div className="hm-row hm-skel" aria-hidden>
+                <span className="hm-tile" />
                 <div className="hm-text">
-                  <b>Park time</b>
-                  <small>12:00 PM</small>
+                  <Bar w={84} h={10} r={5} />
+                  <Bar w={60} h={8} r={4} />
                 </div>
                 <span className="hm-box" />
               </div>

@@ -1,5 +1,4 @@
 import { Stage } from '../kit/stage'
-import { Bar } from '../kit/window'
 import { Roll } from '../kit/motion/Roll'
 import type { Act } from '../kit/act'
 import { useRef, useState } from 'react'
@@ -9,21 +8,40 @@ import './profile.css'
 // Step 1, "Make a profile": the species picker from the add-pet flow, then the starter routine Marlow
 // suggests for that species. Once, on scroll-in, three taps: Cat, then Rabbit, then Dog. The first rises
 // the routine in under the picker; each next one rolls its words to that species' routine. It ends on
-// Dog (the poster). The routine's rows after the first are filler, cut by the card's edge.
+// Dog (the poster). The second task peeks from under the card's edge.
 
 type S = { pet: string | null; routine: boolean; done: boolean }
 
-const ROUTINES: Record<string, { plural: string; icon: string; task: string; time: string }> = {
-  cat: { plural: 'cats', icon: 'bowl', task: 'Breakfast', time: '7:30 AM' },
-  rabbit: { plural: 'rabbits', icon: 'leaf', task: 'Fresh greens', time: '8:30 AM' },
-  dog: { plural: 'dogs', icon: 'walk', task: 'Morning walk', time: '7:00 AM' },
+type Task = { icon: string; task: string; time: string }
+// Each species' first two starter tasks; the second peeks from under the card's bottom edge.
+const ROUTINES: Record<string, [Task, Task]> = {
+  cat: [{ icon: 'bowl', task: 'Breakfast', time: '7:30 AM' }, { icon: 'litter', task: 'Scoop litter', time: '9:00 AM' }],
+  rabbit: [{ icon: 'leaf', task: 'Fresh greens', time: '8:30 AM' }, { icon: 'drop', task: 'Fresh water', time: '9:00 AM' }],
+  dog: [{ icon: 'walk', task: 'Morning walk', time: '7:00 AM' }, { icon: 'bowl', task: 'Breakfast', time: '7:30 AM' }],
   // Only tapped by visitors, after the show.
-  bird: { plural: 'birds', icon: 'drop', task: 'Fresh water', time: '8:00 AM' },
-  fish: { plural: 'fish', icon: 'bowl', task: 'Feed flakes', time: '8:00 AM' },
-  tortoise: { plural: 'tortoises', icon: 'carrot', task: 'Veggies', time: '9:00 AM' },
-  hamster: { plural: 'hamsters', icon: 'bowl', task: 'Top up food', time: '7:00 PM' },
-  lizard: { plural: 'lizards', icon: 'drop', task: 'Mist the tank', time: '8:00 AM' },
+  bird: [{ icon: 'drop', task: 'Fresh water', time: '8:00 AM' }, { icon: 'bowl', task: 'Top up seed', time: '8:30 AM' }],
+  fish: [{ icon: 'bowl', task: 'Feed flakes', time: '8:00 AM' }, { icon: 'drop', task: 'Check the water', time: '6:00 PM' }],
+  tortoise: [{ icon: 'carrot', task: 'Veggies', time: '9:00 AM' }, { icon: 'drop', task: 'Warm soak', time: '10:00 AM' }],
+  hamster: [{ icon: 'bowl', task: 'Top up food', time: '7:00 PM' }, { icon: 'drop', task: 'Fresh water', time: '7:30 PM' }],
+  lizard: [{ icon: 'drop', task: 'Mist the tank', time: '8:00 AM' }, { icon: 'bowl', task: 'Feed crickets', time: '9:00 AM' }],
 }
+const ICONS = [...new Set(Object.values(ROUTINES).flatMap((r) => r.map((t) => t.icon)))]
+
+/** One task row: its icon swaps inside the tile, its words roll to the new species'. */
+function TaskRow({ t }: { t: Task }) {
+  return (
+    <div className="pf-row">
+      <span className="pf-tile pf-tile--swap">
+        {ICONS.map((icon) => (
+          <span key={icon} className="pf-swap" data-on={icon === t.icon || undefined}><ColorIcon name={icon} /></span>
+        ))}
+      </span>
+      <b><Roll>{t.task}</Roll></b>
+      <span><Roll>{t.time}</Roll></span>
+    </div>
+  )
+}
+
 
 async function script(a: Act<S>) {
   await a.wait(700)
@@ -100,24 +118,8 @@ function Picker({ s }: { s: S }) {
         ))}
       </div>
       <div className="pf-routine" data-in={v.routine || undefined}>
-        <div className="pf-head">
-          <Glyph name="clipboard" className="pf-spark" />
-          <Roll>{`Starter routine for ${r.plural}`}</Roll>
-        </div>
-        <div className="pf-row">
-          <span className="pf-tile pf-tile--swap">
-            {[...new Set(Object.values(ROUTINES).map((x) => x.icon))].map((icon) => (
-              <span key={icon} className="pf-swap" data-on={icon === r.icon || undefined}><ColorIcon name={icon} /></span>
-            ))}
-          </span>
-          <b><Roll>{r.task}</Roll></b>
-          <span><Roll>{r.time}</Roll></span>
-        </div>
-        <div className="pf-row pf-row--filler">
-          <span className="pf-tile" />
-          <Bar w={96} h={8} r={4} />
-          <Bar w={52} h={8} r={4} style={{ marginLeft: 'auto' }} />
-        </div>
+        <TaskRow t={r[0]} />
+        <TaskRow t={r[1]} />
       </div>
     </>
   )

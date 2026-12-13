@@ -1,19 +1,70 @@
 import { useEffect, useRef, useState } from 'react'
 import { SittingDog } from 'marlow-art'
 import { Stage } from '../kit/stage'
+import { Bar } from '../kit/window'
 import type { Act } from '../kit/act'
 import { ColorIcon, Glyph } from '../shared'
 import './meet.css'
 
 // "Meet your pet": the Meet Max stack (MeetThePetView), cards bottom-aligned with the next two
 // peeking below. Once, on scroll-in, a finger throws the top card off three times, through all four
-// cards: Max, the routine, the most important stuff, and what to do if something's wrong. Then the
+// cards (CARDS): Max, the routine, the important stuff, and what to do if something's wrong. Then the
 // deck is the visitor's: drag a card left for the next, right for the one before (or tap for the
 // next); past the last it deals the deck again. The poster is the last card on top.
 // Real strings throughout (JoinAndMeet.swift's four pages).
 
 type S = { page: number; dx: number; done: boolean }
-const PAGES = 4
+
+// MARK: Content. Every word on the cards lives here; the components below only lay it out.
+
+const PET = { name: 'Max', about: 'A 3-year-old cocker spaniel and a gentle soul who greets everyone.' }
+
+type Task = { icon: string; title: string; time: string }
+type Fact = { icon: string; label: string; value: string }
+/** A card: its banner (title, color, the big faded glyph) and one of three kinds of body. */
+type Card = { title: string; band: string; mark: string } & (
+  | { kind: 'photo'; about: string }
+  | { kind: 'routine'; tasks: Task[] }
+  | { kind: 'facts'; facts: Fact[] }
+)
+
+const CARDS: Card[] = [
+  { kind: 'photo', title: `This is ${PET.name}!`, band: 'var(--orange-shade)', mark: 'paw', about: PET.about },
+  {
+    kind: 'routine', title: 'Here’s the routine', band: 'var(--blue)', mark: 'clock',
+    tasks: [
+      { icon: 'bowl', title: 'Breakfast', time: '7:30 AM' },
+      { icon: 'walk', title: 'Walk', time: '8:00 AM' },
+      { icon: 'tree', title: 'Midday potty', time: '2:00 PM' },
+      { icon: 'bowl', title: 'Dinner', time: '6:00 PM' },
+      { icon: 'tree', title: 'Bedtime potty', time: '10:00 PM' },
+    ],
+  },
+  {
+    kind: 'facts', title: 'The important stuff', band: 'var(--purple)', mark: 'star',
+    facts: [
+      { icon: 'skull', label: 'Never feed me', value: 'Grapes, raisins, chocolate' },
+      { icon: 'first-aid', label: 'Medical notes', value: 'Allergy pill with breakfast' },
+      { icon: 'paw', label: 'Watch out for', value: 'Bolts after squirrels' },
+      { icon: 'heart', label: 'Loves', value: 'Belly rubs and tennis balls' },
+    ],
+  },
+  {
+    kind: 'facts', title: 'If something’s wrong', band: 'var(--red)', mark: 'siren-fill',
+    facts: [
+      { icon: 'cross-box', label: 'Vet', value: 'Elm Street Vets' },
+      { icon: 'phone', label: 'Vet phone', value: '(555) 201-3344' },
+      { icon: 'shield-check', label: 'Vet visits', value: `Okay to treat ${PET.name}` },
+      { icon: 'siren-fill', label: 'After hours', value: 'City Animal ER, open 24/7' },
+    ],
+  },
+]
+const PAGES = CARDS.length
+/** Rows past this many are drawn as skeleton (stageshow's standard fidelity): the first ones say what the
+ *  card is for; the rest keep its size and rhythm without more words to read. */
+const REAL_ROWS = 2
+/** A bar about as wide as the words it stands in for. */
+const barW = (text: string, px: number) => Math.round(text.length * px)
 
 async function script(a: Act<S>) {
   await a.wait(900)
@@ -92,14 +143,6 @@ function Dog() {
   return <div className="mt-dog" ref={ref} />
 }
 
-const ROUTINE: [string, string, string][] = [
-  ['bowl', 'Breakfast', '7:30 AM'],
-  ['walk', 'Walk', '8:00 AM'],
-  ['tree', 'Midday potty', '2:00 PM'],
-  ['bowl', 'Dinner', '6:00 PM'],
-  ['tree', 'Bedtime potty', '10:00 PM'],
-]
-
 export default function MeetDemo({ width = 480, height = 342 }: { width?: number; height?: number }) {
   return (
     <Stage<S>
@@ -117,16 +160,54 @@ export default function MeetDemo({ width = 480, height = 342 }: { width?: number
   )
 }
 
-function Row({ icon, label, value }: { icon: string; label: string; value: string }) {
-  return (
-    <div className="mt-kv">
-      <Glyph name={icon} />
-      <div><small>{label}</small><span>{value}</span></div>
-    </div>
-  )
+/** A card's body, by kind. */
+function Body({ card }: { card: Card }) {
+  switch (card.kind) {
+    case 'photo':
+      return (
+        <div className="mt-body">
+          <div className="mt-photo"><Park /><Dog /></div>
+          <div className="mt-about">{card.about}</div>
+        </div>
+      )
+    case 'routine':
+      return (
+        <div className="mt-body">
+          {card.tasks.map((t, i) => i >= REAL_ROWS ? (
+            <div key={t.title} className="mt-row mt-skel" aria-hidden>
+              <span className="mt-tile" />
+              <Bar w={barW(t.title, 8)} h={8} r={4} />
+              <Bar w={barW(t.time, 7)} h={8} r={4} style={{ marginLeft: 'auto' }} />
+            </div>
+          ) : (
+            <div key={t.title} className="mt-row">
+              <span className="mt-tile"><ColorIcon name={t.icon} /></span>
+              <b>{t.title}</b>
+              <span>{t.time}</span>
+            </div>
+          ))}
+        </div>
+      )
+    case 'facts':
+      return (
+        <div className="mt-body mt-list">
+          {card.facts.map((f, i) => i >= REAL_ROWS ? (
+            <div key={f.label} className="mt-kv mt-skel" aria-hidden>
+              <span className="mt-blot" />
+              <div><Bar w={barW(f.label, 6)} h={7} r={3.5} /><Bar w={barW(f.value, 7.5)} h={9} r={4.5} /></div>
+            </div>
+          ) : (
+            <div key={f.label} className="mt-kv">
+              <Glyph name={f.icon} />
+              <div><small>{f.label}</small><span>{f.value}</span></div>
+            </div>
+          ))}
+        </div>
+      )
+  }
 }
 
-/** The four cards. While the script plays they follow its state; once it is done, a drag or a tap moves them. */
+/** The cards. While the script plays they follow its state; once it is done, a drag or a tap moves them. */
 function Deck({ s, width }: { s: S; width: number }) {
   const [own, setOwn] = useState<{ page: number; dx: number; held: boolean } | null>(null)
   const drag = useRef<{ x: number; id: number; moved: boolean; dx: number } | null>(null)
@@ -171,57 +252,22 @@ function Deck({ s, width }: { s: S; width: number }) {
     const depth = Math.min(i - v.page, 2)
     return { ...z, transform: `translateY(${8 * depth}px) scale(${1 - (2 * (12 + 12 * depth)) / (width - 68)})` }
   }
-  const card = (i: number, band: string) => ({
-    className: 'mt-card',
-    style: { ...style(i), ['--band' as string]: band },
-    'data-throw': i < v.page || undefined,
-    'data-held': (i === v.page && v.held) || undefined,
-    'data-target': i === v.page ? 'top' : undefined,
-  })
-
   return (
     <div className="mt-stack" data-live={live || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-      <div {...card(0, 'var(--orange-shade)')}>
-        <div className="mt-band"><span className="mt-title">This is Max!</span><Glyph name="paw" className="mt-mark" /></div>
-        <div className="mt-body">
-          <div className="mt-photo"><Park /><Dog /></div>
-          <div className="mt-about">A 3-year-old cocker spaniel and a gentle soul who greets everyone.</div>
+      {CARDS.map((card, i) => (
+        <div
+          key={card.title}
+          className="mt-card"
+          style={{ ...style(i), ['--band' as string]: card.band }}
+          data-throw={i < v.page || undefined}
+          data-held={(i === v.page && v.held) || undefined}
+          data-target={i === v.page ? 'top' : undefined}
+        >
+          <div className="mt-band"><span className="mt-title">{card.title}</span><Glyph name={card.mark} className="mt-mark" /></div>
+          <Body card={card} />
+          <div className="mt-pill">{i + 1} of {PAGES}</div>
         </div>
-        <div className="mt-pill">1 of 4</div>
-      </div>
-      <div {...card(1, 'var(--blue)')}>
-        <div className="mt-band"><span className="mt-title">Here’s the routine</span><Glyph name="clock" className="mt-mark" /></div>
-        <div className="mt-body">
-          {ROUTINE.map(([icon, title, time]) => (
-            <div key={title} className="mt-row">
-              <span className="mt-tile"><ColorIcon name={icon} /></span>
-              <b>{title}</b>
-              <span>{time}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-pill">2 of 4</div>
-      </div>
-      <div {...card(2, 'var(--purple)')}>
-        <div className="mt-band"><span className="mt-title">The most important stuff</span><Glyph name="star" className="mt-mark" /></div>
-        <div className="mt-body mt-list">
-          <Row icon="skull" label="Never feed me" value="Grapes, raisins, chocolate" />
-          <Row icon="first-aid" label="Medical notes" value="Allergy pill with breakfast" />
-          <Row icon="paw" label="Watch out for" value="Bolts after squirrels" />
-          <Row icon="heart" label="Loves" value="Belly rubs and tennis balls" />
-        </div>
-        <div className="mt-pill">3 of 4</div>
-      </div>
-      <div {...card(3, 'var(--red)')}>
-        <div className="mt-band"><span className="mt-title">If something’s wrong</span><Glyph name="siren-fill" className="mt-mark" /></div>
-        <div className="mt-body mt-list">
-          <Row icon="cross-box" label="Vet" value="Elm Street Vets" />
-          <Row icon="phone" label="Vet phone" value="(555) 201-3344" />
-          <Row icon="shield-check" label="Vet visits" value="Okay to treat Max" />
-          <Row icon="siren-fill" label="After hours" value="City Animal ER, open 24/7" />
-        </div>
-        <div className="mt-pill">4 of 4</div>
-      </div>
+      ))}
     </div>
   )
 }

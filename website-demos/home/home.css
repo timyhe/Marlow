@@ -65,6 +65,9 @@
 .mw-home .hm-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .mw-home .hm-text b { font-size: 17px; font-weight: 600; line-height: 1.25; color: var(--ink); white-space: nowrap; }
 .mw-home .hm-text small { display: flex; align-items: center; font-size: 15px; font-weight: 470; line-height: 1.3; color: var(--text-2); white-space: nowrap; }
+/* The skeleton row: the real row's height (44pt tile), gray shapes for icon and words, the box empty. */
+.mw-home .hm-skel .hm-tile { background: var(--field); box-shadow: none; }
+.mw-home .hm-skel .hm-text { gap: 9px; }
 /* The done check opens its own room before the words, which move along with it. */
 .mw-home .hm-check {
   display: grid;
