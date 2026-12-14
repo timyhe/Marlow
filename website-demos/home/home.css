@@ -24,14 +24,14 @@
   background: #fff;
   box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 8px 20px -8px rgba(122, 74, 0, 0.22);
 }
-/* The brand row: the dog and the name in orange on the widget's white, a hairline under it, 40pt. */
+/* The brand row: the wordmark in orange on the widget's white, a hairline under it, 40pt. */
 .mw-home .hm-head {
   flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
   height: 40px;
-  /* As the app (UpcomingTasksWidget.swift): the dog's drawing lines up with the tiles at 16, and the
+  /* As the app (UpcomingTasksWidget.swift): the wordmark starts at the same inset as the app's, and the
      pill ends where the boxes do, 16 plus the 5 around each box. */
   padding: 0 21px 0 15.33px;
   color: var(--orange);
@@ -39,7 +39,15 @@
   font-weight: 900;
   box-shadow: inset 0 -0.5px 0 rgba(0, 0, 0, 0.12);
 }
-.mw-home .hm-dog { width: 20px; height: 20px; }
+/* The site's wordmark (assets/wordmark.svg, 454.5 x 99.25) 16pt tall like the app's, tinted orange through a mask. */
+.mw-home .hm-wordmark {
+  flex: none;
+  width: 73.27px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: var(--src) center / contain no-repeat;
+  mask: var(--src) center / contain no-repeat;
+}
 .mw-home .hm-count {
   margin-left: auto;
   display: flex;

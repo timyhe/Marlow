@@ -704,7 +704,7 @@ h3 { color: var(--heading); font-size: 22px; font-weight: 700; letter-spacing: -
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(ellipse 560px 600px at 50% 228px, rgb(255 127 58 / 0.16) 0, rgb(255 127 58 / 0.06) 55%, rgb(255 127 58 / 0) 100%);
+  background: radial-gradient(ellipse 420px 450px at 50% 228px, rgb(255 127 58 / 0.16) 0, rgb(255 127 58 / 0.06) 55%, rgb(255 127 58 / 0) 100%);
   -webkit-mask: linear-gradient(to top, #000 78%, transparent);
   mask: linear-gradient(to top, #000 78%, transparent);
 }
@@ -722,10 +722,11 @@ h3 { color: var(--heading); font-size: 22px; font-weight: 700; letter-spacing: -
 
 /* MARK: Footer */
 
-/* White, with the final section's orange glow carrying on over the seam and all the way down behind the wordmark. */
+/* Plain white under a hairline: the final section's orange glow stops at the seam rather than seeping into it. */
 footer {
   padding-top: 32px;
-  background: radial-gradient(ellipse 600px 130% at 50% 0, rgb(255 127 58 / 0.05) 0, rgb(255 127 58 / 0.035) 60%, rgb(255 127 58 / 0) 100%), #fff;
+  background: #fff;
+  box-shadow: inset 0 0.5px 0 var(--hairline);
   overflow: hidden;
 }
 .foot { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; font-size: 15px; color: var(--text-2); font-weight: 470; }

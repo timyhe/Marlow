@@ -1,3 +1,4 @@
+import type React from 'react'
 import { Stage } from '../kit/stage'
 import { Bar } from '../kit/window'
 import { Phone } from '../kit/phone'
@@ -50,8 +51,7 @@ export default function HomeDemo({ width = 350, height = 342 }: { width?: number
         <div className="hm-screen" style={{ width: W }}>
           <div className="hm-widget">
             <div className="hm-head">
-              <Glyph name="dog-fill" className="hm-dog" />
-              <span>Marlow</span>
+              <i className="hm-wordmark" role="img" aria-label="Marlow" style={{ '--src': `url(${ASSETS}wordmark.svg)` } as React.CSSProperties} />
               <span className="hm-count">
                 <Count value={s.done ? 3 : 2} />/6
               </span>
