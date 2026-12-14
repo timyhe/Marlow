@@ -241,11 +241,11 @@ struct UpdateSentToast: View {
     }
 }
 
-/// Shown for the moment it takes to find a stored session and load it: the orange dog in the middle of the page,
+/// Shown for the moment it takes to find a stored session and load it: the orange wordmark in the middle of the page,
 /// drawn exactly as the system launch screen draws it (same image, same size, centered), so the two meet without a jump.
 private struct LaunchView: View {
     var body: some View {
-        Image("LaunchDog")
+        Image("LaunchWordmark")
             .accessibilityHidden(true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color("LaunchBackground"))

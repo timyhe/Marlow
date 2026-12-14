@@ -2,14 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The system launch screen: the orange dog in the middle of the app background colour (white, or #121214 in
+	<!-- The system launch screen: the orange wordmark in the middle of the app background colour (white, or #121214 in
 	     dark mode). LaunchView draws the same, so a cold start goes straight into it. -->
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
 		<key>UIImageName</key>
-		<string>LaunchDog</string>
+		<string>LaunchWordmark</string>
 	</dict>
 	<!-- The team prefix, so the keychain group the widget shares can be named at runtime. -->
 	<key>AppIdentifierPrefix</key>
