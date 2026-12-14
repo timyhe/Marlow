@@ -33,6 +33,26 @@ function shaded(shape, base, shade, dx, dy, defs) {
   return inside(shape, fill(shape, shade) + `<g transform="translate(${-dx} ${-dy})">${fill(shape, base)}</g>`, defs);
 }
 
+/** The tint `crescent` lays over a drawing that mixes colors (fur and white), where one shade color won't do. Matches SittingDog.swift. */
+const EDGE_TINT = "rgba(70,35,20,0.16)";
+/** The same shading over white: a warm cream, as the brown tint turns white gray. */
+const CREAM_TINT = "rgba(200,130,90,0.3)";
+/** A tint that fades in down the cheek, so the jaw's shading starts from nothing under the ear instead of ending
+ * there in a flat-topped wedge. Head coordinates: clear at y 13.3 (the ear tips), full by 15.6. Matches SittingDog.swift. */
+const jawFade = (rgb, a, defs) => {
+  const id = nextId("f");
+  defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="13.3" x2="0" y2="15.6"><stop offset="0" stop-color="rgb(${rgb})" stop-opacity="0"/><stop offset="1" stop-color="rgb(${rgb})" stop-opacity="${a}"/></linearGradient>`);
+  return `url(#${id})`;
+};
+
+/** The app's `edge(-dx, -dy)` laid over a drawing: `shape`'s lower-right crescent, tinted, whatever is already painted under it. */
+function crescent(shape, dx, dy, color, defs) {
+  const id = nextId("m");
+  defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><g fill="#fff">${shape}</g><g fill="#000" transform="translate(${-dx} ${-dy})">${shape}</g></mask>`);
+  // One rect through the mask, not the shape itself: where a shape's parts overlap (ears over a head) the tint would paint twice.
+  return `<g mask="url(#${id})" fill="${color}">${rect(0, 0, 24, 24)}</g>`;
+}
+
 const rot = (deg, inner, cx = 12, cy = 12) => `<g transform="rotate(${deg} ${cx} ${cy})">${inner}</g>`;
 
 const dogEye = (cx, cy) => {
@@ -326,31 +346,50 @@ const PUPIL = "#1A1416";
 /** Upright ears for `dogHead`: [outer, inner], both sides. */
 const SHIBA_EARS = ["M6.6 10.4L6.2 5.6C6.15 4.7 6.9 4.3 7.6 4.8L10.6 7.2ZM17.4 10.4L17.8 5.6C17.85 4.7 17.1 4.3 16.4 4.8L13.4 7.2Z",
   "M7 8.9L6.85 6C6.85 5.65 7.15 5.5 7.45 5.7L9.5 7.3ZM17 8.9L17.15 6C17.15 5.65 16.85 5.5 16.55 5.7L14.5 7.3Z"];
-/** A Formosan mountain dog's head: a slim skull and tapering snout, rounded at the cheeks and chin, drawn in one outline with its big ears, which stand up and flare outward. */
-const FORMOSAN_HEAD = "M12 18.9C10.9 18.9 9.9 18.6 9.2 17.9C8.2 16.9 6.9 15.2 6.5 13.4C6.2 12.1 6.3 11 6.6 10.2C5.9 8.7 5.2 6.4 5.1 4.9C5 3.9 5.7 3.4 6.6 3.9C8.1 4.8 9.6 6 10.5 6.6C11.2 6.4 12.8 6.4 13.5 6.6C14.4 6 15.9 4.8 17.4 3.9C18.3 3.4 19 3.9 18.9 4.9C18.8 6.4 18.1 8.7 17.4 10.2C17.7 11 17.8 12.1 17.5 13.4C17.1 15.2 15.8 16.9 14.8 17.9C14.1 18.6 13.1 18.9 12 18.9Z";
-// So its ears are only the inner patches.
-const FORMOSAN_EARS = ["", "M6.3 5.2C7.6 5.9 8.8 6.8 9.6 7.6C8.8 8 8 8.6 7.5 9.3C6.8 8 6.4 6.6 6.3 5.2ZM17.7 5.2C16.4 5.9 15.2 6.8 14.4 7.6C15.2 8 16 8.6 16.5 9.3C17.2 8 17.6 6.6 17.7 5.2Z"];
+/** A Formosan mountain dog's head and ears in one outline, so the ears grow out of it with no join to show. A softened
+ * hexagon, snout included: a flat forehead between the ears, each ear's outer edge one straight line from its tip down to
+ * the rounded cheek, then straight sides tapering in to a narrower, rounded snout end. (A round dome read as a skull, a
+ * V down to a narrow chin as a fox; ears drawn apart and set on the head looked tacked on.)
+ * Made from the corners [x, y, corner radius], mirrored: inner ear base (14.4, 7.2, 0.4), ear tip (17.3, 3.6, 0.9),
+ * cheek (18, 11.6, 2.6), snout end (14.2, 19.4, 1.6). Its ears are only the inner patches, drawn over it. */
+const FORMOSAN_HEAD = "M10 7.2L14 7.2Q14.4 7.2 14.65 6.89L16.74 4.3Q17.3 3.6 17.38 4.5L17.77 9.01Q18 11.6 16.86 13.94L14.9 17.96Q14.2 19.4 12.6 19.4L11.4 19.4Q9.8 19.4 9.1 17.96L7.14 13.94Q6 11.6 6.23 9.01L6.62 4.5Q6.7 3.6 7.26 4.3L9.35 6.89Q9.6 7.2 10 7.2Z";
+const FORMOSAN_EARS = ["", "M7.05 9.4L6.75 5.4C6.7 4.9 7.1 4.7 7.4 5L9.1 7.4C8.4 7.8 7.6 8.5 7.05 9.4ZM16.95 9.4L17.25 5.4C17.3 4.9 16.9 4.7 16.6 5L14.9 7.4C15.6 7.8 16.4 8.5 16.95 9.4Z"];
+/** Its lighter snout, which defines it: a bridge narrowing up between the eyes, widening below them to the head's
+ * outline (the head clips it), so the snout's lower sides are the hexagon's. */
+const FORMOSAN_MUZZLE = "M12 10.4C12.9 10.4 13.4 11.6 13.8 12.8C14.1 13.7 14.9 14.3 15.8 14.9L17 20H7L8.2 14.9C9.1 14.3 9.9 13.7 10.2 12.8C10.6 11.6 11.1 10.4 12 10.4Z";
 /** A shiba's head: a rounded diamond, widest at the cheeks. */
 const SHIBA_HEAD = "M12 6.4C14.6 6.4 16.6 7.6 17.4 9.6C18.1 11.2 19.3 12.6 19.3 14.2C19.3 16.9 15.9 19.1 12 19.1C8.1 19.1 4.7 16.9 4.7 14.2C4.7 12.6 5.9 11.2 6.6 9.6C7.4 7.6 9.4 6.4 12 6.4Z";
 
-/** The hero dog's head (the same paths as SittingDog), recolored. `upright` swaps the floppy ears for pricked ones (SHIBA_EARS, FORMOSAN_EARS) `head` gives it its own head shape `narrow` a smaller mouth and nose to fit a slim snout, and `muzzle` a lighter muzzle; `shiba` adds white cheeks and eyebrow spots. */
+/** The hero dog's head (the same paths as SittingDog), recolored. `upright` swaps the floppy ears for pricked ones (SHIBA_EARS; FORMOSAN_EARS, whose outer part is drawn in `head`) `head` gives it its own head shape, `muzzle` a lighter muzzle, `snoutDrop` moves the nose and mouth down a long snout (the nose a touch smaller, the smile reaching just inside the snout's edges), `squash` shortens a tall head to sit with the rest; `shiba` adds white cheeks and eyebrow spots. Drawn a touch smaller than the hero, with the icons' lower-right shading and a lighter mouth. */
 function dogHead(d, p) {
   const head = P(DOG.head);
-  const face = fill(P(DOG.face), p.fur) + (p.shiba
-    // A shiba has no blaze up the forehead: its lower face is white, dipping to the nose so the bridge above it stays fur.
-    ? fill(P("M3 14C5 12.6 7.4 12.5 9.2 13.2C10.3 13.6 11.2 13.9 12 14.2C12.8 13.9 13.7 13.6 14.8 13.2C16.6 12.5 19 12.6 21 14V21H3Z"), "#FFF8F0")
-    : fill(P(DOG.blaze), p.blaze ?? "#fff")) +
-    // A lighter muzzle and a faint highlight down the nose bridge give a dark snout some depth.
-    (p.muzzle ? `<g opacity="0.5">${fill(ellipse(12, 12.9, 0.85, 2), p.muzzle)}</g>` + fill(ellipse(12, 16.1, 3.3, 2.5), p.muzzle) : "");
+  // A shiba has no blaze up the forehead: its lower face is white, dipping to the nose so the bridge above it stays fur.
+  const white = p.shiba ? P("M3 14C5 12.6 7.4 12.5 9.2 13.2C10.3 13.6 11.2 13.9 12 14.2C12.8 13.9 13.7 13.6 14.8 13.2C16.6 12.5 19 12.6 21 14V21H3Z") : P(DOG.blaze);
+  const whiteColor = p.shiba ? "#FFF8F0" : p.blaze ?? "#fff";
+  // The lower-right shading every other icon has. Floppy-eared heads shade only the jaw (the whole outline would catch
+  // the notches where ears meet cheeks), fading in under the ears; heads of their own are drawn without their ears.
+  const edge = (color) => {
+    if (!p.head) color = color === EDGE_TINT ? jawFade("70,35,20", 0.16, d) : jawFade("200,130,90", 0.3, d);
+    return crescent(p.head ? P(p.head) : P(DOG.jaw), 1.2, 1.3, color, d);
+  };
+  // A lighter snout, running up between the eyes, gives a dark face some depth.
+  const muzzle = p.muzzle ? fill(P(FORMOSAN_MUZZLE), p.muzzle) : "";
+  const face = fill(P(DOG.face), p.fur) + (p.blaze
+    // A blaze in the fur color: one tint over everything.
+    ? fill(white, whiteColor) + muzzle + edge(EDGE_TINT)
+    // White is shaded cream, not with the brown tint, which turns it gray.
+    : edge(EDGE_TINT) + fill(white, whiteColor) + inside(white, edge(CREAM_TINT), d) + muzzle);
   const eye = (cx) => `<rect x="${cx - 0.6}" y="${11.85 - 0.88}" width="1.2" height="1.76" rx="0.6"/>`;
-  return `<g transform="translate(12 12.6) scale(1.28) translate(-12 -12.1)">` +
+  // At 1.12 the head is about as wide as the cat's (1.28 read a size up in a row of pets).
+  return `<g transform="translate(12 12.6) scale(1.12 ${1.12 * (p.squash ?? 1)}) translate(-12 -12.1)">` +
     (p.upright
       // Pricked ears: the floppy ears are clipped off the head and pointed ones stand up behind it.
-      ? fill(P(p.upright[0]), p.shade) + (p.upright[0] ? fill(P(p.upright[1]), p.ear) : "") +
+      ? (p.upright[0] ? fill(P(p.upright[0]), p.shade) + fill(P(p.upright[1]), p.ear) : "") +
         (p.head ? inside(P(p.head), fill(rect(0, 0, 24, 24), p.fur) + face, d) : inside(head, inside(P(DOG.face), face, d), d)) +
-        (p.upright[0] ? "" : fill(P(p.upright[1]), p.ear)) // ears drawn in the head's outline get their inner patches on top
+        // Ears drawn in the head's outline get their inner patches on top.
+        (p.upright[0] ? "" : fill(P(p.upright[1]), p.ear))
       : fill(head, p.shade) + inside(head, face, d)) +
-    `<g transform="translate(0 0.4)${p.narrow ? " translate(12 15.6) scale(0.7) translate(-12 -14.6)" : ""}">${line(DOG.mouth, p.eye, 0.42)}${fill(P(DOG.nose), p.eye)}` +
+    `<g transform="translate(0 ${0.4 + (p.snoutDrop ?? 0)})${p.snoutDrop ? " translate(12 14) scale(0.88) translate(-12 -14)" : ""}">${p.snoutDrop ? `<g transform="translate(12 14.9) scale(1) translate(-12 -14.9)">${line(DOG.mouth, p.eye, 0.32)}</g>` : line(DOG.mouth, p.eye, 0.34)}${fill(P(DOG.nose), p.eye)}` +
     (p.blaze ? fill(ellipse(11.6, 13.15, 0.55, 0.2, -8), W(0.45)) : "") + `</g>` + // a glint on the nose when there's no white blaze behind it
     (p.shiba ? fill(ellipse(9.1, 9.85, 0.85, 0.5, -10) + ellipse(14.9, 9.85, 0.85, 0.5, 10), "#FFF8F0") : "") + // and pale eyebrow spots
     fill(eye(9.3) + eye(14.7), p.eye) +
@@ -374,7 +413,7 @@ function catHead(d, p) {
 
 Object.assign(art, {
   "dog-orange": (d) => dogHead(d, { fur: DOG.fur, shade: DOG.furShade, eye: DOG.eyeBrown }),
-  "dog-black": (d) => dogHead(d, { fur: "#3E373B", shade: "#292427", blaze: "#3E373B", eye: "#0E0B0C", upright: FORMOSAN_EARS, head: FORMOSAN_HEAD, ear: "#5A3F40", narrow: true, muzzle: "#4C4549" }),
+  "dog-black": (d) => dogHead(d, { fur: "#3E373B", shade: "#292427", blaze: "#3E373B", eye: "#0E0B0C", upright: FORMOSAN_EARS, head: FORMOSAN_HEAD, ear: "#5A3F40", muzzle: "#5A5358", snoutDrop: 1.7, squash: 0.93 }),
   "dog-shiba": (d) => dogHead(d, { fur: "#EDB070", shade: "#D99857", eye: PUPIL, upright: SHIBA_EARS, head: SHIBA_HEAD, ear: "#F8E1D0", shiba: true }),
   "dog-chocolate": (d) => dogHead(d, { fur: "#8A5534", shade: "#6E4027", eye: PUPIL }),
   "cat-black": (d) => catHead(d, { fur: "#3D373B", shade: "#2A2528", stripe: null, ear: null, muzzle: "#4A4347", iris: "#6CC56A", nose: "#141012" }),
@@ -408,6 +447,8 @@ const DOG = {
   belowSmile: "M8.9 14.87C9.59 16.16 11.23 16.46 12 15.39C12.77 16.46 14.41 16.16 15.1 14.87V21H8.9Z",
   nose: "M10.84 12.95H13.16C13.68 12.95 13.93 13.51 13.59 13.86L12.56 14.63C12.26 14.85 11.74 14.85 11.44 14.63L10.41 13.86C10.06 13.51 10.32 12.95 10.84 12.95Z",
   mouth: "M12 14.96V15.6M8.9 14.87C9.59 16.16 11.23 16.460 12 15.39 12.77 16.46 14.41 16.16 15.1 14.87",
+  // The cheeks and chin, from under one ear to under the other, closed straight across: the part of the head the shading follows.
+  jaw: "M6.26 13.24C6.4 13.53 6.9 14.52 7.1 14.97C7.3 15.42 7.29 15.61 7.48 15.93C7.67 16.25 7.95 16.59 8.25 16.88C8.55 17.17 8.91 17.44 9.29 17.65C9.67 17.86 10.1 18.02 10.55 18.13C11 18.24 11.52 18.31 12 18.31C12.48 18.31 13 18.24 13.45 18.13C13.9 18.02 14.33 17.86 14.71 17.65C15.09 17.44 15.45 17.17 15.75 16.88C16.05 16.59 16.33 16.25 16.52 15.93C16.71 15.61 16.7 15.42 16.9 14.97C17.1 14.52 17.51 13.44 17.74 13.24Z",
   body: "M51.5 45C48.2 52 44.6 60 44.3 69C44.1 75 45.6 81 46 86.5C46.2 88.5 44.9 90.5 44.9 92.8C44.9 95.3 47.2 96.8 50.3 96.8C53 96.8 54.8 95.6 55.4 94.2H64.6C65.2 95.6 67 96.8 69.7 96.8C72.8 96.8 75.1 95.3 75.1 92.8C75.1 90.5 73.8 88.5 74 86.5C74.4 81 75.9 75 75.7 69C75.4 60 71.8 52 68.5 45Z",
   bib: "M52 46C54 58 54.8 66 55 74V86.5C55 89.4 57.2 90.8 60 90.8C62.8 90.8 65 89.4 65 86.5V74C65.2 66 66 58 68 46Z",
   collarPath: "M49.7 47.5C54 50.4 66 50.4 70.3 47.5C71.3 47.7 71.7 50.6 70.8 51.6C66.2 56.4 53.8 56.4 49.2 51.6C48.3 50.6 48.7 47.7 49.7 47.5Z",
@@ -464,6 +505,12 @@ function happiness(x) {
  * Pass { asleep: true } for a napping dog: eyes shut, slow breaths, a lazy tail; a tap half-wakes him.
  * `el` gets an inline SVG. Returns { setRunning(bool) } so callers can stop him offscreen.
  */
+/** A mask that shows `d`'s lower-right crescent: the shape less itself moved up and left by (dx, dy). `box` is the mask's region. */
+const edgeMask = (id, d, dx, dy, box) => {
+  const [x, y, w, h] = box.split(" ");
+  return `<mask id="${id}" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${h}"><path d="${d}" fill="#fff"/><path d="${d}" fill="#000" transform="translate(${-dx} ${-dy})"/></mask>`;
+};
+
 export function SittingDog(el, { asleep = false } = {}) {
   const ns = "http://www.w3.org/2000/svg";
   const id = nextId("dog");
@@ -475,9 +522,16 @@ export function SittingDog(el, { asleep = false } = {}) {
       <clipPath id="${id}b"><path d="${DOG.body}"/></clipPath>
       <clipPath id="${id}h"><path d="${DOG.head}"/></clipPath>
       <clipPath id="${id}s"><path d="${DOG.belowSmile}"/></clipPath>
+      <clipPath id="${id}z"><path d="${DOG.blaze}"/></clipPath>
+      <linearGradient id="${id}je" gradientUnits="userSpaceOnUse" x1="0" y1="13.3" x2="0" y2="15.6"><stop offset="0" stop-color="rgb(70,35,20)" stop-opacity="0"/><stop offset="1" stop-color="rgb(70,35,20)" stop-opacity="0.16"/></linearGradient>
+      <linearGradient id="${id}jc" gradientUnits="userSpaceOnUse" x1="0" y1="13.3" x2="0" y2="15.6"><stop offset="0" stop-color="rgb(200,130,90)" stop-opacity="0"/><stop offset="1" stop-color="rgb(200,130,90)" stop-opacity="0.3"/></linearGradient>
+      ${edgeMask(`${id}hm`, DOG.jaw, 1.2, 1.3, "0 0 24 24")}
+      ${edgeMask(`${id}bm`, DOG.body, 2.8, 3, "13 16 94 83")}
+      ${edgeMask(`${id}km`, DOG.haunches, 2.8, 3, "13 16 94 83")}
     </defs>
     <g class="tail" stroke="${DOG.furShade}" stroke-linecap="round"></g>
     <path d="${DOG.haunches}" fill="${DOG.furShade}"/>
+    <path d="${DOG.haunches}" fill="${EDGE_TINT}" mask="url(#${id}km)"/>
     <path d="${DOG.backPaws}" fill="${DOG.cream}"/>
     <g clip-path="url(#${id}bp)"><path d="${DOG.backToes}" stroke="${DOG.creamShade}" stroke-width="0.75" stroke-linecap="round" fill="none"/></g>
     <path d="${DOG.body}" fill="${DOG.fur}"/>
@@ -485,6 +539,7 @@ export function SittingDog(el, { asleep = false } = {}) {
       <path d="${DOG.bib}" fill="#fff"/>
       <path d="${DOG.frontToes}" stroke="${DOG.furShade}" stroke-width="0.75" stroke-linecap="round" fill="none"/>
     </g>
+    <path d="${DOG.body}" fill="${EDGE_TINT}" mask="url(#${id}bm)"/>
     <path d="${DOG.collarPath}" fill="${DOG.collar}"/>
     <rect x="57.7" y="51.8" width="4.6" height="3.7" rx="1.3" fill="none" stroke="${DOG.buckle}" stroke-width="1.1"/>
     <path d="M60 52.7V54.6" stroke="${DOG.buckle}" stroke-width="0.8" stroke-linecap="round"/>
@@ -493,7 +548,9 @@ export function SittingDog(el, { asleep = false } = {}) {
         <path d="${DOG.head}" fill="${DOG.furShade}"/>
         <g clip-path="url(#${id}h)">
           <path d="${DOG.face}" fill="${DOG.fur}"/>
+          <path d="${DOG.jaw}" fill="url(#${id}je)" mask="url(#${id}hm)"/>
           <path d="${DOG.blaze}" fill="#fff"/>
+          <g clip-path="url(#${id}z)"><path d="${DOG.jaw}" fill="url(#${id}jc)" mask="url(#${id}hm)"/></g>
         </g>
         <g transform="translate(0 0.4)">
           <g clip-path="url(#${id}s)">

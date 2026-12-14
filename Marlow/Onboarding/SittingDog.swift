@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The mascot sitting facing front, wagging its tail, blinking, now and then glancing about, and once in a while sticking out his tongue.
 /// Tap him and he's happy: a soft haptic, his eyes turn to upside-down U's and his tongue pops out for a moment.
-/// Drawn flat, without outlines: parts are told apart by tone (darker orange ears, haunches and tail; a white blaze,
+/// Drawn flat, without outlines, shaded on the lower right like the colored icons: parts are told apart by tone (darker orange ears, haunches and tail; a white blaze,
 /// muzzle and chest; cream back paws), with a red collar and yellow buckle under the chin. The head is the
 /// shipped `dog` icon's head. Explored in `design/mascot/tail-chase.html`
 /// (outside this repo), on a 120-unit canvas with the floor at y 96.5.
@@ -101,6 +101,26 @@ struct SittingDog: View {
     private static let frontToes = Path(svg: "M48.7 95.4V93.6M52 95.4V93.6M68 95.4V93.6M71.3 95.4V93.6")
     private static let backToes = Path(svg: "M38.6 95.5V93.4M41.9 95.5V93.2M81.4 95.5V93.4M78.1 95.5V93.2")
     private static let backPaws = Path(svg: "M36.6 96.8C35 96.8 34.1 95.6 34.3 94C34.7 91.2 37.5 89.4 41 89.4C44.6 89.4 47.6 91.5 47.6 94.6C47.6 96 46.8 96.8 45.4 96.8ZM83.4 96.8C85 96.8 85.9 95.6 85.7 94C85.3 91.2 82.5 89.4 79 89.4C75.4 89.4 72.4 91.5 72.4 94.6C72.4 96 73.2 96.8 74.6 96.8Z")
+    /// The lower-right shading the colored icons have (their `edge(-dx, -dy)`), as a tint laid over each part so it
+    /// darkens the fur (white takes a warm cream). The head's matches the website's dog heads (1.2 × 1.3 icon units); the body's
+    /// and haunches' are the same at the body's scale.
+    private static let edgeBrown = Color(red: 70 / 255, green: 35 / 255, blue: 20 / 255)
+    private static let edgeTint = edgeBrown.opacity(0.16)
+    /// The same shading over white: a warm cream, as the brown tint turns white gray. Deep enough not to match the peach page behind the dog.
+    private static let creamShadeTint = Color(red: 200 / 255, green: 130 / 255, blue: 90 / 255)
+    /// The cheeks and chin, from under one ear to under the other, closed straight across. The head is shaded along
+    /// this alone: its whole outline would catch the notches where the ears meet the cheeks.
+    private static let jaw = Path(svg: "M6.26 13.24C6.4 13.53 6.9 14.52 7.1 14.97C7.3 15.42 7.29 15.61 7.48 15.93C7.67 16.25 7.95 16.59 8.25 16.88C8.55 17.17 8.91 17.44 9.29 17.65C9.67 17.86 10.1 18.02 10.55 18.13C11 18.24 11.52 18.31 12 18.31C12.48 18.31 13 18.24 13.45 18.13C13.9 18.02 14.33 17.86 14.71 17.65C15.09 17.44 15.45 17.17 15.75 16.88C16.05 16.59 16.33 16.25 16.52 15.93C16.71 15.61 16.7 15.42 16.9 14.97C17.1 14.52 17.51 13.44 17.74 13.24Z").applying(headTransform)
+    private static let jawEdge = jaw.subtracting(jaw.offsetBy(dx: -1.2 * headScale, dy: -1.3 * headScale))
+    /// The jaw's shading fades in down the cheek, clear at the ear tips (icon y 13.3) and full by y 15.6, so it starts
+    /// from nothing under the ear instead of ending there in a flat-topped wedge.
+    private static let jawFadeStart = CGPoint(x: 12, y: 13.3).applying(headTransform)
+    private static let jawFadeEnd = CGPoint(x: 12, y: 15.6).applying(headTransform)
+    private static func jawFade(_ tint: Color) -> GraphicsContext.Shading {
+        .linearGradient(Gradient(colors: [tint.opacity(0), tint]), startPoint: jawFadeStart, endPoint: jawFadeEnd)
+    }
+    private static let bodyEdge = body.subtracting(body.offsetBy(dx: -2.8, dy: -3))
+    private static let haunchesEdge = haunches.subtracting(haunches.offsetBy(dx: -2.8, dy: -3))
     /// How thick the tail is at its root; it tapers from there to a point.
     private static let tailRootWidth = 7.2
     /// The tail at rest, as a cubic from its base: base, two control points, tip.
@@ -236,6 +256,7 @@ struct SittingDog: View {
         drawTail(in: &g, at: t)
 
         g.fill(haunches, with: .color(furShade))
+        g.fill(haunchesEdge, with: .color(edgeTint))
         g.fill(backPaws, with: .color(cream))
         // Toe lines stop short of the floor, and are clipped to their paws so no end pokes out.
         var backFeet = g
@@ -253,6 +274,7 @@ struct SittingDog: View {
         chest.clip(to: body)
         chest.fill(bib, with: .color(.white))
         chest.stroke(frontToes, with: .color(furShade), style: round(0.75))
+        g.fill(bodyEdge, with: .color(edgeTint))
         g.fill(collar, with: .color(collarRed))
         g.stroke(buckle, with: .color(buckleYellow), lineWidth: 1.1)
         g.stroke(buckleProng, with: .color(buckleYellow), style: round(0.8))
@@ -263,7 +285,11 @@ struct SittingDog: View {
         var faceContext = h
         faceContext.clip(to: head)
         faceContext.fill(face, with: .color(fur))
+        faceContext.fill(jawEdge, with: jawFade(edgeBrown.opacity(0.16)))
         faceContext.fill(blaze, with: .color(.white))
+        var blazeContext = faceContext
+        blazeContext.clip(to: blaze)
+        blazeContext.fill(jawEdge, with: jawFade(creamShadeTint.opacity(0.3)))
         // The tongue grows down out of the smile, under the mouth line.
         let lick = max(tongueOut(at: t), tapLick)
         if lick > 0.01 {
