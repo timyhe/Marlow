@@ -2,11 +2,14 @@ import { Stage } from '../kit/stage'
 import { Bar } from '../kit/window'
 import { Toggle } from '../kit/controls/Toggle'
 import type { Act } from '../kit/act'
+import { useEffect } from 'react'
 import { Glyph, useOwn } from '../shared'
+import { codesLink } from '../codes-link'
 import './codes.css'
 
 // Trust, "Codes for chosen people": the door code, hidden, and who may see it. Once, on scroll-in, a tap
-// turns Alex on; Jo stays off. The owner is always on.
+// turns Alex on; Jo stays off. The owner is always on. Alex's switch also puts the code on Alex's
+// Getting in card beside this one (codes-link.ts).
 
 type S = { alex: boolean; done: boolean }
 
@@ -41,11 +44,12 @@ export default function CodesDemo({ width = 340, height = 210 }: { width?: numbe
 function Card({ s }: { s: S }) {
   const [v, set] = useOwn({ sam: true, alex: s.alex, jo: false, shown: false })
   const flip = (k: keyof typeof v) => (s.done ? () => set((o) => ({ ...o, [k]: !o[k] })) : undefined)
+  useEffect(() => codesLink.set(v.alex), [v.alex])
   return (
     <div className="co-card" data-live={s.done || undefined}>
       <div className="co-code">
         <Glyph name="lock" className="co-lock" />
-        <b>Door code</b>
+        <b>Lockbox code</b>
         <span className="co-dots" onClick={flip('shown')}>{v.shown ? '1934' : '••••'}</span>
       </div>
       <Person initial="S" color="var(--purple)" name="Sam"><Toggle on={v.sam} className="co-toggle" onClick={flip('sam')} /></Person>

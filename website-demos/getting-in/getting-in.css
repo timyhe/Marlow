@@ -53,3 +53,45 @@
 
 /* After the show: what the visitor can tap. */
 .mw-gettingin .gi-card[data-live] .gi-eye { cursor: pointer; }
+
+/* Beside Codes: whose phone this is, in Alex's teal from the Codes card. */
+.mw-gettingin .gi-who { display: flex; align-items: center; gap: 8px; margin-bottom: -2px; font-size: 14px; font-weight: 600; line-height: 20px; color: var(--text-2); }
+.mw-gettingin .gi-initial { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--teal, #1aadb2); color: #fff; font-size: 11px; font-weight: 700; }
+
+/* The Lockbox code row opens into the card when Alex is allowed and closes when Alex isn't: the rows below
+   move with it (a small card, so the height eases), while the row itself only fades and settles in. */
+.mw-gettingin .gi-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -14px; /* takes back the card's row gap while closed */
+  transition: grid-template-rows 420ms cubic-bezier(0.25, 1, 0.5, 1), margin-top 420ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+.mw-gettingin .gi-slot[data-open] { grid-template-rows: 1fr; margin-top: 0; }
+.mw-gettingin .gi-slot__in {
+  min-height: 0;
+  overflow: hidden;
+  /* Room past the row for the eye's target and the digits' roll, taken back so the layout doesn't change. */
+  padding: 4px 0 8px;
+  margin: -4px 0 -8px;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+  transform-origin: 0 0;
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+.mw-gettingin .gi-slot[data-open] .gi-slot__in {
+  opacity: 1;
+  transform: none;
+  transition: opacity 260ms ease-out 120ms, transform 420ms cubic-bezier(0.25, 1, 0.5, 1) 120ms;
+}
+/* The lock that just arrived pops in Alex's teal, then settles to the other icons' gray. */
+.mw-gettingin .gi-card[data-paired] .gi-slot[data-open] .gi-icon { animation: gi-arrive 900ms cubic-bezier(0.25, 1, 0.5, 1) 160ms both; }
+@keyframes gi-arrive {
+  0% { scale: 0.5; color: var(--teal, #1aadb2); }
+  35% { scale: 1.15; color: var(--teal, #1aadb2); }
+  70% { scale: 1; color: var(--teal, #1aadb2); }
+  100% { scale: 1; color: var(--text-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-gettingin .gi-slot, .mw-gettingin .gi-slot__in { transition: none; }
+  .mw-gettingin .gi-card[data-paired] .gi-slot[data-open] .gi-icon { animation: none; }
+}
