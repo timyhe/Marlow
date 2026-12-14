@@ -175,7 +175,7 @@ img, svg { display: block; }
   gap: 8px;
   width: min(var(--maxw), 100% - 24px);
   margin-inline: auto;
-  padding: 8px 8px 8px 14px;
+  padding: 8px 8px 8px 18px;
   border-radius: 999px;
   /* Clear over the hero at the top; frosted, with its shadow, once the page scrolls. */
   position: relative;
