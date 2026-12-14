@@ -29,20 +29,29 @@ onScroll();
 
 // Pet names cycle in the headline, popping in (scale with opacity), never a plain fade.
 // Each name has its own pet head sticker beside it, popping in with the name.
-const names = [["Max", "dog-orange", -8], ["Milo", "cat", 7], ["Felix", "dog-shiba", -6], ["Sunny", "rabbit", 8],
-  ["Luna", "dog-black", -7], ["Juniper", "dog-chocolate", 6], ["Kiki", "cat-black", -8]];
+// pull: em to bring the name in when the head's drawing is narrower than the others (Luna and Sunny stop ~2.5 and ~1.5 units short).
+const names = [["Max", "dog-orange", -8], ["Milo", "cat", 7], ["Felix", "dog-shiba", -6], ["Sunny", "rabbit", 8, 0.08],
+  ["Luna", "dog-black", -7, 0.13], ["Juniper", "dog-chocolate", 6], ["Kiki", "cat-black", -8]];
 const petName = $("#pet-name"), petSticker = $("#pet-sticker");
+// Every head is built once and shown in turn: rebuilding the SVG and its die-cut filter on each name cost a fresh
+// filter render mid-pop. A thinner edge than the stickers round the phone: at text size 6px swamped the heads.
+let heads; // built below, once stickerSvg can run
 let nameIndex = 0;
 const showName = (pop) => {
-  const [name, head, tilt] = names[nameIndex];
+  const [name, , tilt, pull = 0] = names[nameIndex];
   petName.textContent = name;
-  petSticker.innerHTML = stickerSvg(head, 64, 3.5); // a thinner edge than the stickers round the phone: at text size 6px swamped the heads
+  heads.forEach((h, i) => { h.hidden = i !== nameIndex; });
   petSticker.style.setProperty("--r", `${tilt}deg`);
+  petSticker.style.setProperty("--pull", `${pull}em`);
   if (!pop) return;
-  for (const el of [petName, petSticker]) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+  petName.classList.remove("pop"); petSticker.classList.remove("pop");
+  void petSticker.offsetWidth; // one reflow restarts both
+  petName.classList.add("pop"); petSticker.classList.add("pop");
 };
+let heroOn = true;
+whenVisible($(".hero h1"), (on) => { heroOn = on; });
 setInterval(() => {
-  if (document.hidden || reduceMotion.matches) return;
+  if (document.hidden || !heroOn || reduceMotion.matches) return;
   nameIndex = (nameIndex + 1) % names.length;
   showName(true);
 }, 2600);
@@ -56,6 +65,8 @@ const chip = ([name, label]) => name === "dog"
   : `<span class="chip"><span class="bubble"><span data-color-icon="${name}"></span></span>${label}</span>`;
 $("#marquee").innerHTML = (pets.map(chip).join("")).repeat(2);
 $$("#marquee .bubble .i").forEach((i) => { i.style.width = i.style.height = "24px"; });
+// The marquee only runs while on screen.
+whenVisible($("#marquee"), (on) => $("#marquee").classList.toggle("off", !on));
 
 // MARK: Stickers around the hero phone: the color icons with a 6px white die-cut edge.
 // side: -1 left, 1 right. t: 0 hugs the phone, 1 is the far edge of the gutter. y: fraction of the phone's height.
@@ -77,6 +88,8 @@ function stickerSvg(name, size, edgePx = 6) {
     .replace(/<\/svg>$/, "</g></svg>");
 }
 
+petSticker.innerHTML = names.map(([, head]) => `<span class="pet-head" hidden>${stickerSvg(head, 64, 3.5)}</span>`).join("");
+heads = [...petSticker.children];
 showName(false);
 
 $("#stickers").innerHTML = stickers.map(([name, side, t, y, size, r, m]) =>

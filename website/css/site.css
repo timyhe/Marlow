@@ -178,16 +178,26 @@ img, svg { display: block; }
   padding: 8px 8px 8px 14px;
   border-radius: 999px;
   /* Clear over the hero at the top; frosted, with its shadow, once the page scrolls. */
-  background: transparent;
-  backdrop-filter: blur(0) saturate(1);
-  -webkit-backdrop-filter: blur(0) saturate(1);
-  box-shadow: 0 0 0 0.5px transparent;
-  transition: box-shadow var(--move), background-color var(--move), backdrop-filter var(--move), -webkit-backdrop-filter var(--move);
+  position: relative;
+  isolation: isolate;
 }
-.nav.scrolled .nav-bar {
-  box-shadow: var(--shadow); background: color-mix(in srgb, var(--card) 78%, transparent);
-  backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+/* The frost and its shadow live on a layer that only fades: the blur is always at full strength, so its radius never
+   animates, and with opacity 0 at the top of the page the browser skips the blur entirely. */
+.nav-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--move);
 }
+.nav.scrolled .nav-bar::before { opacity: 1; }
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 24px; letter-spacing: -0.02em; color: var(--orange); }
 .brand-dog { --src: url(../assets/icons/dog.svg); width: 28px; height: 28px; color: var(--orange); }
 .nav-links { display: flex; gap: 4px; margin-left: auto; }
@@ -402,9 +412,14 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 /* The pet head sticker beside the name: die-cut like the other stickers (a thinner edge), tilted, bigger than the letters. */
 .pet-sticker {
   /* Laid out at 0.92em so it doesn't push the headline's lines apart, drawn 1.4× that: the margins clear the overflow. */
-  display: inline-block; width: 0.92em; height: 0.92em; margin: 0 0.34em 0 0.18em; vertical-align: -0.1em;
-  transform: rotate(var(--r, 0deg)) scale(1.4); filter: var(--sticker-shadow);
+  /* --pull brings the name in beside a narrower head. */
+  display: inline-block; width: 0.92em; height: 0.92em; margin: 0 calc(0.34em - var(--pull, 0em)) 0 0.18em; vertical-align: -0.1em;
+  transform: rotate(var(--r, 0deg)) scale(1.4);
+  /* Its own layer, painted once per name: the pop only scales and fades it, so the die-cut and shadow filters aren't re-run each frame. */
+  will-change: transform, opacity;
 }
+.pet-head { display: block; width: 100%; height: 100%; filter: var(--sticker-shadow); }
+.pet-head[hidden] { display: none; }
 .pet-sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pet-sticker.pop { animation: sticker-pop var(--insert); }
 @keyframes sticker-pop { from { scale: 0.4; opacity: 0; } to { scale: 1; opacity: 1; } }
@@ -433,7 +448,7 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
   -webkit-mask: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
 }
 .marquee-track { display: flex; gap: 12px; width: max-content; animation: scroll 50s linear infinite; }
-.marquee:hover .marquee-track { animation-play-state: paused; }
+.marquee:hover .marquee-track, .marquee.off .marquee-track { animation-play-state: paused; }
 @keyframes scroll { to { transform: translateX(-50%); } }
 .chip {
   display: inline-flex;

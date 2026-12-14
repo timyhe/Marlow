@@ -515,21 +515,20 @@ export function SittingDog(el, { asleep = false } = {}) {
   const ns = "http://www.w3.org/2000/svg";
   const id = nextId("dog");
   const headT = "translate(60 37) scale(2.35) translate(-12 -12.1)";
+  // Three stacked layers, each its own compositor layer: the tail (redrawn every frame), the body (drawn once, never
+  // repainted) and the head, which turns by a CSS transform and repaints only when an eye, the tongue or a smile changes.
+  // One SVG used to repaint all of him, masks and clips included, on every frame.
+  const box = `viewBox="13 16 94 83" aria-hidden="true" style="grid-area: 1 / 1; will-change: transform"`;
+  el.style.display = "grid";
   el.innerHTML = `
-  <svg viewBox="13 16 94 83" class="dog-svg" aria-hidden="true">
+  <svg ${box} class="dog-svg dog-tail"><g class="tail" stroke="${DOG.furShade}" stroke-linecap="round"></g></svg>
+  <svg ${box} class="dog-svg dog-body">
     <defs>
       <clipPath id="${id}bp"><path d="${DOG.backPaws}"/></clipPath>
       <clipPath id="${id}b"><path d="${DOG.body}"/></clipPath>
-      <clipPath id="${id}h"><path d="${DOG.head}"/></clipPath>
-      <clipPath id="${id}s"><path d="${DOG.belowSmile}"/></clipPath>
-      <clipPath id="${id}z"><path d="${DOG.blaze}"/></clipPath>
-      <linearGradient id="${id}je" gradientUnits="userSpaceOnUse" x1="0" y1="13.3" x2="0" y2="15.6"><stop offset="0" stop-color="rgb(70,35,20)" stop-opacity="0"/><stop offset="1" stop-color="rgb(70,35,20)" stop-opacity="0.16"/></linearGradient>
-      <linearGradient id="${id}jc" gradientUnits="userSpaceOnUse" x1="0" y1="13.3" x2="0" y2="15.6"><stop offset="0" stop-color="rgb(200,130,90)" stop-opacity="0"/><stop offset="1" stop-color="rgb(200,130,90)" stop-opacity="0.3"/></linearGradient>
-      ${edgeMask(`${id}hm`, DOG.jaw, 1.2, 1.3, "0 0 24 24")}
       ${edgeMask(`${id}bm`, DOG.body, 2.8, 3, "13 16 94 83")}
       ${edgeMask(`${id}km`, DOG.haunches, 2.8, 3, "13 16 94 83")}
     </defs>
-    <g class="tail" stroke="${DOG.furShade}" stroke-linecap="round"></g>
     <path d="${DOG.haunches}" fill="${DOG.furShade}"/>
     <path d="${DOG.haunches}" fill="${EDGE_TINT}" mask="url(#${id}km)"/>
     <path d="${DOG.backPaws}" fill="${DOG.cream}"/>
@@ -543,40 +542,56 @@ export function SittingDog(el, { asleep = false } = {}) {
     <path d="${DOG.collarPath}" fill="${DOG.collar}"/>
     <rect x="57.7" y="51.8" width="4.6" height="3.7" rx="1.3" fill="none" stroke="${DOG.buckle}" stroke-width="1.1"/>
     <path d="M60 52.7V54.6" stroke="${DOG.buckle}" stroke-width="0.8" stroke-linecap="round"/>
-    <g class="turn">
-      <g transform="${headT}">
-        <path d="${DOG.head}" fill="${DOG.furShade}"/>
-        <g clip-path="url(#${id}h)">
-          <path d="${DOG.face}" fill="${DOG.fur}"/>
-          <path d="${DOG.jaw}" fill="url(#${id}je)" mask="url(#${id}hm)"/>
-          <path d="${DOG.blaze}" fill="#fff"/>
-          <g clip-path="url(#${id}z)"><path d="${DOG.jaw}" fill="url(#${id}jc)" mask="url(#${id}hm)"/></g>
-        </g>
-        <g transform="translate(0 0.4)">
-          <g clip-path="url(#${id}s)">
-            <g class="tongue" visibility="hidden">
-              <path d="${DOG.tongue}" fill="${DOG.tongueColor}"/>
-              <path d="M12 15.6V16.6" stroke="${DOG.tongueShade}" stroke-width="0.22" stroke-linecap="round"/>
-            </g>
-          </g>
-          <path d="${DOG.mouth}" fill="none" stroke="${DOG.eyeBrown}" stroke-width="0.42" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="${DOG.nose}" fill="${DOG.eyeBrown}"/>
-        </g>
-        <g class="eyes" fill="${DOG.eyeBrown}"><rect/><rect/></g>
-        <g class="happy" fill="none" stroke="${DOG.eyeBrown}" stroke-width="0.48" stroke-linecap="round"><path/><path/></g>
+  </svg>
+  <svg ${box} class="dog-svg dog-head">
+    <defs>
+      <clipPath id="${id}h"><path d="${DOG.head}"/></clipPath>
+      <clipPath id="${id}s"><path d="${DOG.belowSmile}"/></clipPath>
+      <clipPath id="${id}z"><path d="${DOG.blaze}"/></clipPath>
+      <linearGradient id="${id}je" gradientUnits="userSpaceOnUse" x1="0" y1="13.3" x2="0" y2="15.6"><stop offset="0" stop-color="rgb(70,35,20)" stop-opacity="0"/><stop offset="1" stop-color="rgb(70,35,20)" stop-opacity="0.16"/></linearGradient>
+      <linearGradient id="${id}jc" gradientUnits="userSpaceOnUse" x1="0" y1="13.3" x2="0" y2="15.6"><stop offset="0" stop-color="rgb(200,130,90)" stop-opacity="0"/><stop offset="1" stop-color="rgb(200,130,90)" stop-opacity="0.3"/></linearGradient>
+      ${edgeMask(`${id}hm`, DOG.jaw, 1.2, 1.3, "0 0 24 24")}
+    </defs>
+    <g transform="${headT}">
+      <path d="${DOG.head}" fill="${DOG.furShade}"/>
+      <g clip-path="url(#${id}h)">
+        <path d="${DOG.face}" fill="${DOG.fur}"/>
+        <path d="${DOG.jaw}" fill="url(#${id}je)" mask="url(#${id}hm)"/>
+        <path d="${DOG.blaze}" fill="#fff"/>
+        <g clip-path="url(#${id}z)"><path d="${DOG.jaw}" fill="url(#${id}jc)" mask="url(#${id}hm)"/></g>
       </g>
+      <g transform="translate(0 0.4)">
+        <g clip-path="url(#${id}s)">
+          <g class="tongue" visibility="hidden">
+            <path d="${DOG.tongue}" fill="${DOG.tongueColor}"/>
+            <path d="M12 15.6V16.6" stroke="${DOG.tongueShade}" stroke-width="0.22" stroke-linecap="round"/>
+          </g>
+        </g>
+        <path d="${DOG.mouth}" fill="none" stroke="${DOG.eyeBrown}" stroke-width="0.42" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${DOG.nose}" fill="${DOG.eyeBrown}"/>
+      </g>
+      <g class="eyes" fill="${DOG.eyeBrown}"><rect/><rect/></g>
+      <g class="happy" fill="none" stroke="${DOG.eyeBrown}" stroke-width="0.48" stroke-linecap="round"><path/><path/></g>
     </g>
   </svg>`;
 
-  const svg = el.firstElementChild;
-  const tail = svg.querySelector(".tail");
+  const svg = el.querySelector(".dog-head");
+  const tail = el.querySelector(".tail");
   const segs = [];
   for (let i = 0; i < TAIL_STEPS; i++) {
     const l = document.createElementNS(ns, "line");
     tail.appendChild(l);
     segs.push(l);
   }
-  const turn = svg.querySelector(".turn");
+  // The head turns about (60, 52) in the viewBox: 50% across, 43.4% down its box.
+  svg.style.transformOrigin = `${((60 - 13) / 94) * 100}% ${((52 - 16) / 83) * 100}%`;
+  let headTurn = "";
+  const turnHead = (dy, deg) => {
+    const t = `translate(0, ${(dy / 83) * 100}%) rotate(${deg}deg)`;
+    if (t !== headTurn) svg.style.transform = headTurn = t;
+  };
+  // Only real changes reach the head's SVG: an unchanged attribute written again can still repaint it.
+  const attr = (node, k, v) => { if (node.getAttribute(k) !== String(v)) node.setAttribute(k, v); };
   const tongue = svg.querySelector(".tongue");
   const eyes = [...svg.querySelectorAll(".eyes rect")];
   const arcs = [...svg.querySelectorAll(".happy path")];
@@ -624,15 +639,14 @@ export function SittingDog(el, { asleep = false } = {}) {
     const g = asleep ? { look: 0, gaze: [0, 0], tilt: 0 } : glance(t);
     // Asleep: the head droops a little and rises and falls with each breath.
     const breath = asleep ? Math.sin((t * 2 * Math.PI) / 3.6) : 0;
-    turn.setAttribute("transform", asleep
-      ? `translate(0 ${1.2 + 0.6 * breath * (1 - happy)}) rotate(${-4 * (1 - happy)} 60 52)`
-      : `rotate(${g.tilt * g.look} 60 52)`);
+    if (asleep) turnHead(1.2 + 0.6 * breath * (1 - happy), -4 * (1 - happy));
+    else turnHead(0, g.tilt * g.look);
 
     const lk = asleep ? 0 : Math.max(lick((t % GLANCE_LOOP) - 10.6, 1.5), tapLick);
     if (lk > 0.01) {
-      tongue.setAttribute("visibility", "visible");
-      tongue.setAttribute("transform", `translate(12 15.3) scale(${0.7 + 0.3 * lk} ${lk}) translate(-12 -15.3)`);
-    } else tongue.setAttribute("visibility", "hidden");
+      attr(tongue, "visibility", "visible");
+      attr(tongue, "transform", `translate(12 15.3) scale(${0.7 + 0.3 * lk} ${lk}) translate(-12 -15.3)`);
+    } else attr(tongue, "visibility", "hidden");
 
     const phase = (t % 3.6) - (3.6 - 0.14);
     const lid = phase > 0 ? Math.max(0.1, Math.abs(phase - 0.07) / 0.07) : 1;
@@ -643,17 +657,17 @@ export function SittingDog(el, { asleep = false } = {}) {
       if (asleep && happy < 0.5) {
         // Shut eyes: a soft downward curve.
         const a = 0.85 * r, top = ey - 0.1 * r, sag = 0.9 * r;
-        arc.setAttribute("d", `M${ex - a} ${top}C${ex - a} ${top + sag} ${ex + a} ${top + sag} ${ex + a} ${top}`);
-        eye.setAttribute("visibility", "hidden"); arc.setAttribute("visibility", "visible");
+        attr(arc, "d", `M${ex - a} ${top}C${ex - a} ${top + sag} ${ex + a} ${top + sag} ${ex + a} ${top}`);
+        attr(eye, "visibility", "hidden"); attr(arc, "visibility", "visible");
       } else if (open > 0) {
         const w = r * 1.5, h = Math.max(r * 0.25, r * 2.2 * lid * open);
-        eye.setAttribute("x", ex - w / 2); eye.setAttribute("y", ey - h / 2);
-        eye.setAttribute("width", w); eye.setAttribute("height", h); eye.setAttribute("rx", Math.min(w, h) / 2);
-        eye.setAttribute("visibility", "visible"); arc.setAttribute("visibility", "hidden");
+        attr(eye, "x", ex - w / 2); attr(eye, "y", ey - h / 2);
+        attr(eye, "width", w); attr(eye, "height", h); attr(eye, "rx", Math.min(w, h) / 2);
+        attr(eye, "visibility", "visible"); attr(arc, "visibility", "hidden");
       } else {
         const a = 0.8 * r, foot = ey + 0.6 * r, lift = 1.6 * r * arch;
-        arc.setAttribute("d", `M${ex - a} ${foot}C${ex - a} ${foot - lift} ${ex + a} ${foot - lift} ${ex + a} ${foot}`);
-        eye.setAttribute("visibility", "hidden"); arc.setAttribute("visibility", "visible");
+        attr(arc, "d", `M${ex - a} ${foot}C${ex - a} ${foot - lift} ${ex + a} ${foot - lift} ${ex + a} ${foot}`);
+        attr(eye, "visibility", "hidden"); attr(arc, "visibility", "visible");
       }
     });
     if (running) raf = requestAnimationFrame(frame);
