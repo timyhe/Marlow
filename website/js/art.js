@@ -350,9 +350,9 @@ const SHIBA_EARS = ["M6.6 10.4L6.2 5.6C6.15 4.7 6.9 4.3 7.6 4.8L10.6 7.2ZM17.4 1
  * hexagon, snout included: a flat forehead between the ears, each ear's outer edge one straight line from its tip down to
  * the rounded cheek, then straight sides tapering in to a narrower, rounded snout end. (A round dome read as a skull, a
  * V down to a narrow chin as a fox; ears drawn apart and set on the head looked tacked on.)
- * Made from the corners [x, y, corner radius], mirrored: inner ear base (14.4, 7.2, 0.4), ear tip (17.3, 3.6, 0.9),
- * cheek (18, 11.6, 2.6), snout end (14.2, 19.4, 1.6). Its ears are only the inner patches, drawn over it. */
-const FORMOSAN_HEAD = "M10 7.2L14 7.2Q14.4 7.2 14.65 6.89L16.74 4.3Q17.3 3.6 17.38 4.5L17.77 9.01Q18 11.6 16.86 13.94L14.9 17.96Q14.2 19.4 12.6 19.4L11.4 19.4Q9.8 19.4 9.1 17.96L7.14 13.94Q6 11.6 6.23 9.01L6.62 4.5Q6.7 3.6 7.26 4.3L9.35 6.89Q9.6 7.2 10 7.2Z";
+ * Made from the corners [x, y, corner radius], mirrored: inner ear base (14.4, 7.2, 0.9), ear tip (17.3, 3.6, 1.1),
+ * cheek (18, 11.6, 3.6), snout end (14.2, 19.4, 2), all well rounded. Its ears are only the inner patches, drawn over it. */
+const FORMOSAN_HEAD = "M10.5 7.2L13.5 7.2Q14.4 7.2 14.96 6.5L16.61 4.46Q17.3 3.6 17.4 4.7L17.69 8.01Q18 11.6 16.42 14.84L15.08 17.6Q14.2 19.4 12.2 19.4L11.8 19.4Q9.8 19.4 8.92 17.6L7.58 14.84Q6 11.6 6.31 8.01L6.6 4.7Q6.7 3.6 7.39 4.46L9.04 6.5Q9.6 7.2 10.5 7.2Z";
 const FORMOSAN_EARS = ["", "M7.05 9.4L6.75 5.4C6.7 4.9 7.1 4.7 7.4 5L9.1 7.4C8.4 7.8 7.6 8.5 7.05 9.4ZM16.95 9.4L17.25 5.4C17.3 4.9 16.9 4.7 16.6 5L14.9 7.4C15.6 7.8 16.4 8.5 16.95 9.4Z"];
 /** Its lighter snout, which defines it: a bridge narrowing up between the eyes, widening below them to the head's
  * outline (the head clips it), so the snout's lower sides are the hexagon's. */

@@ -399,10 +399,11 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
   transform-origin: 50% 70%;
 }
 .pet-name.pop { animation: pop var(--insert); }
-/* The pet head sticker beside the name: die-cut like the other stickers, tilted, a little bigger than the letters. */
+/* The pet head sticker beside the name: die-cut like the other stickers (a thinner edge), tilted, bigger than the letters. */
 .pet-sticker {
-  display: inline-block; width: 0.92em; height: 0.92em; margin-right: 0.16em; vertical-align: -0.1em;
-  transform: rotate(var(--r, 0deg)); filter: var(--sticker-shadow);
+  /* Laid out at 0.92em so it doesn't push the headline's lines apart, drawn 1.4× that: the margins clear the overflow. */
+  display: inline-block; width: 0.92em; height: 0.92em; margin: 0 0.34em 0 0.18em; vertical-align: -0.1em;
+  transform: rotate(var(--r, 0deg)) scale(1.4); filter: var(--sticker-shadow);
 }
 .pet-sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pet-sticker.pop { animation: sticker-pop var(--insert); }

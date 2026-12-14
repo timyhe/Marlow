@@ -36,7 +36,7 @@ let nameIndex = 0;
 const showName = (pop) => {
   const [name, head, tilt] = names[nameIndex];
   petName.textContent = name;
-  petSticker.innerHTML = stickerSvg(head, 64);
+  petSticker.innerHTML = stickerSvg(head, 64, 3.5); // a thinner edge than the stickers round the phone: at text size 6px swamped the heads
   petSticker.style.setProperty("--r", `${tilt}deg`);
   if (!pop) return;
   for (const el of [petName, petSticker]) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
@@ -67,10 +67,10 @@ const stickers = [
   ["bone", 1, 0.25, 0.05, 76, 12, 1], ["ball", 1, 0.95, 0.19, 92, -8], ["star", 1, 0.4, 0.37, 62, -14],
   ["fish", 1, 1, 0.5, 86, 6, 1], ["drop", 1, 0.3, 0.72, 68, 10, 1], ["comb", 1, 0.85, 0.84, 74, -12],
 ];
-/** A color icon as a sticker: a 6px white die-cut edge (at `size` px) around the drawing. */
+/** A color icon as a sticker: a white die-cut edge, `edgePx` wide at `size` px, around the drawing. */
 let stickerId = 0;
-function stickerSvg(name, size) {
-  const id = `st${++stickerId}`, edge = (6 * 24) / size; // 6px in the icon's 24-unit space
+function stickerSvg(name, size, edgePx = 6) {
+  const id = `st${++stickerId}`, edge = (edgePx * 24) / size; // edgePx in the icon's 24-unit space
   return colorIcon(name)
     .replace("<defs>", `<defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feMorphology in="SourceAlpha" operator="dilate" radius="${edge}"/><feGaussianBlur stdDeviation="${edge * 0.6}"/><feComponentTransfer result="d"><feFuncA type="linear" slope="24" intercept="-7"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="edge"/><feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`)
     .replace("</defs>", `</defs><g filter="url(#${id})">`)
