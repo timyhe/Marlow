@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap">
-  <link rel="stylesheet" href="css/site.css?v=58">
+  <link rel="stylesheet" href="css/site.css?v=61">
   <script type="module" src="js/site.js?v=15"></script>
   <link rel="stylesheet" href="js/demos/demos.css?v=100">
   <script type="module" src="js/demos/demos.js?v=100"></script>
@@ -223,11 +223,48 @@
 
 <footer>
   <div class="wrap foot">
-    <a class="brand press" href="#top" aria-label="Marlow home"><i class="i brand-wordmark"></i></a>
     <span>© 2026 Marlow</span>
     <nav aria-label="Legal">
       <a href="privacy.html">Privacy</a>
     </nav>
+  </div>
+  <!-- The wordmark, engraved into the page and cut off by its bottom edge. -->
+  <div class="foot-mark" aria-hidden="true">
+    <svg viewBox="-30.5 -4.25 454.5 99.25">
+      <defs>
+        <filter id="engrave" x="-5%" y="-10%" width="110%" height="130%" color-interpolation-filters="sRGB">
+          <!-- The solid shape of the letters; the fill itself is never drawn. -->
+          <feComponentTransfer in="SourceAlpha" result="shape"><feFuncA type="linear" slope="1000"/></feComponentTransfer>
+          <feComponentTransfer in="shape" result="outside"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
+          <!-- An even, faint tint over the whole shape (painting it here, not with fill, keeps overlapping letter parts from doubling up). -->
+          <feFlood flood-color="#1f1b24" flood-opacity="0.025"/>
+          <feComposite in2="shape" operator="in" result="tint"/>
+          <!-- Light from above: a soft shadow under the top lip of each cut… -->
+          <feOffset in="outside" dy="1.4" result="down"/>
+          <feGaussianBlur in="down" stdDeviation="1.2" result="soft"/>
+          <feFlood flood-color="#1f1b24" flood-opacity="0.1"/>
+          <feComposite in2="soft" operator="in"/>
+          <feComposite in2="shape" operator="in" result="shade"/>
+          <!-- …a crisp dark line right along that lip… -->
+          <feOffset in="outside" dy="0.4" result="lip"/>
+          <feFlood flood-color="#1f1b24" flood-opacity="0.1"/>
+          <feComposite in2="lip" operator="in"/>
+          <feComposite in2="shape" operator="in" result="edge"/>
+          <!-- …a fine rim on every side, so the counters of the a and o read crisply… -->
+          <feGaussianBlur in="outside" stdDeviation="0.35" result="near"/>
+          <feFlood flood-color="#1f1b24" flood-opacity="0.11"/>
+          <feComposite in2="near" operator="in"/>
+          <feComposite in2="shape" operator="in" result="rim"/>
+          <!-- …and a thin highlight where the floor meets the lower wall. -->
+          <feOffset in="outside" dy="-0.6" result="up"/>
+          <feFlood flood-color="#fff" flood-opacity="0.9"/>
+          <feComposite in2="up" operator="in"/>
+          <feComposite in2="shape" operator="in" result="shine"/>
+          <feMerge><feMergeNode in="tint"/><feMergeNode in="shine"/><feMergeNode in="shade"/><feMergeNode in="edge"/><feMergeNode in="rim"/></feMerge>
+        </filter>
+      </defs>
+      <use href="assets/wordmark.svg#mark" filter="url(#engrave)"/>
+    </svg>
   </div>
 </footer>
 
