@@ -47,14 +47,14 @@ struct UpcomingTasksView: View {
         }
     }
 
-    /// The brand row: the dog and the name in brand orange on the widget's card fill, a hairline under it.
+    /// The brand row: the wordmark in brand orange on the widget's card fill, a hairline under it.
     private var header: some View {
         HStack(spacing: 6) {
-            Image("dog-fill")
-                .font(.system(size: 18))
-            Text("Marlow")
-                // Black, like the wordmark on the website's nav.
-                .font(.marlow(.callout, .black))
+            Image("Wordmark")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 16)
+                .accessibilityLabel("Marlow")
             Spacer(minLength: 4)
             if tasks.state == .ready, tasks.totalCount > 0 {
                 // Today's progress across every pet: done out of the whole routine.

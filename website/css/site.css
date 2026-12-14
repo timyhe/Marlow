@@ -198,8 +198,9 @@ img, svg { display: block; }
   transition: opacity var(--move);
 }
 .nav.scrolled .nav-bar::before { opacity: 1; }
-.brand { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 24px; letter-spacing: -0.02em; color: var(--orange); }
-.brand-dog { --src: url(../assets/icons/dog.svg); width: 28px; height: 28px; color: var(--orange); }
+.brand { display: flex; align-items: center; color: var(--orange); }
+/* The balanced wordmark (assets/wordmark.svg, 452.5 × 99.25), tinted brand orange through the icon mask. */
+.brand-wordmark { --src: url(../assets/wordmark.svg); width: 114px; height: 25px; }
 .nav-links { display: flex; gap: 4px; margin-left: auto; }
 .nav-links a {
   padding: 8px 14px;

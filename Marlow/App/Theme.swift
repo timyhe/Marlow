@@ -176,7 +176,7 @@ extension ShapeStyle where Self == Color {
     /// (outlines, checkmarks, selected icons) and brand moments.
     /// About 2.5:1 on white, so never for text. Primary buttons put white labels on it by design (DESIGN.md › Color).
     static var marlowOrange: Color { Color(red: 1.0, green: 0.498, blue: 0.227) }
-    /// A deeper shade of brand orange, #E8642A: the mascot's ears, haunches and tail, and the welcome wordmark.
+    /// A deeper shade of brand orange, #E8642A: the mascot's ears, haunches and tail.
     /// 3.3:1 on white, so for large display text and shapes only.
     static var marlowOrangeShade: Color { Color(red: 232 / 255, green: 100 / 255, blue: 42 / 255) }
     static var marlowGreen: Color { Color(red: 0.13, green: 0.62, blue: 0.33) }

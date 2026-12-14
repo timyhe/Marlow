@@ -94,13 +94,15 @@ struct WelcomeLayout: View {
             VStack(spacing: 0) {
                 // Title and tagline sit right on top of the button.
                 VStack(spacing: 8) {
-                    // Wordmark: Black (900), 100% line height, -2% tracking.
-                    Text("Marlow")
-                        .font(.marlow(.display, .black))
-                        .tracking(MarlowTextStyle.display.size * -0.02)
-                        .lineHeight(.exact(points: AlloFont.uiFont(size: MarlowTextStyle.display.size, weight: 900).pointSize))
-                        // The orange of the dog's ears: 3.3:1 on white, enough for text this large.
-                        .foregroundStyle(Color.marlowOrangeShade)
+                    // The balanced wordmark, in brand orange like the website's nav.
+                    Image("Wordmark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: 44)
+                        .foregroundStyle(Color.marlowOrange)
+                        .accessibilityLabel("Marlow")
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, 4)
                     Text("Your pet's routine,\nshared with everyone who helps.")
                         .font(.marlowSecondary(.title3))
                         .foregroundStyle(Color.textSecondary)
