@@ -12,10 +12,15 @@
 /* A leading title, the close button at the trailing end. */
 .mw-updates .up-bar { flex: none; display: flex; align-items: center; justify-content: space-between; height: 64px; font-size: 22px; line-height: 28px; color: var(--ink); }
 .mw-updates .up-bar b { font-weight: 700; }
+/* A hairline under the title across the sheet's full width, as under the Care team card's header. */
+.mw-updates .up-bar { position: relative; }
+.mw-updates .up-bar::after { content: ""; position: absolute; left: -18px; right: -18px; bottom: 0; height: 0.5px; background: var(--hairline); }
 .mw-updates .up-close { margin-right: -4px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--field); color: var(--control-ink); }
 .mw-updates .up-close .i { width: 20px; height: 20px; }
 /* The rows scroll under the bar: the list clips them at its top edge. */
 .mw-updates .up-list { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+/* The row at the top would draw its own hairline right under the bar's; this covers it. */
+.mw-updates .up-list::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--card); z-index: 1; }
 .mw-updates .up-track { transition: transform 520ms cubic-bezier(0.25, 1, 0.5, 1); will-change: transform; }
 /* Fades in where it lands, once the rows below have started to make room. */
 .mw-updates .up-row.up-new { position: absolute; left: 0; right: 0; top: 0; visibility: hidden; opacity: 0; transform: scale(0.97); transform-origin: 50% 0; transition: opacity 260ms ease-out 140ms, transform 520ms cubic-bezier(0.25, 1, 0.5, 1), visibility 0s 140ms; }
