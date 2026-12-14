@@ -199,8 +199,8 @@ img, svg { display: block; }
 }
 .nav.scrolled .nav-bar::before { opacity: 1; }
 .brand { display: flex; align-items: center; color: var(--orange); }
-/* The balanced wordmark (assets/wordmark.svg, 452.5 × 99.25), tinted brand orange through the icon mask. */
-.brand-wordmark { --src: url(../assets/wordmark.svg); width: 114px; height: 25px; }
+/* The balanced wordmark (assets/wordmark.svg, 454.5 × 99.25), tinted brand orange through the icon mask. */
+.brand-wordmark { --src: url(../assets/wordmark.svg); width: 114.5px; height: 25px; }
 .nav-links { display: flex; gap: 4px; margin-left: auto; }
 .nav-links a {
   padding: 8px 14px;
