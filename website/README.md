@@ -9,7 +9,7 @@ css/site.css      Tokens mirror Marlow/App/Theme.swift; rules follow DESIGN.md (
 js/art.js         The sitting dog (awake or asleep) and colored icons, ported from SittingDog.swift and ColorIcons.swift
 js/site.js        Hero Activity screen (rebuilt from ActivityView.swift), stickers, demos (claim, contacts stack, door code, feed, note scan), scroll reveals, and the Safari edge-strip colors (<html>/<body> and theme-color follow the page colors at the viewport's top and bottom edges)
 assets/icons      Copied from design/icons-solid (tinted with CSS masks), plus siren-fill.svg and cross-bold.svg (the cross at the chevrons' 2.25 stroke, for close buttons) drawn for the site
-assets/fonts      AlloVariable.ttf, set at ROND 100 like the app
+assets/fonts      AlloVariable.ttf, set at ROND 75 like the app
 ```
 
 Run it locally with `python3 -m http.server 4173 --directory website` and open http://localhost:4173.

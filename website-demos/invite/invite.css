@@ -1,7 +1,7 @@
 /* Step 2: the Care team card, a row per person split by hairlines; Invite is a secondary button (control ink on field). */
 .mw-invite .ss-stage {
   --ss-font: "Allo", ui-rounded, system-ui, sans-serif;
-  font-variation-settings: "ROND" 100;
+  font-variation-settings: "ROND" 75;
   font-weight: 450;
   background: transparent;
   overflow: hidden;

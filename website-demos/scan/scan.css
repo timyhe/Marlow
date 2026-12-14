@@ -1,7 +1,7 @@
 /* The fridge note and the routine it becomes. */
 .mw-scan .ss-stage {
   --ss-font: "Allo", ui-rounded, system-ui, sans-serif;
-  font-variation-settings: "ROND" 100;
+  font-variation-settings: "ROND" 75;
   font-weight: 450;
   background: transparent;
   overflow: hidden;

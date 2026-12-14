@@ -1,7 +1,7 @@
 /* Home screen with the medium widget. Points, scaled as one piece (.hm-screen). */
 .mw-home .ss-stage {
   --ss-font: "Allo", ui-rounded, system-ui, sans-serif;
-  font-variation-settings: "ROND" 100;
+  font-variation-settings: "ROND" 75;
   font-weight: 450;
   overflow: hidden;
   /* The stage runs to the card's sides and bottom (site.css), so it takes its bottom corners. */
@@ -13,9 +13,9 @@
 .mw-home .hm-screen { display: flex; flex-direction: column; gap: 22px; margin: 10px auto 0; }
 
 .mw-home .hm-widget {
-  /* The app's Allo (fully round), not the phone's system font. */
+  /* The app's Allo (ROND 75), not the phone's system font. */
   font-family: "Allo", ui-rounded, system-ui, sans-serif;
-  font-variation-settings: "ROND" 100;
+  font-variation-settings: "ROND" 75;
   height: 158px;
   display: flex;
   flex-direction: column;

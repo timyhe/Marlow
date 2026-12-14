@@ -2,7 +2,7 @@
 
 ## Origin
 
-"Soft line": friendly, round outline icons modeled on the Family wallet app's settings icons. They replace every SF Symbol in the app. Round ends, round joins and soft corners follow Allo, which the app sets at roundness (ROND) 100. The weight sits near Allo's regular/semibold stems at row-label sizes. Candidates B (2.25 stroke) and C (duotone, body at 22%) were shown and dropped in favor of this lighter line.
+"Soft line": friendly, round outline icons modeled on the Family wallet app's settings icons. They replace every SF Symbol in the app. Round ends, round joins and soft corners follow Allo, which the app sets at roundness (ROND) 75. The weight sits near Allo's regular/semibold stems at row-label sizes. Candidates B (2.25 stroke) and C (duotone, body at 22%) were shown and dropped in favor of this lighter line.
 
 ## Rules (24-unit canvas)
 

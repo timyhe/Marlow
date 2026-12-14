@@ -20,7 +20,7 @@ enum AlloFont {
     private static let weightAxis = 0x77676874
     /// Allo's 'ROND' axis: 0 is square, 50 the default, 100 fully round.
     private static let roundnessAxis = 0x524F4E44
-    private static let roundness: CGFloat = 100
+    private static let roundness: CGFloat = 75
 
     static func register() {
         guard let url = Bundle.main.url(forResource: "AlloVariable", withExtension: "ttf") else {
