@@ -159,14 +159,19 @@ const art = {
     return s;
   },
   rabbit(d) {
-    const pink = "#F6A6B8";
-    const head = ellipse(8.8, 6.6, 2.4, 5.4, -10) + ellipse(15.2, 6.6, 2.4, 5.4, 10) + ellipse(12, 15.4, 7.4, 6.2);
-    return shaded(head, "#F2EEEA", "#CFC7BF", 1.4, 1.4, d) +
-      fill(ellipse(8.8, 6.8, 1.1, 3.8, -10) + ellipse(15.2, 6.8, 1.1, 3.8, 10), pink) +
-      `<g opacity="0.5">${fill(circle(7.6, 17, 1.3) + circle(16.4, 17, 1.3), pink)}</g>` +
-      fill(dogEye(9.35, 14.35) + dogEye(14.65, 14.35), EYE) +
-      fill(P("M11 16.2H13C13.4 16.2 13.6 16.6 13.3 16.9L12.4 17.6C12.2 17.8 11.8 17.8 11.6 17.6L10.7 16.9C10.4 16.6 10.6 16.2 11 16.2Z"), "#EF7A88") +
-      line("M12 17.7V18.6", "#B8ADA4", 0.7);
+    // A flat taupe bunny: long ears splayed outward, a domed head with full cheeks and a white muzzle.
+    // Ears and head are shaded separately, as on the cat.
+    const fur = "#A89787", shade = "#8F7F70";
+    const ears = ellipse(7.4, 6.6, 2.2, 5.6, -20) + ellipse(16.6, 6.6, 2.2, 5.6, 20);
+    const head = ellipse(12, 13.8, 5.6, 5.4) + ellipse(12, 17.3, 6.5, 3.9);
+    const muzzle = ellipse(12, 19.3, 3.5, 3.3);
+    return shaded(ears, fur, shade, 1.2, 1.2, d) +
+      fill(ellipse(7.1, 6.9, 1.1, 4.2, -20) + ellipse(16.9, 6.9, 1.1, 4.2, 20), "#F4A3A8") +
+      shaded(head, fur, shade, 1.4, 1.4, d) +
+      inside(head, shaded(muzzle, "#F4EFEA", "#DDD5CC", 1.4, 1.4, d), d) +
+      fill(dogEye(9.2, 14) + dogEye(14.8, 14), "#2A1F1A") +
+      fill(P("M11.1 15.6H12.9C13.3 15.6 13.5 16 13.2 16.3L12.4 16.9C12.2 17.1 11.8 17.1 11.6 16.9L10.8 16.3C10.5 16 10.7 15.6 11.1 15.6Z"), "#EF7A88") +
+      line("M12 17V18.2M10.5 18.7C11.3 19.1 11.8 18.9 12 18.2C12.2 18.9 12.7 19.1 13.5 18.7", "#6B5E54", 0.55);
   },
   tortoise(d) {
     const skin = "#B3BF63", sk = "#96A24A", plate = "#4A7D24";
@@ -332,8 +337,8 @@ const SHIBA_HEAD = "M12 6.4C14.6 6.4 16.6 7.6 17.4 9.6C18.1 11.2 19.3 12.6 19.3 
 function dogHead(d, p) {
   const head = P(DOG.head);
   const face = fill(P(DOG.face), p.fur) + (p.shiba
-    // A shiba has no blaze up the forehead: its whole lower face is white.
-    ? fill(P("M3 14C5 12.6 7.4 12.5 9.2 13.2C10.3 13.6 11.2 13.5 12 13.1C12.8 13.5 13.7 13.6 14.8 13.2C16.6 12.5 19 12.6 21 14V21H3Z"), "#FFF8F0")
+    // A shiba has no blaze up the forehead: its lower face is white, dipping to the nose so the bridge above it stays fur.
+    ? fill(P("M3 14C5 12.6 7.4 12.5 9.2 13.2C10.3 13.6 11.2 13.9 12 14.2C12.8 13.9 13.7 13.6 14.8 13.2C16.6 12.5 19 12.6 21 14V21H3Z"), "#FFF8F0")
     : fill(P(DOG.blaze), p.blaze ?? "#fff")) +
     // A lighter muzzle and a faint highlight down the nose bridge give a dark snout some depth.
     (p.muzzle ? `<g opacity="0.5">${fill(ellipse(12, 12.9, 0.85, 2), p.muzzle)}</g>` + fill(ellipse(12, 16.1, 3.3, 2.5), p.muzzle) : "");

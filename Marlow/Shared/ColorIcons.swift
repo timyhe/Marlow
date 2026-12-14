@@ -333,21 +333,25 @@ extension ColorIcons {
         }
     }
 
-    /// A white bunny's face with pink ears.
+    /// A flat taupe bunny: long ears splayed outward, a domed head with full cheeks and a white muzzle.
+    /// Ears and head are shaded separately, as on the cat.
     fileprivate static func rabbit(_ g: GraphicsContext) {
-        let fur = hex(0xF2EEEA), furShade = hex(0xCFC7BF), pink = hex(0xF6A6B8)
-        let ears = ellipse(8.8, 6.6, 2.4, 5.4, rotate: -10).union(ellipse(15.2, 6.6, 2.4, 5.4, rotate: 10))
-        let head = ears.union(ellipse(12, 15.4, 7.4, 6.2))
+        let fur = hex(0xA89787), furShade = hex(0x8F7F70)
+        let ears = ellipse(7.4, 6.6, 2.2, 5.6, rotate: -20).union(ellipse(16.6, 6.6, 2.2, 5.6, rotate: 20))
+        let head = ellipse(12, 13.8, 5.6, 5.4).union(ellipse(12, 17.3, 6.5, 3.9))
+        let muzzle = ellipse(12, 19.3, 3.5, 3.3).intersection(head)
+        g.fill(ears, fur)
+        g.fill(ears.edge(-1.2, -1.2), furShade)
+        g.fill(ellipse(7.1, 6.9, 1.1, 4.2, rotate: -20), hex(0xF4A3A8))
+        g.fill(ellipse(16.9, 6.9, 1.1, 4.2, rotate: 20), hex(0xF4A3A8))
         g.fill(head, fur)
         g.fill(head.edge(-1.4, -1.4), furShade)
-        g.fill(ellipse(8.8, 6.8, 1.1, 3.8, rotate: -10), pink)
-        g.fill(ellipse(15.2, 6.8, 1.1, 3.8, rotate: 10), pink)
-        g.fill(circle(7.6, 17, 1.3), pink.opacity(0.5))
-        g.fill(circle(16.4, 17, 1.3), pink.opacity(0.5))
-        g.fill(dogEye(9.35, 14.35), dogEyeBrown)
-        g.fill(dogEye(14.65, 14.35), dogEyeBrown)
-        g.fill(P("M11 16.2H13C13.4 16.2 13.6 16.6 13.3 16.9L12.4 17.6C12.2 17.8 11.8 17.8 11.6 17.6L10.7 16.9C10.4 16.6 10.6 16.2 11 16.2Z"), hex(0xEF7A88))
-        g.line(P("M12 17.7V18.6"), hex(0xB8ADA4), 0.7)
+        g.fill(muzzle, hex(0xF4EFEA))
+        g.fill(ellipse(12, 19.3, 3.5, 3.3).edge(-1.4, -1.4).intersection(head), hex(0xDDD5CC))
+        g.fill(dogEye(9.2, 14), hex(0x2A1F1A))
+        g.fill(dogEye(14.8, 14), hex(0x2A1F1A))
+        g.fill(P("M11.1 15.6H12.9C13.3 15.6 13.5 16 13.2 16.3L12.4 16.9C12.2 17.1 11.8 17.1 11.6 16.9L10.8 16.3C10.5 16 10.7 15.6 11.1 15.6Z"), hex(0xEF7A88))
+        g.line(P("M12 17V18.2M10.5 18.7C11.3 19.1 11.8 18.9 12 18.2C12.2 18.9 12.7 19.1 13.5 18.7"), hex(0x6B5E54), 0.55)
     }
 
     /// A tortoise with a plated green shell.
