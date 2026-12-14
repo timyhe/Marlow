@@ -84,6 +84,10 @@ struct RootView: View {
             if store.phase == .launching {
                 LaunchView()
                     .transition(.opacity) // design-check: allow (launch screen dissolving away, not a state change)
+            } else if store.offlineAtLaunch {
+                // Opened with no connection: the app's shape, with the offline toast's Retry on top.
+                SkeletonAppView()
+                    .transition(.identity)
             } else if let error = store.loadError, !store.hasLoaded {
                 LoadFailedView(message: error)
             } else if showsApp {
@@ -247,6 +251,181 @@ private struct LaunchView: View {
             .background(Color("LaunchBackground"))
             .ignoresSafeArea()
             .allowsHitTesting(false)
+    }
+}
+
+/// The app as it opens with nothing loaded yet, drawn like the Activity page: the glass header (pet photo,
+/// date pill, updates bell), the task cards in the chosen grid or list, and the tab bar. Gray shapes stand in
+/// for the content, and a soft shine sweeps across them together. Shown when launching offline, under the offline toast.
+private struct SkeletonAppView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { geo in
+            // One sweep across the screen, then a pause. Still under Reduce Motion.
+            TimelineView(.animation(paused: reduceMotion)) { timeline in
+                let cycle = 3.4, sweep = 2.0
+                let t = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
+                page
+                    .environment(\.skeletonShine, reduceMotion ? nil : SkeletonShine(
+                        progress: min(t / sweep, 1), screenWidth: geo.size.width))
+            }
+        }
+        .background(Color.pageBackground.ignoresSafeArea())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading")
+    }
+
+    private var page: some View {
+        VStack(spacing: 16) {
+            header
+            if store.activityLayout == .list { list } else { grid }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .bottom) { tabBar }
+    }
+
+    // MARK: Header
+
+    private let headerHeight = ActivityView.headerHeight
+
+    private var header: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 0) {
+                Bone(Circle()).frame(width: headerHeight - 8, height: headerHeight - 8)
+                    .frame(width: headerHeight, height: headerHeight)
+                    .glassEffect(.regular, in: .circle)
+                Spacer(minLength: 8)
+                HStack(spacing: 8) {
+                    Bone(RoundedRectangle(cornerRadius: 5, style: .continuous)).frame(width: 18, height: 18)
+                    Bone(Capsule()).frame(width: 84, height: 14)
+                }
+                .padding(.horizontal, 18)
+                .frame(height: headerHeight)
+                .glassEffect(.regular, in: .capsule)
+                Spacer(minLength: 8)
+                Bone(Circle()).frame(width: 20, height: 20)
+                    .frame(width: headerHeight, height: headerHeight)
+                    .glassEffect(.regular, in: .circle)
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    // MARK: Tasks
+
+    private let titleWidths: [CGFloat] = [96, 72, 110, 84, 100, 66]
+
+    /// Two to a row, like `TaskCard`: icon tile, title and time, then the Complete button.
+    private var grid: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            ForEach(0..<6, id: \.self) { i in
+                VStack(alignment: .leading, spacing: 0) {
+                    Bone(RoundedRectangle(cornerRadius: 12, style: .continuous)).frame(width: 40, height: 40)
+                    Spacer(minLength: 16)
+                    VStack(alignment: .leading, spacing: 7) {
+                        Bone(Capsule()).frame(width: titleWidths[i], height: 14)
+                        Bone(Capsule()).frame(width: 56, height: 12)
+                    }
+                    Spacer(minLength: 14)
+                    Bone(Capsule()).frame(height: 44)
+                }
+                .outlinedCard(padding: 12, radius: 24)
+            }
+        }
+    }
+
+    /// One card of rows, like `TaskRow`: icon tile, title and time, and the checkbox.
+    private var list: some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return VStack(spacing: 0) {
+            ForEach(0..<6, id: \.self) { i in
+                if i > 0 { Hairline() }
+                HStack(spacing: 16) {
+                    Bone(RoundedRectangle(cornerRadius: 13, style: .continuous)).frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 7) {
+                        Bone(Capsule()).frame(width: titleWidths[i] + 30, height: 15)
+                        Bone(Capsule()).frame(width: 60, height: 12)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Bone(Circle()).frame(width: 28, height: 28).frame(width: 44, height: 44)
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 8)
+                .padding(.vertical, 16)
+            }
+        }
+        .background(Color.cardFill, in: shape)
+        .layeredShadow(shape)
+    }
+
+    // MARK: Tab bar
+
+    private var tabBar: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                HStack(spacing: 0) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Bone(Circle()).frame(width: 24, height: 24).frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(height: TabBarMetrics.height)
+                .glassEffect(.regular, in: .capsule)
+                if store.showTabActionButton {
+                    Bone(Circle()).frame(width: 24, height: 24)
+                        .frame(width: TabBarMetrics.height, height: TabBarMetrics.height)
+                        .glassEffect(.regular, in: .circle)
+                }
+            }
+        }
+        .padding(.horizontal, TabBarMetrics.inset)
+        .padding(.bottom, TabBarMetrics.inset)
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+}
+
+/// Where the skeleton's shine is in its sweep, shared by every shape so it crosses them as one.
+private struct SkeletonShine: Equatable {
+    /// 0 when the band is just off the left edge, 1 just off the right.
+    var progress: Double
+    var screenWidth: CGFloat
+}
+
+private extension EnvironmentValues {
+    @Entry var skeletonShine: SkeletonShine? = nil
+}
+
+/// A gray placeholder shape. The shine is a band placed by the shape's position on screen, so it sweeps
+/// across all of them together; it leans, so shapes lower down catch it a moment later.
+private struct Bone<S: Shape>: View {
+    @Environment(\.skeletonShine) private var shine
+    let shape: S
+    init(_ shape: S) { self.shape = shape }
+
+    private let band: CGFloat = 180
+    private let lean: CGFloat = 0.35
+
+    var body: some View {
+        shape.fill(Color.fieldFill)
+            .overlay {
+                if let shine {
+                    GeometryReader { geo in
+                        let frame = geo.frame(in: .global)
+                        let travel = shine.screenWidth + band * 2 + 900 * lean
+                        let center = -band + travel * shine.progress - frame.minY * lean
+                        LinearGradient( // design-check: allow (skeleton shine is a glow effect)
+                            colors: [Color.cardFill.opacity(0), Color.cardFill.opacity(0.75), Color.cardFill.opacity(0)],
+                            startPoint: .leading, endPoint: .trailing)
+                        .frame(width: band, height: geo.size.height)
+                        .offset(x: center - band / 2 - frame.minX)
+                    }
+                    .clipShape(shape)
+                    .allowsHitTesting(false)
+                }
+            }
     }
 }
 

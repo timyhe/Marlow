@@ -24,6 +24,9 @@ final class AppStore {
     private(set) var accountPhone: String?
     /// Set when the first load after signing in failed, so the app can offer to retry.
     private(set) var loadError: String?
+    /// The load at launch failed for want of a connection. The app opens anyway, as a skeleton under the
+    /// offline toast, and fills in once a retry gets through.
+    private(set) var offlineAtLaunch = false
 
     // MARK: Data
 
@@ -225,10 +228,25 @@ final class AppStore {
                 guard phone != accountPhone else { continue }   // a token refresh
                 accountPhone = phone
                 startFollowingChanges()
+                let launching = phase == .launching
                 await reload()
-                if phase == .launching {
-                    // A stored session: open where they left off.
-                    finishedOnboarding = canSkipOnboarding
+                if launching {
+                    // Offline at launch: stay on the launch screen and try a few more times, a little
+                    // longer apart each time, before opening to the skeleton.
+                    for delay in Self.launchRetryDelays where !hasLoaded && lastLoadWasOffline {
+                        try? await Task.sleep(for: delay)
+                        guard accountPhone == phone else { break }
+                        loadError = nil
+                        await reload()
+                    }
+                    // A stored session: open where they left off. Offline, there's nothing to know that
+                    // from yet, so the first load that gets through decides.
+                    if hasLoaded {
+                        finishedOnboarding = canSkipOnboarding
+                    } else if loadError != nil, lastLoadWasOffline {
+                        offlineAtLaunch = true
+                        loadError = nil
+                    }
                 }
                 phase = .signedIn
             } else {
@@ -293,6 +311,7 @@ final class AppStore {
         refreshWidget()
         hasLoaded = false
         loadError = nil
+        offlineAtLaunch = false
         finishedOnboarding = false
         meetPetID = nil
         newlyAddedPetID = nil
@@ -310,6 +329,12 @@ final class AppStore {
     /// Writes waiting on the database. A load that finishes meanwhile is set aside, since it may
     /// not include them yet; the last write to finish loads again.
     private var pendingWrites = 0
+    /// Waits between the extra tries at launch before giving up and opening offline: about 4.5s in all.
+    private static let launchRetryDelays: [Duration] = [.seconds(1), .seconds(1.5), .seconds(2)]
+
+    /// Whether the last load failed, and whether for want of a connection.
+    private var lastLoadFailed = false
+    private var lastLoadWasOffline = false
 
     private func startFollowingChanges() {
         changesTask?.cancel()
@@ -334,12 +359,23 @@ final class AppStore {
             reloadAgain = false
             do {
                 let since = LocalDate(Date().adding(days: -60), in: .current)
+                #if DEBUG
+                // UI tests (and checking the offline launch by hand) fake a phone with no connection.
+                if ProcessInfo.processInfo.arguments.contains("-uiTestOffline") { throw BackendError(code: "offline") }
+                #endif
                 let snapshot = try await self.backend.snapshot(occurrencesSince: since)
                 guard accountPhone != nil else { return }
                 if pendingWrites == 0 { apply(snapshot) }
                 loadError = nil
+                lastLoadFailed = false
+                if offlineAtLaunch, hasLoaded {
+                    finishedOnboarding = canSkipOnboarding
+                    offlineAtLaunch = false
+                }
             } catch {
-                if !hasLoaded { loadError = error.localizedDescription }
+                lastLoadFailed = true
+                lastLoadWasOffline = (error as? BackendError)?.code == "offline"
+                if !hasLoaded, !offlineAtLaunch { loadError = error.localizedDescription }
             }
         }
     }
@@ -354,6 +390,15 @@ final class AppStore {
     func retryLoad() {
         loadError = nil
         Task { await reload() }
+    }
+
+    /// The offline toast's Retry: listen again and load. Returns once the load is done; true if it got through.
+    func retryConnection() async -> Bool {
+        guard isSignedIn else { return false }
+        loadError = nil
+        startFollowingChanges()
+        await reload()
+        return hasLoaded && loadError == nil && !offlineAtLaunch && !lastLoadFailed
     }
 
     private func apply(_ s: Backend.Snapshot) {
