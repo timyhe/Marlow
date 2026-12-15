@@ -966,14 +966,14 @@ struct MenuRow<Value: Hashable, Options: View>: View {
 }
 
 /// The app's divider: a 0.5pt line in the system separator color (thinner than `Divider`).
-/// It's snapped to whole device pixels and uses the card outline's tint, so it stays crisp and
-/// visible on white instead of blurring into a faint antialiased line.
+/// It's snapped to whole device pixels so it stays crisp instead of blurring into an antialiased
+/// line, and is a touch lighter than the card outline so rows inside a card don't compete with its edge.
 struct Hairline: View {
     @Environment(\.displayScale) private var scale
     @Environment(\.colorScheme) private var colorScheme
     var body: some View {
         Rectangle()
-            .fill(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.1))
+            .fill(colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.08))
             .frame(height: Hairline.width(scale))
     }
 
