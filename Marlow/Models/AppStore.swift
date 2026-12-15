@@ -116,6 +116,7 @@ final class AppStore {
     init() {
         selectedPetID = UserDefaults.standard.string(forKey: Self.selectedPetKey).flatMap(PetID.init(uuidString:))
         Task { await followAccount() }
+        Task { await limitLaunchWait() }
     }
 
     // MARK: Derived
@@ -231,21 +232,12 @@ final class AppStore {
                 let launching = phase == .launching
                 await reload()
                 if launching {
-                    // Offline at launch: stay on the launch screen and try a few more times, a little
-                    // longer apart each time, before opening to the skeleton.
-                    for delay in Self.launchRetryDelays where !hasLoaded && lastLoadWasOffline {
-                        try? await Task.sleep(for: delay)
-                        guard accountPhone == phone else { break }
-                        loadError = nil
-                        await reload()
-                    }
                     // A stored session: open where they left off. Offline, there's nothing to know that
                     // from yet, so the first load that gets through decides.
                     if hasLoaded {
                         finishedOnboarding = canSkipOnboarding
                     } else if loadError != nil, lastLoadWasOffline {
-                        offlineAtLaunch = true
-                        loadError = nil
+                        openOffline()
                     }
                 }
                 phase = .signedIn
@@ -312,6 +304,8 @@ final class AppStore {
         hasLoaded = false
         loadError = nil
         offlineAtLaunch = false
+        backoffTask?.cancel()
+        backoffTask = nil
         finishedOnboarding = false
         meetPetID = nil
         newlyAddedPetID = nil
@@ -329,8 +323,14 @@ final class AppStore {
     /// Writes waiting on the database. A load that finishes meanwhile is set aside, since it may
     /// not include them yet; the last write to finish loads again.
     private var pendingWrites = 0
-    /// Waits between the extra tries at launch before giving up and opening offline: about 4.5s in all.
-    private static let launchRetryDelays: [Duration] = [.seconds(1), .seconds(1.5), .seconds(2)]
+    /// The longest launch waits on the network before opening to the skeleton. The load keeps going
+    /// behind it and fills the app in if it gets through.
+    private static let launchBudget: Duration = .seconds(2)
+    /// Tries behind the skeleton back off: 2s, 4s, 8s, 16s, then every 30s, each give or take a fifth so
+    /// many phones coming back at once don't all hit the server together.
+    private static let retryFirstDelay = 2.0
+    private static let retryMaxDelay = 30.0
+    private var backoffTask: Task<Void, Never>?
 
     /// Whether the last load failed, and whether for want of a connection.
     private var lastLoadFailed = false
@@ -377,6 +377,53 @@ final class AppStore {
                 lastLoadWasOffline = (error as? BackendError)?.code == "offline"
                 if !hasLoaded, !offlineAtLaunch { loadError = error.localizedDescription }
             }
+        }
+    }
+
+    /// Launch never holds the launch screen long for the network. With no network at all it opens to the
+    /// skeleton at once, since waiting can't help; on a connection that's there but not working, it gives
+    /// the first load `launchBudget`. Only for a stored session: signed out, there's nothing to load.
+    private func limitLaunchWait() async {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTestSignedOut") { return }
+        #endif
+        let clock = ContinuousClock()
+        let start = clock.now
+        // The first path arrives within a moment of starting.
+        while !Connectivity.shared.hasPath, clock.now - start < .milliseconds(300) {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        if Connectivity.shared.hasPath, !Connectivity.shared.isOnline {
+            openOffline()
+            return
+        }
+        try? await Task.sleep(until: start + Self.launchBudget)
+        openOffline()
+    }
+
+    /// Opens to the skeleton under the offline toast, if still launching with a stored session, and keeps
+    /// trying behind it.
+    private func openOffline() {
+        guard phase == .launching || offlineAtLaunch, backend.isSignedIn else { return }
+        offlineAtLaunch = true
+        loadError = nil
+        phase = .signedIn
+        startBackoff()
+    }
+
+    /// Tries again and again while the app is open offline, further apart each time. With no network at all
+    /// it skips the try: the offline toast tries the moment the network comes back.
+    private func startBackoff() {
+        guard backoffTask == nil else { return }
+        backoffTask = Task { [weak self] in
+            var delay = Self.retryFirstDelay
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(delay * Double.random(in: 0.8...1.2)))
+                guard let self, !Task.isCancelled, self.offlineAtLaunch else { break }
+                if Connectivity.shared.isOnline { await self.reload() }
+                delay = min(delay * 2, Self.retryMaxDelay)
+            }
+            self?.backoffTask = nil
         }
     }
 

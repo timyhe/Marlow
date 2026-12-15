@@ -23,9 +23,19 @@ final class Backend: Sendable {
             // The widget refreshes only when a request needs it, never on a timer of its own.
             auth: .init(storage: SessionStorage(),
                         autoRefreshToken: !Bundle.main.bundlePath.hasSuffix(".appex"),
-                        emitLocalSessionAsInitialSession: true)
+                        emitLocalSessionAsInitialSession: true),
+            // A request that gets no data for 15s fails, rather than after URLSession's default 60s, so
+            // a connection that's there but not working doesn't hold up the tries behind the skeleton.
+            // It counts silence, not total time: a long upload that keeps moving is fine.
+            global: .init(session: Backend.session)
         )
     )
+
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 15
+        return URLSession(configuration: configuration)
+    }()
 
     private var photos: StorageFileApi { client.storage.from("photos") }
 

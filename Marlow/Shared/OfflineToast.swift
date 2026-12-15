@@ -1,17 +1,25 @@
 import Network
 import SwiftUI
 
-/// Whether the phone has a usable network path, from `NWPathMonitor`. Starts out online so launch doesn't flash
-/// the toast before the first path arrives.
+/// Whether the phone has a usable network path, from `NWPathMonitor`. One for the app: the store reads it at
+/// launch, the offline toast shows it. Starts out online so launch doesn't flash the toast before the first
+/// path arrives, which takes a moment after starting.
 @MainActor @Observable
 final class Connectivity {
+    static let shared = Connectivity()
+
     private(set) var isOnline = true
+    /// The first path has arrived, so `isOnline` is real rather than the starting guess.
+    private(set) var hasPath = false
     private let monitor = NWPathMonitor()
 
-    init() {
+    private init() {
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
-            Task { @MainActor in self?.isOnline = online }
+            Task { @MainActor in
+                self?.isOnline = online
+                self?.hasPath = true
+            }
         }
         monitor.start(queue: DispatchQueue(label: "marlow.connectivity"))
     }
@@ -25,7 +33,7 @@ final class Connectivity {
 struct OfflineToast: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppStore.self) private var store
-    @State private var connectivity = Connectivity()
+    private let connectivity = Connectivity.shared
     /// Retry was tapped and its load is running.
     @State private var retrying = false
     @State private var shown = false
@@ -97,8 +105,8 @@ struct OfflineToast: View {
         }
     }
 
-    /// Never over the launch screen: launching offline keeps trying there first, and only opens (to the
-    /// skeleton, with this toast) once those tries have failed.
+    /// Never over the launch screen, which is only up for a moment: launching offline opens to the skeleton,
+    /// and the toast shows there.
     private var isOffline: Bool {
         store.phase != .launching && (!connectivity.isOnline || store.offlineAtLaunch)
     }
