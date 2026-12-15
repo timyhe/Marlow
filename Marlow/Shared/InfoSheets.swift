@@ -144,7 +144,7 @@ struct EmergencySheet: View {
                 if !pet.mustNotEat.isEmpty {
                     InfoCard(title: "Must not eat") {
                         FlowLayout {
-                            ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle", fillOpacity: 1, fill: .redTintFill) }
+                            ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, symbol: "cross-circle", fillOpacity: 1, fill: .redTintFill, cornerRadius: 14) }
                         }
                     }
                 }

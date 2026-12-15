@@ -22,7 +22,7 @@ struct PetProfileView: View {
                     header(pet)
 
                     if !pet.notes.isEmpty {
-                        InfoCard(title: "") {
+                        InfoCard(title: "", divided: true) {
                             ForEach(Array(pet.notes.enumerated()), id: \.offset) { _, note in
                                 KeyValueRow(symbol: "info", label: note.title, value: note.body)
                             }
@@ -31,36 +31,35 @@ struct PetProfileView: View {
 
                     if !pet.mustNotEat.isEmpty {
                         InfoCard(title: "") {
-                            // Laid out like KeyValueRow: the skull in the same icon column as the
-                            // vet rows' icons, and the label and tags lined up with their text.
+                            // The title row is laid out like KeyValueRow: the skull in the same icon
+                            // column as the vet rows' icons. The tags run full width below a hairline.
                             HStack(alignment: .top, spacing: InfoCardMetrics.gap) {
                                 Image("skull")
                                     .font(.system(size: 17, weight: .semibold))
                                     .foregroundStyle(Color.textSecondary)
                                     .frame(width: InfoCardMetrics.iconColumn, height: 22)
                                     .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text("\(pet.name) can't eat...")
-                                        .font(.marlow(.callout, .semibold))  // Same as the Vet / Vet phone labels.
-                                        .foregroundStyle(Color.textSecondary)
-                                    FlowLayout {
-                                        ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, fillOpacity: 1, fill: .redTintFill) }
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                Text("\(pet.name) can't eat...")
+                                    .font(.marlow(.callout, .semibold))  // Same as the Vet / Vet phone labels.
+                                    .foregroundStyle(Color.textSecondary)
+                                    .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                            }
+                            Hairline().padding(.vertical, 4)
+                            FlowLayout {
+                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, fillOpacity: 1, fill: .redTintFill, cornerRadius: 14) }
                             }
                         }
                     }
 
                     // Only there for people allowed to see it.
                     if let home = store.homes[pet.id], !home.isEmpty {
-                        InfoCard(title: "") {
+                        InfoCard(title: "", divided: true) {
                             HomeAccessRows(home: home)
                         }
                     }
 
                     if hasVetInfo(pet) || pet.vetPermission != nil {
-                        InfoCard(title: "") {
+                        InfoCard(title: "", divided: true) {
                             if !pet.vetClinic.isEmpty {
                                 KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
                             }
@@ -285,7 +284,8 @@ struct PetProfileView: View {
                 .disabled(!canOpen)
             }
             if store.isOwner {
-                Hairline()
+                // 4pt more room each side, like the other profile cards' dividers.
+                Hairline().padding(.vertical, 4)
                 Button { showInvite = true } label: {
                     HStack(spacing: InfoCardMetrics.gap) {
                         AddRowIcon()
@@ -532,8 +532,13 @@ struct EditPetSheet: View {
         @Binding var notes: [EditableNote]
         @Binding var home: HomeAccess
         @State private var newAvoid = ""
+        /// The note whose title field has the keyboard; set when Add note makes one.
+        @FocusState private var focusedNote: UUID?
+        /// A just-added note to bring into view again once the keyboard is up and the visible area has shrunk.
+        @State private var revealNote: UUID?
 
         var body: some View {
+            ScrollViewReader { scroller in
             SheetForm {
                 switch page {
                 case .about:
@@ -543,6 +548,7 @@ struct EditPetSheet: View {
                                 HStack(spacing: 8) {
                                     TextField("Title", text: $note.title)
                                         .font(.marlow(.callout, .semibold))
+                                        .focused($focusedNote, equals: note.id)
                                         .fieldStyle()
                                     Button {
                                         withAnimation(.marlowMoveOrFade) { notes.removeAll { $0.id == note.id } }
@@ -559,10 +565,18 @@ struct EditPetSheet: View {
                                     .fieldStyle()
                             }
                             .padding(.bottom, 6)
+                            .id(note.id)
                             .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
                         }
                         Button {
-                            withAnimation(.marlowMoveOrFade) { notes.append(EditableNote(title: "", body: "")) }
+                            let note = EditableNote(title: "", body: "")
+                            withAnimation(.marlowMoveOrFade) { notes.append(note) }
+                            // Next run loop, once the new field exists: give it the keyboard and bring it into view.
+                            Task { @MainActor in
+                                focusedNote = note.id
+                                revealNote = note.id
+                                withAnimation(.marlowMoveOrFade) { scroller.scrollTo(note.id, anchor: .bottom) }
+                            }
                         } label: {
                             Label("Add note", image: "plus")
                                 .font(.marlow(.callout, .semibold))
@@ -586,13 +600,8 @@ struct EditPetSheet: View {
                                 .disabled(newAvoid.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                         if !draft.mustNotEat.isEmpty {
-                            FlowLayout {
-                                ForEach(draft.mustNotEat, id: \.self) { item in
-                                    avoidPill(item)
-                                        .transition(.scale(scale: 0.6).combined(with: .opacity))
-                                }
-                            }
-                            .padding(.top, 6)
+                            avoidList
+                                .padding(.top, 6)
                         }
                     }
                 case .gettingIn:
@@ -616,29 +625,55 @@ struct EditPetSheet: View {
                     EmergencyContactsFields(contacts: $draft.contacts)
                 }
             }
+            // The first scroll runs before the keyboard rises; once it's up, scroll again so the
+            // whole new note sits just above it.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                guard let id = revealNote else { return }
+                revealNote = nil
+                withAnimation(.marlowMoveOrFade) { scroller.scrollTo(id, anchor: .bottom) }
+            }
+            }
         }
 
-        /// A food as a red pill, with a circled x tucked into its right end that removes it.
-        private func avoidPill(_ item: String) -> some View {
-            Button {
-                withAnimation(.marlowMoveOrFade) { draft.mustNotEat.removeAll { $0 == item } }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(item).font(.marlow(.subhead, .semibold))
-                    Image("cross-circle").font(.system(size: 22))
+        /// The foods as a list card like the breed list: hairlines edge to edge between rows,
+        /// each food with a red trash can on the right that removes it.
+        private var avoidList: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(draft.mustNotEat.enumerated()), id: \.element) { index, item in
+                    VStack(spacing: 0) {
+                        if index > 0 { Hairline() }
+                        avoidRow(item)
+                    }
+                    .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
                 }
-                .foregroundStyle(Color.dangerText)
-                // The right inset matches the top and bottom (less the glyph's own bearing),
-                // so the round x sits concentric with the pill's end.
-                .padding(.leading, 14)
-                .padding(.trailing, 6)
-                .padding(.vertical, 7)
-                .background(Color.dangerText.opacity(0.14), in: Capsule())
-                .overlay { Capsule().strokeBorder(Color.dangerText, lineWidth: 1.5) }
-                .contentShape(Capsule())
             }
-            .buttonStyle(CardPressStyle())
-            .accessibilityLabel("Remove \(item)")
+            // 4pt above the first row and below the last, like the breed list.
+            .padding(.vertical, 4)
+            .card(padding: 0)
+        }
+
+        private func avoidRow(_ item: String) -> some View {
+            HStack(spacing: 8) {
+                Text(item).font(.marlow(.body, .semibold))
+                Spacer(minLength: 8)
+                Button {
+                    withAnimation(.marlowMoveOrFade) { draft.mustNotEat.removeAll { $0 == item } }
+                } label: {
+                    Image("trash")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Color.dangerText)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Remove \(item)")
+                // The 44pt target reaches past the row's padding instead of making the row taller.
+                .padding(.vertical, -8)
+                .padding(.trailing, -11)
+            }
+            .frame(minHeight: 28)
+            .padding(.vertical, 13)
+            .padding(.horizontal, 18)
         }
 
         private func addAvoid() {

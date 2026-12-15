@@ -535,6 +535,8 @@ struct Tag: View {
     /// The icon's and capsule's color when they differ from the text's.
     var iconColor: Color? = nil
     var fill: Color? = nil
+    /// A rounded rectangle with this corner radius instead of a capsule.
+    var cornerRadius: CGFloat? = nil
 
     var body: some View {
         HStack(spacing: 4) {
@@ -548,7 +550,9 @@ struct Tag: View {
         .padding(.leading, symbol == nil ? 12 : 6.5)
         .padding(.trailing, 12)
         .padding(.vertical, 7)
-        .background((fill ?? color).opacity(fillOpacity), in: Capsule())
+        // A radius far past half the height draws the capsule.
+        .background((fill ?? color).opacity(fillOpacity),
+                    in: RoundedRectangle(cornerRadius: cornerRadius ?? 999, style: .continuous))
     }
 }
 
@@ -561,10 +565,10 @@ struct StatusBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.marlow(.caption))
+            .font(.marlow(.footnote, .semibold))
             .foregroundStyle(textColor)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
             .background(tint.opacity(0.12), in: Capsule())
     }
 }
@@ -621,12 +625,15 @@ struct AddRowIcon: View {
 /// A titled card: the title sits above the card as a heading, with an optional control beside it.
 struct InfoCard<Content: View, Accessory: View>: View {
     let title: String
+    /// Puts a hairline between each row (skipping rows that aren't shown).
+    var divided = false
     @ViewBuilder var content: Content
     /// Optional control pinned to the trailing edge of the title.
     @ViewBuilder var accessory: Accessory
 
-    init(title: String, @ViewBuilder content: () -> Content, @ViewBuilder accessory: () -> Accessory) {
+    init(title: String, divided: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder accessory: () -> Accessory) {
         self.title = title
+        self.divided = divided
         self.content = content(); self.accessory = accessory()
     }
 
@@ -642,15 +649,27 @@ struct InfoCard<Content: View, Accessory: View>: View {
                 }
                 .padding(.horizontal, 4)
             }
-            VStack(alignment: .leading, spacing: 14) { content }
-                .card(padding: 18)
+            VStack(alignment: .leading, spacing: 14) {
+                if divided {
+                    Group(subviews: content) { rows in
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                            // 4pt more than the row spacing on each side, so the rows breathe.
+                            if index > 0 { Hairline().padding(.vertical, 4) }
+                            row
+                        }
+                    }
+                } else {
+                    content
+                }
+            }
+            .card(padding: 18)
         }
     }
 }
 
 extension InfoCard where Accessory == EmptyView {
-    init(title: String, @ViewBuilder content: () -> Content) {
-        self.init(title: title, content: content, accessory: { EmptyView() })
+    init(title: String, divided: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title: title, divided: divided, content: content, accessory: { EmptyView() })
     }
 }
 

@@ -299,10 +299,11 @@ private struct PetDrawer: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 // The bell has the Activity header's corner, so emergency info lives here.
+                // The glass `-line` warning in red, so it reads as urgent.
                 Button(action: onEmergency) {
                     Image("warning-line")
                         .font(.system(size: 19, weight: .medium))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.dangerText)
                         .frame(width: 46, height: 46)
                         .contentShape(Circle())
                 }
