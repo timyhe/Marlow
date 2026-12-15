@@ -30,7 +30,7 @@ onScroll();
 // Pet names cycle in the headline, popping in (scale with opacity), never a plain fade.
 // Each name has its own pet head sticker beside it, popping in with the name.
 // pull: em to bring the name in when the head's drawing is narrower than the others (Luna and Sunny stop ~2.5 and ~1.5 units short).
-const names = [["Max", "dog-orange", -8], ["Milo", "cat", 7], ["Felix", "dog-shiba", -6], ["Sunny", "rabbit", 8, 0.08],
+const names = [["Max", "dog-orange", -8], ["Bella", "cat", 7], ["Felix", "dog-shiba", -6], ["Sunny", "rabbit", 8, 0.08],
   ["Luna", "dog-black", -7, 0.13], ["Juniper", "dog-chocolate", 6], ["Kiki", "cat-black", -8]];
 const petName = $("#pet-name"), petSticker = $("#pet-sticker");
 // Every head is built once and shown in turn: rebuilding the SVG and its die-cut filter on each name cost a fresh
