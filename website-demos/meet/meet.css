@@ -44,7 +44,7 @@
 .mw-meet .mt-about { margin: 4px 0; font-size: 14px; line-height: 1.35; color: var(--text-2); font-weight: 470; }
 .mw-meet .mt-photo { position: relative; flex: 1; min-height: 92px; border-radius: 16px; overflow: hidden; display: grid; place-items: end center; }
 .mw-meet .mt-park { position: absolute; inset: 0; width: 100%; height: 100%; }
-.mw-meet .mt-dog { position: relative; width: 84px; margin-bottom: 2px; }
+.mw-meet .mt-dog { position: relative; width: 92px; margin-bottom: 2px; }
 .mw-meet .mt-dog img { display: block; width: 100%; height: auto; }
 .mw-meet .mt-row { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.3; }
 .mw-meet .mt-row b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }

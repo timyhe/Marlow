@@ -114,19 +114,27 @@ function Dog() {
     // Drawn off screen (it draws its eyes and tail on its first animation frame, and needs the page's CSS
     // for its paint), held still, and placed in the card as a picture of that frame.
     const scratch = document.createElement('div')
-    scratch.style.cssText = 'position:fixed;left:-9999px;top:0;width:84px;visibility:hidden;pointer-events:none'
+    scratch.style.cssText = 'position:fixed;left:-9999px;top:0;width:92px;visibility:hidden;pointer-events:none'
     document.body.appendChild(scratch)
     const dog = SittingDog(scratch)
     let live = true
     requestAnimationFrame(() => requestAnimationFrame(() => {
       dog.setRunning(false)
-      const svg = scratch.querySelector('svg')
-      if (live && svg) {
-        for (const part of svg.querySelectorAll<SVGElement>('*')) {
-          const cs = getComputedStyle(part)
-          for (const prop of ['fill', 'stroke', 'stroke-width', 'opacity', 'display'] as const) part.style.setProperty(prop, cs.getPropertyValue(prop))
+      // He's drawn as stacked layers (tail, body, head), one SVG each: merge them, back to front, into one picture.
+      const layers = [...scratch.querySelectorAll('svg')]
+      if (live && layers.length) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+        svg.setAttribute('viewBox', layers[0].getAttribute('viewBox') ?? '13 16 94 83')
+        for (const layer of layers) {
+          for (const part of layer.querySelectorAll<SVGElement>('*')) {
+            const cs = getComputedStyle(part)
+            for (const prop of ['fill', 'stroke', 'stroke-width', 'opacity', 'display'] as const) part.style.setProperty(prop, cs.getPropertyValue(prop))
+          }
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+          g.append(...layer.childNodes)
+          svg.appendChild(g)
         }
-        svg.removeAttribute('class')
         const img = new Image()
         img.alt = ''
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg))
