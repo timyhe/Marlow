@@ -81,63 +81,10 @@ struct VetPermissionCard: View {
 
 // MARK: - Emergency contacts
 
-func smsURL(_ phone: String) -> URL? {
-    URL(string: "sms:\(phone.filter(\.isNumber))")
-}
-
-/// The Emergency contacts card on Emergency info, with text and call buttons. The pet's owners show
-/// in their own card.
-struct EmergencyContactsCard: View {
-    let contacts: [PetContact]
-
-    var body: some View {
-        if !contacts.isEmpty {
-            InfoCard(title: "Emergency contacts") {
-                ForEach(Array(contacts.enumerated()), id: \.offset) { _, contact in
-                    HStack(spacing: 12) {
-                        InitialsAvatar(name: contact.name, size: 40)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(contact.name).font(.marlow(.callout, .semibold))
-                            if !contact.relation.isEmpty {
-                                Text(contact.relation)
-                                    .font(.marlowSecondary(.callout))
-                                    .foregroundStyle(Color.textSecondary)
-                            }
-                        }
-                        Spacer()
-                        HStack(spacing: 8) {
-                            contactButton("message", label: "Text \(contact.name)", url: smsURL(contact.phone))
-                            contactButton("phone", label: "Call \(contact.name)", url: telURL(contact.phone))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// A round gray button that texts or calls a contact. The number itself stays off screen.
-    @ViewBuilder
-    private func contactButton(_ icon: String, label: String, url: URL?) -> some View {
-        if let url {
-            Link(destination: url) {
-                Image(icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.controlInk)
-                    .frame(width: 44, height: 44)
-                    .background(Color.fieldFill, in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(label)
-        }
-    }
-}
-
 /// Adding and removing emergency contacts, in the pet's edit sheet.
 struct EmergencyContactsFields: View {
     @Binding var contacts: [PetContact]
     @State private var name = ""
-    @State private var relation = ""
     @State private var phone = ""
 
     var body: some View {
@@ -147,7 +94,7 @@ struct EmergencyContactsFields: View {
                     InitialsAvatar(name: contact.name, size: 36)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(contact.name).font(.marlow(.callout, .semibold))
-                        Text([contact.relation, contact.phone].filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text(contact.phone)
                             .font(.marlowSecondary(.subhead))
                             .foregroundStyle(Color.textSecondary)
                     }
@@ -163,7 +110,6 @@ struct EmergencyContactsFields: View {
                 }
             }
             TextField("Name", text: $name).textContentType(.name).fieldStyle()
-            TextField("Neighbor, dog walker…", text: $relation).fieldStyle()
             TextField("Phone", text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber).fieldStyle()
             Button("Add contact", action: add)
                 .font(.marlow(.callout, .semibold))
@@ -177,10 +123,10 @@ struct EmergencyContactsFields: View {
     private func add() {
         withAnimation(.marlowMoveOrFade) {
             contacts.append(PetContact(name: name.trimmingCharacters(in: .whitespaces),
-                                       relation: relation.trimmingCharacters(in: .whitespaces),
+                                       relation: "",
                                        phone: phone.trimmingCharacters(in: .whitespaces)))
         }
-        name = ""; relation = ""; phone = ""
+        name = ""; phone = ""
     }
 }
 

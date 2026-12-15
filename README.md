@@ -13,7 +13,7 @@ SwiftUI, iOS 26 (Liquid Glass), backed by the Supabase project `marlow`.
 - **Sign-in**: a phone number and a texted code, then your name.
   After that, "I have a pet" (a profile setup that's mostly taps: species, name and photo or color, birthday and size, starter routine, vet and vet permission, and an optional invite) or "I'm caring for a pet" (your invites, then swipe through "Meet <pet>").
   Phones with Apple Intelligence can scan care notes to fill in the setup; the note is read on the phone and never uploaded.
-- **Activity**: the pet's photo (opens the pets drawer, where emergency info lives), a date pill that opens a month calendar with sitters' dates, and the bell, then the day's routine sorted by time.
+- **Activity**: the pet's photo (opens the pets drawer), a date pill that opens a month calendar with sitters' dates, and the bell, then the day's routine sorted by time.
   Swipe sideways to change days; swipe in from the left edge for your pets.
   One tap completes a task; a toast then offers a quick answer, up to three photos and a note.
   A task's sheet lets you say "I'll do it" so nobody doubles up, and shows its amount, reference photos and recent history.
@@ -22,7 +22,7 @@ SwiftUI, iOS 26 (Liquid Glass), backed by the Supabase project `marlow`.
   The + also posts an update (photos, a mood, a note), and sitters who are asked to check in and out do it there.
   The bell lists what other people did and shared, with a dot for what's new.
   Everyone's changes show up live.
-- **Pet profile**: about, must-not-eat, Getting in (address, entry, codes and Wi-Fi), vet, vet permission and medical, emergency contacts, and the care team.
+- **Pet profile**: about, must-not-eat, Getting in (address, entry, codes and Wi-Fi), vet, vet permission (with a call button for "Call me first"), emergency contacts to call, medical notes, and the care team.
   Owners edit all of it, invite people by phone number (then text them), set a sitter's dates, updates and permissions, change roles and remove people; anyone can leave.
   A sitter's access ends after their last day.
 - **Me**: your name, photo and number (a new number is confirmed by text), your pets, the Getting in details your pets share, light or dark appearance, sign out, delete account.
@@ -39,7 +39,7 @@ Marlow/Activity    Activity screen, header calendar, task cards, task detail/edi
 Marlow/Pet         Pet profile, edit, invite, care team member, pets drawer, leave or delete
 Marlow/Me          Profile, pets, invites, sign out, delete account
 Marlow/Onboarding  Welcome, phone sign-in, name, create pet, invites + meet the pet
-Marlow/Shared      Reusable components, emergency sheet, edge swipes, date range calendar
+Marlow/Shared      Reusable components, edge swipes, date range calendar
 Marlow/Debug       The debug panel
 Marlow/Fonts       AlloVariable.ttf (registered at launch)
 MarlowWidget       The Upcoming tasks widget and its Complete intent; it also compiles Backend, Theme, the task-kind labels and ColorIcons from Marlow/

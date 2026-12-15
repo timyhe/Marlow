@@ -44,7 +44,7 @@ struct PetProfileView: View {
                                     .foregroundStyle(Color.textSecondary)
                                     .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
                             }
-                            Hairline().padding(.vertical, 4)
+                            Hairline().padding(.vertical, 2)
                             FlowLayout {
                                 ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, fillOpacity: 1, fill: .redTintFill, cornerRadius: 14) }
                             }
@@ -64,15 +64,22 @@ struct PetProfileView: View {
                                 KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
                             }
                             if !pet.vetPhone.isEmpty {
-                                KeyValueRow(symbol: "phone", label: "Vet phone", value: pet.vetPhone, copyable: true)
+                                KeyValueRow(symbol: "phone", label: "Vet phone", value: pet.vetPhone,
+                                            call: (pet.vetPhone, "Call the vet"))
                             }
                             if !pet.vetAddress.isEmpty {
-                                KeyValueRow(symbol: "map-pin", label: "Vet address", value: pet.vetAddress, copyable: true)
+                                KeyValueRow(symbol: "map-pin", label: "Vet address", value: pet.vetAddress, directions: true)
                             }
                             if let permission = pet.vetPermission {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    KeyValueRow(symbol: permission.symbol, label: "If something's wrong", value: permission.label)
-                                }
+                                // "Call me first" gets a button that calls the owner.
+                                let owner = permission == .callFirst ? ownerToCall(pet) : nil
+                                KeyValueRow(symbol: permission.symbol, label: "If something's wrong", value: permission.label,
+                                            call: owner.map { ($0.phone, "Call \($0.name)") })
+                            }
+                            // The people to try when the owner doesn't pick up.
+                            ForEach(Array(pet.contacts.enumerated()), id: \.offset) { _, contact in
+                                KeyValueRow(symbol: "person-circle", label: "If you can't reach me call \(contact.name)",
+                                            value: contact.phone, call: (contact.phone, "Call \(contact.name)"))
                             }
                             if !pet.medical.isEmpty {
                                 KeyValueRow(symbol: "first-aid", label: "Medical notes", value: pet.medical)
@@ -113,7 +120,15 @@ struct PetProfileView: View {
     }
 
     private func hasVetInfo(_ pet: Pet) -> Bool {
-        pet.vetPermission != nil || ![pet.vetClinic, pet.vetPhone, pet.vetAddress, pet.medical].allSatisfy(\.isEmpty)
+        pet.vetPermission != nil || !pet.contacts.isEmpty
+            || ![pet.vetClinic, pet.vetPhone, pet.vetAddress, pet.medical].allSatisfy(\.isEmpty)
+    }
+
+    /// The owner a sitter calls first: the first joined owner with a phone, other than you.
+    private func ownerToCall(_ pet: Pet) -> (name: String, phone: String)? {
+        store.team(of: pet.id)
+            .first { $0.role == .owner && $0.isJoined && $0.id != store.me?.id && $0.person.phone != nil }
+            .flatMap { owner in owner.person.phone.map { (owner.person.displayName, $0.e164) } }
     }
 
     /// Whether any of the info cards above shows.
@@ -284,8 +299,8 @@ struct PetProfileView: View {
                 .disabled(!canOpen)
             }
             if store.isOwner {
-                // 4pt more room each side, like the other profile cards' dividers.
-                Hairline().padding(.vertical, 4)
+                // 2pt more room each side, like the other profile cards' dividers.
+                Hairline().padding(.vertical, 2)
                 Button { showInvite = true } label: {
                     HStack(spacing: InfoCardMetrics.gap) {
                         AddRowIcon()

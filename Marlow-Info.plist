@@ -14,5 +14,11 @@
 	<!-- The team prefix, so the keychain group the widget shares can be named at runtime. -->
 	<key>AppIdentifierPrefix</key>
 	<string>$(AppIdentifierPrefix)</string>
+	<!-- Map apps the vet address's directions menu offers when they're installed. -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>comgooglemaps</string>
+		<string>waze</string>
+	</array>
 </dict>
 </plist>

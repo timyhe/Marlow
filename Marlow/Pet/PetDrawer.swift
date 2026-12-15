@@ -15,7 +15,6 @@ struct PetDrawerHost: ViewModifier {
     /// Set while a swipe opens the drawer, so the tap-to-open haptic doesn't play a second time.
     @State private var openedBySwipe = false
     @State private var screenWidth: CGFloat = 393
-    @State private var showEmergency = false
     @State private var showAddPet = false
     /// The pet open in Edit pet, from the selected row's menu.
     @State private var editingPet: Pet?
@@ -88,7 +87,6 @@ struct PetDrawerHost: ViewModifier {
                     // Always in place, only hidden while shut: building and tearing it down as a drag
                     // passed through zero made the list flicker.
                     PetDrawer(folding: fold,
-                              onEmergency: { showEmergency = true },
                               onAddPet: addPet,
                               onProfile: openProfile,
                               onEdit: { editingPet = $0 },
@@ -111,7 +109,6 @@ struct PetDrawerHost: ViewModifier {
                 openedBySwipe = false
             }
             .petRemovalConfirmation($removal, deletePet: delete)
-            .sheet(isPresented: $showEmergency) { EmergencySheet().solidSheet() }
             .sheet(item: $editingPet) { EditPetSheet(pet: $0).solidSheet() }
             .sheet(isPresented: $showAddPet) {
                 NavigationStack { CreatePetFlow(isSheet: true) }
@@ -278,7 +275,6 @@ private struct PetDrawer: View {
     @Namespace private var selection
     /// The deleted pet's row while it folds away, if any.
     var folding: RowFold?
-    var onEmergency: () -> Void
     var onAddPet: () -> Void
     var onProfile: () -> Void
     var onEdit: (Pet) -> Void
@@ -298,20 +294,8 @@ private struct PetDrawer: View {
                     .marlowFont(.largeTitle)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                // The bell has the Activity header's corner, so emergency info lives here.
-                // The glass `-line` warning in red, so it reads as urgent.
-                Button(action: onEmergency) {
-                    Image("warning-line")
-                        .font(.system(size: 19, weight: .medium))
-                        .foregroundStyle(Color.dangerText)
-                        .frame(width: 46, height: 46)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.glassLabel)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel("Emergency info for \(store.pet.name)")
             }
-            // Keeps the title row the button's height so the drawer doesn't shift without it.
+            // 46pt tall, the height of the header buttons, so the title lines up with the Activity header.
             .frame(minHeight: 46)
             .padding(.leading, 2)
             .padding(.top, 8)

@@ -653,8 +653,8 @@ struct InfoCard<Content: View, Accessory: View>: View {
                 if divided {
                     Group(subviews: content) { rows in
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            // 4pt more than the row spacing on each side, so the rows breathe.
-                            if index > 0 { Hairline().padding(.vertical, 4) }
+                            // 2pt more than the row spacing on each side, so the rows breathe.
+                            if index > 0 { Hairline().padding(.vertical, 2) }
                             row
                         }
                     }
@@ -679,6 +679,10 @@ struct KeyValueRow: View {
     let value: String
     var secret = false
     var copyable = false
+    /// A number to call from a phone button on the right, and what VoiceOver calls the button.
+    var call: (number: String, label: String)? = nil
+    /// Shows a directions button that opens a menu of the installed map apps, routed to this address.
+    var directions = false
 
     @State private var revealed = false
     @State private var copied = false
@@ -699,8 +703,8 @@ struct KeyValueRow: View {
                     .textSelection(.enabled)
             }
             Spacer(minLength: 8)
-            // Show/hide and copy sit side by side with no extra spacing; each keeps a 44pt-tall target.
-            HStack(spacing: 0) { actions }
+            // Gray circles side by side; each keeps a 44pt-tall target.
+            HStack(spacing: 8) { actions }
         }
     }
 
@@ -711,12 +715,10 @@ struct KeyValueRow: View {
                     Image(revealed ? "eye-off" : "eye")
                         .font(.system(size: 14, weight: .semibold))
                         .contentTransition(.symbolEffect(.replace, options: .speed(2)))
-                        .frame(width: 36, height: 44)
-                        .contentShape(Rectangle())
+                        .rowActionCircle()
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel(revealed ? "Hide \(label)" : "Show \(label)")
-                .foregroundStyle(Color.textSecondary)
             }
             if copyable {
                 Button {
@@ -727,14 +729,36 @@ struct KeyValueRow: View {
                         .font(.system(size: 14, weight: .semibold))
                         // The copy icon swaps to a check as one symbol, not two overlapping images.
                         .contentTransition(.symbolEffect(.replace, options: .speed(2)))
-                        .frame(width: 36, height: 44)
-                        .contentShape(Rectangle())
+                        .rowActionCircle()
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel(copied ? "Copied \(label)" : "Copy \(label)")
-                .foregroundStyle(Color.textSecondary)
                 .copiedFeedback($copied)
             }
+            if directions {
+                DirectionsMenu(address: value)
+            }
+            if let call, let url = telURL(call.number) {
+                Link(destination: url) {
+                    Image("phone")
+                        .font(.system(size: 14, weight: .semibold))
+                        .rowActionCircle()
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(call.label)
+            }
+    }
+}
+
+extension View {
+    /// A row's action icon (call, directions, copy, show) in a 32pt gray circle, like the contact
+    /// buttons, inside a 44pt-tall tap target so the row doesn't grow.
+    func rowActionCircle() -> some View {
+        foregroundStyle(Color.controlInk)
+            .frame(width: 32, height: 32)
+            .background(Color.fieldFill, in: Circle())
+            .frame(height: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -791,6 +815,64 @@ struct FlowLayout: Layout {
 }
 
 // MARK: - Phone helper
+
+/// A directions button for an address row. Tapping it opens a menu of the map apps on the phone
+/// (Apple Maps always, Google Maps and Waze when installed); each opens with the route to the address.
+struct DirectionsMenu: View {
+    let address: String
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Menu {
+            ForEach(MapApp.installed, id: \.self) { app in
+                Button(app.name) {
+                    if let url = app.directionsURL(to: address) { openURL(url) }
+                }
+            }
+        } label: {
+            Image("directions")
+                .font(.system(size: 14, weight: .semibold))
+                .rowActionCircle()
+        }
+        // Drawn as a button, so it shrinks on press like the other row buttons.
+        .menuStyle(.button)
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("Directions")
+    }
+}
+
+enum MapApp: CaseIterable {
+    case apple, google, waze
+
+    var name: String {
+        switch self {
+        case .apple: "Apple Maps"
+        case .google: "Google Maps"
+        case .waze: "Waze"
+        }
+    }
+
+    /// Apple Maps is always there; the others only when their URL scheme answers
+    /// (listed under LSApplicationQueriesSchemes in Info.plist).
+    @MainActor static var installed: [MapApp] {
+        allCases.filter { app in
+            switch app {
+            case .apple: true
+            case .google: UIApplication.shared.canOpenURL(URL(string: "comgooglemaps://")!)
+            case .waze: UIApplication.shared.canOpenURL(URL(string: "waze://")!)
+            }
+        }
+    }
+
+    func directionsURL(to address: String) -> URL? {
+        let q = address.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        return switch self {
+        case .apple: URL(string: "maps://?daddr=\(q)")
+        case .google: URL(string: "comgooglemaps://?daddr=\(q)&directionsmode=driving")
+        case .waze: URL(string: "waze://?q=\(q)&navigate=yes")
+        }
+    }
+}
 
 func telURL(_ phone: String) -> URL? {
     URL(string: "tel:\(phone.filter { $0.isNumber || $0 == "+" })")
