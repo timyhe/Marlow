@@ -537,6 +537,9 @@ struct Tag: View {
     var fill: Color? = nil
     /// A rounded rectangle with this corner radius instead of a capsule.
     var cornerRadius: CGFloat? = nil
+    /// A hairline edge around the tag.
+    var border: Color? = nil
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
         HStack(spacing: 4) {
@@ -553,6 +556,12 @@ struct Tag: View {
         // A radius far past half the height draws the capsule.
         .background((fill ?? color).opacity(fillOpacity),
                     in: RoundedRectangle(cornerRadius: cornerRadius ?? 999, style: .continuous))
+        .overlay {
+            if let border {
+                RoundedRectangle(cornerRadius: cornerRadius ?? 999, style: .continuous)
+                    .strokeBorder(border, lineWidth: Hairline.width(scale))
+            }
+        }
     }
 }
 
@@ -627,13 +636,18 @@ struct InfoCard<Content: View, Accessory: View>: View {
     let title: String
     /// Puts a hairline between each row (skipping rows that aren't shown).
     var divided = false
+    /// A header band inside the top of the card: an icon and a label over a soft gradient,
+    /// split from the rows by an edge-to-edge hairline.
+    var header: CardHeader? = nil
     @ViewBuilder var content: Content
     /// Optional control pinned to the trailing edge of the title.
     @ViewBuilder var accessory: Accessory
 
-    init(title: String, divided: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder accessory: () -> Accessory) {
+    init(title: String, divided: Bool = false, header: CardHeader? = nil,
+         @ViewBuilder content: () -> Content, @ViewBuilder accessory: () -> Accessory) {
         self.title = title
         self.divided = divided
+        self.header = header
         self.content = content(); self.accessory = accessory()
     }
 
@@ -649,32 +663,83 @@ struct InfoCard<Content: View, Accessory: View>: View {
                 }
                 .padding(.horizontal, 4)
             }
-            VStack(alignment: .leading, spacing: 14) {
-                if divided {
-                    Group(subviews: content) { rows in
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            // 2pt more than the row spacing on each side, so the rows breathe.
-                            if index > 0 { Hairline().padding(.vertical, 2) }
-                            row
-                        }
-                    }
-                } else {
-                    content
+            if let header {
+                let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    Hairline()
+                    rows.padding(18)
                 }
+                .clipShape(shape)
+                .card(padding: 0)
+            } else {
+                rows.card(padding: 18)
             }
-            .card(padding: 18)
+        }
+    }
+}
+
+extension InfoCard {
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if divided {
+                Group(subviews: content) { rows in
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        // 2pt more than the row spacing on each side, so the rows breathe.
+                        if index > 0 { Hairline().padding(.vertical, 2) }
+                        row
+                    }
+                }
+            } else {
+                content
+            }
         }
     }
 }
 
 extension InfoCard where Accessory == EmptyView {
-    init(title: String, divided: Bool = false, @ViewBuilder content: () -> Content) {
-        self.init(title: title, divided: divided, content: content, accessory: { EmptyView() })
+    init(title: String, divided: Bool = false, header: CardHeader? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, divided: divided, header: header, content: content, accessory: { EmptyView() })
+    }
+}
+
+/// The header band at the top of an `InfoCard`: a gray icon and label, on a gradient from the
+/// card's white down to a warm off-white.
+struct CardHeader: View {
+    let title: String
+    let icon: String
+    /// Space above and below the label, the same in every card.
+    private let verticalPadding: CGFloat = 10
+
+    var body: some View {
+        // The icon sits at its own width (no icon column), so it starts where the rows' text does.
+        // The gap keeps the label as far from the drawn glyph as it was with the column.
+        HStack(spacing: 8) {
+            // A size under the rows' 17pt icons, so the header reads as a label, not a row.
+            Image(icon)
+                .font(.system(size: 15, weight: .semibold))
+                .frame(height: 22)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.marlow(.callout, .semibold))
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Color.textSecondary)
+        // 2pt short of the rows' 18pt inset: the icon's own side bearing (~2pt) brings the drawn
+        // glyph's left edge onto the rows' text edge.
+        .padding(.leading, 16)
+        .padding(.trailing, 18)
+        .padding(.vertical, verticalPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // In a plain rectangle, so the fade runs square into the bottom corners; the card clips the top ones.
+        .background(LinearGradient(colors: [.cardFill, .cardHeaderFill], startPoint: .top, endPoint: .bottom), in: Rectangle())  // design-check: allow (card header fade, asked for 2026-12-16)
     }
 }
 
 struct KeyValueRow: View {
-    let symbol: String
+    /// A gray icon in the leading column; none in cards whose header carries the icon.
+    var symbol: String? = nil
     let label: String
     let value: String
     var secret = false
@@ -689,10 +754,12 @@ struct KeyValueRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: InfoCardMetrics.gap) {
-            Image(symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Color.textSecondary)
-                .frame(width: InfoCardMetrics.iconColumn, height: 22)
+            if let symbol {
+                Image(symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(width: InfoCardMetrics.iconColumn, height: 22)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 // Bold gray label over plain black content.
                 Text(label).font(.marlow(.callout, .semibold)).foregroundStyle(Color.textSecondary)

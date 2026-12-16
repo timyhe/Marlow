@@ -22,67 +22,54 @@ struct PetProfileView: View {
                     header(pet)
 
                     if !pet.notes.isEmpty {
-                        InfoCard(title: "", divided: true) {
+                        InfoCard(title: "", divided: true, header: CardHeader(title: "A bit about \(pet.name)", icon: "info")) {
                             ForEach(Array(pet.notes.enumerated()), id: \.offset) { _, note in
-                                KeyValueRow(symbol: "info", label: note.title, value: note.body)
+                                KeyValueRow(label: note.title, value: note.body)
                             }
                         }
                     }
 
                     if !pet.mustNotEat.isEmpty {
-                        InfoCard(title: "") {
-                            // The title row is laid out like KeyValueRow: the skull in the same icon
-                            // column as the vet rows' icons. The tags run full width below a hairline.
-                            HStack(alignment: .top, spacing: InfoCardMetrics.gap) {
-                                Image("skull")
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(Color.textSecondary)
-                                    .frame(width: InfoCardMetrics.iconColumn, height: 22)
-                                    .accessibilityHidden(true)
-                                Text("\(pet.name) can't eat...")
-                                    .font(.marlow(.callout, .semibold))  // Same as the Vet / Vet phone labels.
-                                    .foregroundStyle(Color.textSecondary)
-                                    .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
-                            }
-                            Hairline().padding(.vertical, 2)
+                        InfoCard(title: "", header: CardHeader(title: "\(pet.name) can't eat...", icon: "skull")) {
                             FlowLayout {
-                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, fillOpacity: 1, fill: .redTintFill, cornerRadius: 14) }
+                                ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, fillOpacity: 1, fill: .redTintFill, cornerRadius: 14,
+                                                                          border: Color.dangerText.opacity(0.18)) }
                             }
                         }
                     }
 
                     // Only there for people allowed to see it.
                     if let home = store.homes[pet.id], !home.isEmpty {
-                        InfoCard(title: "", divided: true) {
-                            HomeAccessRows(home: home)
+                        InfoCard(title: "", divided: true, header: CardHeader(title: "Getting in", icon: "door-open")) {
+                            HomeAccessRows(home: home, showsIcons: false)
                         }
                     }
 
                     if hasVetInfo(pet) || pet.vetPermission != nil {
-                        InfoCard(title: "", divided: true) {
+                        InfoCard(title: "", divided: true, header: CardHeader(title: "In case of emergency", icon: "siren")) {
                             if !pet.vetClinic.isEmpty {
-                                KeyValueRow(symbol: "cross-box", label: "Vet", value: pet.vetClinic)
+                                KeyValueRow(label: "Vet", value: pet.vetClinic)
                             }
                             if !pet.vetPhone.isEmpty {
-                                KeyValueRow(symbol: "phone", label: "Vet phone", value: pet.vetPhone,
+                                KeyValueRow(label: "Vet phone", value: pet.vetPhone,
                                             call: (pet.vetPhone, "Call the vet"))
                             }
                             if !pet.vetAddress.isEmpty {
-                                KeyValueRow(symbol: "map-pin", label: "Vet address", value: pet.vetAddress, directions: true)
+                                KeyValueRow(label: "Vet address", value: pet.vetAddress, directions: true)
                             }
                             if let permission = pet.vetPermission {
                                 // "Call me first" gets a button that calls the owner.
                                 let owner = permission == .callFirst ? ownerToCall(pet) : nil
-                                KeyValueRow(symbol: permission.symbol, label: "If something's wrong", value: permission.label,
+                                KeyValueRow(label: "If something's wrong", value: permission.label,
                                             call: owner.map { ($0.phone, "Call \($0.name)") })
                             }
                             // The people to try when the owner doesn't pick up.
                             ForEach(Array(pet.contacts.enumerated()), id: \.offset) { _, contact in
-                                KeyValueRow(symbol: "person-circle", label: "If you can't reach me call \(contact.name)",
+                                KeyValueRow(label: "If you can't reach me call \(contact.name)",
                                             value: contact.phone, call: (contact.phone, "Call \(contact.name)"))
                             }
                             if !pet.medical.isEmpty {
-                                KeyValueRow(symbol: "first-aid", label: "Medical notes", value: pet.medical)
+                                KeyValueRow(label: "Medical notes", value: pet.medical)
                             }
                         }
                     }

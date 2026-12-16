@@ -203,6 +203,8 @@ extension ShapeStyle where Self == Color {
     /// Pale red behind red text, as on the "can't eat" tags. A clean pink rather than `dangerText` at low opacity,
     /// which mixed into a muddy pink-brown on white. `dangerText` on it is 5.3:1.
     static var redTintFill: Color { adaptive(light: (255, 236, 236), dark: (74, 30, 30)) }
+    /// The bottom of a card header's gradient, which fades down from `cardFill`: a warm off-white (#F8F7F5).
+    static var cardHeaderFill: Color { adaptive(light: (248, 247, 245), dark: (38, 38, 41)) }
     /// Red for errors and warnings.
     static var dangerText: Color { adaptive(light: (200, 30, 30), dark: (255, 105, 97)) }
     // Gray text steps evenly between ink and the background, so secondary and tertiary

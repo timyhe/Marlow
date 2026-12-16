@@ -135,27 +135,31 @@ struct EmergencyContactsFields: View {
 /// The filled-in Getting in details as rows, for a pet's profile or the shared set on the Me tab.
 struct HomeAccessRows: View {
     let home: HomeAccess
+    /// Off on the pet profile, where the card's header carries the icon.
+    var showsIcons = true
 
     var body: some View {
         if !home.address.isEmpty {
-            KeyValueRow(symbol: "map-pin", label: "Address", value: home.address, copyable: true)
+            KeyValueRow(symbol: icon("map-pin"), label: "Address", value: home.address, copyable: true)
         }
         if !home.entry.isEmpty {
-            KeyValueRow(symbol: "door-closed", label: "Entry", value: home.entry)
+            KeyValueRow(symbol: icon("door-closed"), label: "Entry", value: home.entry)
         }
         if !home.code.isEmpty {
-            KeyValueRow(symbol: "lock", label: "Lockbox code", value: home.code, secret: true)
+            KeyValueRow(symbol: icon("lock"), label: "Lockbox code", value: home.code, secret: true)
         }
         if !home.wifiName.isEmpty {
-            KeyValueRow(symbol: "wifi", label: "Wi-Fi", value: home.wifiName)
+            KeyValueRow(symbol: icon("wifi"), label: "Wi-Fi", value: home.wifiName)
         }
         if !home.wifiPassword.isEmpty {
-            KeyValueRow(symbol: "key", label: "Wi-Fi password", value: home.wifiPassword, secret: true, copyable: true)
+            KeyValueRow(symbol: icon("key"), label: "Wi-Fi password", value: home.wifiPassword, secret: true, copyable: true)
         }
         if !home.notes.isEmpty {
-            KeyValueRow(symbol: "note", label: "Notes", value: home.notes)
+            KeyValueRow(symbol: icon("note"), label: "Notes", value: home.notes)
         }
     }
+
+    private func icon(_ name: String) -> String? { showsIcons ? name : nil }
 }
 
 /// The Getting in form fields, shared by a pet's edit sheet and the Me tab's shared details.
