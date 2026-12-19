@@ -98,8 +98,6 @@ struct PhotoLightbox: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .ignoresSafeArea()
-            .offset(y: dragOffset)
-            .scaleEffect(1 - dragProgress * 0.12)
 
             if item.photos.count > 1 {
                 VStack {
@@ -132,7 +130,7 @@ struct PhotoLightbox: View {
                     Button { showingEdit = true } label: {
                         Text("Edit photo")
                             .font(.marlow(.body, .semibold))
-                            .foregroundStyle(Color.controlInk)
+                            .foregroundStyle(.white)
                             .padding(.horizontal, 16)
                             .frame(minHeight: 52)
                             .contentShape(Capsule())
@@ -177,7 +175,7 @@ struct PhotoLightbox: View {
     /// A stored photo shows once it's downloaded; one picked on this phone shows at once.
     @ViewBuilder private func page(_ photo: Photo) -> some View {
         if let image = photo.image ?? photo.path.flatMap({ PhotoCache.shared.images[$0] }) {
-            ZoomableImage(image: image, onDrag: { dragOffset = $0 }, onDragEnd: dragEnded)
+            DraggedImage(image: image, offset: dragOffset, onDrag: { dragOffset = $0 }, onDragEnd: dragEnded)
         } else {
             ProgressView()
                 .tint(.white)
@@ -226,9 +224,28 @@ private struct LightboxPageIndicator: View {
     }
 }
 
+/// Feeds the drag offset to the image on every frame, so springs on it animate.
+private struct DraggedImage: View, Animatable {
+    let image: UIImage
+    var offset: CGFloat
+    let onDrag: (CGFloat) -> Void
+    let onDragEnd: (CGFloat, CGFloat) -> Void
+
+    var animatableData: CGFloat {
+        get { offset }
+        set { offset = newValue }
+    }
+
+    var body: some View {
+        ZoomableImage(image: image, dragOffset: offset, onDrag: onDrag, onDragEnd: onDragEnd)
+    }
+}
+
 /// A UIScrollView-backed image, for native pinch zoom, panning and bounce.
 private struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
+    /// How far the image is drawn from its resting place.
+    var dragOffset: CGFloat = 0
     /// The vertical drag so far, while dragging an unzoomed photo up or down.
     var onDrag: (CGFloat) -> Void = { _ in }
     /// The drag's final offset and velocity, in points and points per second.
@@ -245,6 +262,7 @@ private struct ZoomableImage: UIViewRepresentable {
         view.onDrag = onDrag
         view.onDragEnd = onDragEnd
         if view.imageView.image !== image { view.imageView.image = image; view.setNeedsLayout() }
+        view.showDrag(dragOffset)
     }
 }
 
@@ -280,6 +298,16 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
         // At the fitted size, the lightbox owns vertical drags for dismissal. Letting the
         // scroll view pan too moves its content underneath the lightbox's drag offset.
         panGestureRecognizer.isEnabled = false
+    }
+
+    /// Moves and slightly shrinks the image while the scroll view itself stays put. Moving the whole
+    /// view changes its safe area mid-drag, which re-fits the image and makes it flicker.
+    func showDrag(_ offset: CGFloat) {
+        let scale = 1 - min(abs(offset) / 300, 1) * 0.12
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.sublayerTransform = CATransform3DScale(CATransform3DMakeTranslation(0, offset, 0), scale, scale, 1)
+        CATransaction.commit()
     }
 
     /// Drag to dismiss only starts on an unzoomed photo, and only when the drag is mostly vertical,

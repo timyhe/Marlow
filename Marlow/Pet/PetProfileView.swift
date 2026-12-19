@@ -33,7 +33,7 @@ struct PetProfileView: View {
                         InfoCard(title: "", header: CardHeader(title: "\(pet.name) can't eat...", icon: "skull")) {
                             FlowLayout {
                                 ForEach(pet.mustNotEat, id: \.self) { Tag(text: $0, color: .dangerText, fillOpacity: 1, fill: .redTintFill, cornerRadius: 14,
-                                                                          border: Color.dangerText.opacity(0.18)) }
+                                                                          border: Color.dangerText.opacity(0.1)) }
                             }
                         }
                     }
