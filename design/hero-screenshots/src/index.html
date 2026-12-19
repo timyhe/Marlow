@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Marlow hero screenshots</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 2560px; height: 1440px; overflow: hidden; }
+
+/* Warm off-white. */
+.canvas {
+  position: relative; width: 2560px; height: 1440px; overflow: hidden;
+  background: #fbf9f6;
+}
+
+/* iPhone 18 Pro-style bezel in an orange finish. Sized in em: the screen is 100em wide. */
+.phone {
+  position: absolute;
+  --bz: 3.2em;              /* black glass border + titanium rim */
+  width: calc(100em + 2 * var(--bz));
+  padding: var(--bz);
+  border-radius: 18.8em;
+  background:
+    linear-gradient(135deg, #FFB283 0%, #E8743B 18%, #C85A22 50%, #E26C30 80%, #FFA36E 100%);
+  box-shadow:
+    0 0 0 .18em rgba(255, 228, 205, .55) inset, 0 0 0 .5em rgba(150, 60, 15, .25) inset,
+    0 5em 12em rgba(60, 40, 20, .16),
+    0 1.6em 3.4em rgba(60, 40, 20, .12);
+}
+.phone::before {               /* black glass border inside the rim */
+  content: ""; position: absolute; inset: 0.8em;
+  border-radius: 18em; background: #050505;
+}
+.phone img { position: relative; display: block; width: 100em; height: auto; border-radius: 15.6em; }
+.phone .btn { position: absolute; background: linear-gradient(90deg, #B8521C, #F59A62, #B8521C); border-radius: .5em; width: 1.1em; }
+.phone .btn.l { left: -0.75em; }
+.phone .btn.r { right: -0.75em; }
+</style>
+</head>
+<body>
+<div class="canvas" id="c"></div>
+<script>
+// Each layout is a list of phones: shot, screen width in px, x (left edge), and y (top edge) or
+// bottom (gap between the phone's bottom edge and the panel's bottom, so its top runs off the panel).
+// Phones run off the panel on purpose, so the part of the screen that matters fills the frame.
+const W = 2560, H = 1440;
+const layouts = {
+  "01-hero": [
+    { s: "calendar-light", w: 500, x: -30, y: 520, z: 1 },
+    { s: "me-light", w: 500, x: 2043, y: 520, z: 1 },
+    { s: "profile-light", w: 560, x: 450, y: 340, z: 2 },
+    { s: "activity-dark", w: 560, x: 1497, y: 340, z: 2 },
+    { s: "activity-light", w: 640, x: 930, y: 170, z: 3 },
+  ],
+  "02-activity": [
+    { s: "activity-light", w: 760, x: 430, y: 150, z: 2 },
+    { s: "activity-dark", w: 760, x: 1300, y: 300, z: 1 },
+  ],
+  "03-color": [
+    { s: "color-light", w: 1000, x: 733, bottom: 110 },
+  ],
+  "04-drawer": [
+    { s: "drawer-light", w: 1000, x: 733, y: 150 },
+  ],
+  "05-calendar": [
+    { s: "calendar-light", w: 1000, x: 733, y: 150 },
+  ],
+  "06-profile": [
+    { s: "profile-light", w: 760, x: 430, y: 150, z: 2 },
+    { s: "profile-dark", w: 760, x: 1300, y: 300, z: 1 },
+  ],
+  "07-task": [
+    { s: "task-light", w: 760, x: 430, bottom: 150, z: 2 },
+    { s: "task-dark", w: 760, x: 1300, bottom: 0, z: 1 },
+  ],
+  "08-me": [
+    { s: "me-light", w: 1000, x: 733, y: 150 },
+  ],
+  // Close-ups: the phone zoomed in so the last row of today's tasks and the tab bar fill the frame.
+  "09-today-closeup": [
+    { s: "today-done", w: 1250, x: 596, bottom: 110 },
+  ],
+  "10-today-closeup-toast": [
+    { s: "today-done-toast", w: 1250, x: 596, bottom: 110 },
+  ],
+};
+
+const name = location.hash.slice(1) || "01-hero";
+const c = document.getElementById("c");
+const SCREEN_H = 2622 / 1206 * 100;   // em
+for (const ph of layouts[name]) {
+  const el = document.createElement("div");
+  el.className = "phone";
+  const em = ph.w / 100;
+  const total = (SCREEN_H + 6.4) * em;  // screen + two bezels
+  el.style.fontSize = em + "px";
+  el.style.left = ph.x + "px";
+  el.style.top = (ph.bottom != null ? H - ph.bottom - total : ph.y) + "px";
+  el.style.zIndex = ph.z || 1;
+  el.innerHTML = `<img src="shots/${ph.s}.png">
+    <i class="btn l" style="top:44em;height:9em"></i>
+    <i class="btn l" style="top:60em;height:15em"></i>
+    <i class="btn l" style="top:79em;height:15em"></i>
+    <i class="btn r" style="top:66em;height:24em"></i>
+    <i class="btn r" style="top:120em;height:16em"></i>`;
+  c.appendChild(el);
+}
+</script>
+</body>
+</html>
