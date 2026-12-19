@@ -228,13 +228,13 @@ struct CreatePetFlow: View {
         // A swipe down would skip the check, so it's off while there's something to lose.
         .interactiveDismissDisabled(isSheet && hasProgress)
         .sheet(isPresented: $showAvatarSheet) {
-            PetAvatarSheet(species: species, color: avatarColor) { image in
+            PetAvatarSheet(species: species, color: avatarColor, onPhoto: { image in
                 photo = image
-            } onColor: { color in
+            }, onColor: { color in
                 // A color is shown on the pet's icon, so it takes the place of any photo.
                 avatarColor = color
                 photo = nil
-            }
+            }, onRemovePhoto: photo == nil ? nil : { photo = nil })
         }
         .onChange(of: species, initial: true) { _, _ in
             routine = Set(routineOptions.filter(\.selectedByDefault).map(\.id))

@@ -47,6 +47,8 @@ struct PetAvatarSheet: View {
     var allowsColorChange = true
     var onPhoto: (UIImage) -> Void
     var onColor: (Int) -> Void
+    /// Set when the avatar has a photo: Remove image takes Change color's place and hands back to the icon.
+    var onRemovePhoto: (() -> Void)? = nil
     /// When set, picking a photo stages it and the check button saves it (with a loading state)
     /// instead of applying it immediately. Used for profile photo updates.
     var savePhoto: ((UIImage) async -> Bool)? = nil
@@ -65,12 +67,14 @@ struct PetAvatarSheet: View {
 
     init(species: Species, color: Int, allowsColorChange: Bool = true,
          onPhoto: @escaping (UIImage) -> Void, onColor: @escaping (Int) -> Void = { _ in },
+         onRemovePhoto: (() -> Void)? = nil,
          savePhoto: ((UIImage) async -> Bool)? = nil) {
         self.species = species
         self.color = color
         self.allowsColorChange = allowsColorChange
         self.onPhoto = onPhoto
         self.onColor = onColor
+        self.onRemovePhoto = onRemovePhoto
         self.savePhoto = savePhoto
         _pickedColor = State(initialValue: color)
     }
@@ -97,8 +101,8 @@ struct PetAvatarSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
         }
-        .presentationDetents([.height(showingColor ? Self.colorHeight : (allowsColorChange ? Self.optionsHeight : Self.photoOptionsHeight))])
-        .background(SheetHeight(height: showingColor ? Self.colorHeight : (allowsColorChange ? Self.optionsHeight : Self.photoOptionsHeight)))
+        .presentationDetents([.height(showingColor ? Self.colorHeight : (allowsColorChange || onRemovePhoto != nil ? Self.optionsHeight : Self.photoOptionsHeight))])
+        .background(SheetHeight(height: showingColor ? Self.colorHeight : (allowsColorChange || onRemovePhoto != nil ? Self.optionsHeight : Self.photoOptionsHeight)))
         .presentationDragIndicator(.hidden)
         .solidSheet()
         .fullScreenCover(isPresented: $showCamera, onDismiss: { if pickedPhoto && savePhoto == nil { dismiss() } }) {
@@ -160,7 +164,13 @@ struct PetAvatarSheet: View {
                 .opacity(CameraPicker.isAvailable ? 1 : 0.4)
             Hairline()
             row("Choose photo", icon: "photos") { showLibrary = true }
-            if allowsColorChange {
+            if let onRemovePhoto {
+                Hairline()
+                row("Remove image", icon: "trash") {
+                    onRemovePhoto()
+                    dismiss()
+                }
+            } else if allowsColorChange {
                 Hairline()
                 row("Change color", icon: "drop", opens: true) { setShowingColor(true) }
             }

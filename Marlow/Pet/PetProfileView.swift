@@ -431,14 +431,18 @@ struct EditPetSheet: View {
                 BirthdaySheet(date: birth) { birth = $0 }
             }
             .sheet(isPresented: $showAvatarSheet) {
-                PetAvatarSheet(species: draft.species, color: color) { image in
+                PetAvatarSheet(species: draft.species, color: color, onPhoto: { image in
                     photo = image
-                } onColor: { picked in
+                }, onColor: { picked in
                     // A color is shown on the pet's icon, so it takes the place of the photo, which goes on save.
                     color = picked
                     photo = nil
                     draft.photoPath = nil
-                }
+                }, onRemovePhoto: photo != nil || draft.photoPath != nil ? {
+                    // Back to the pet's icon; the stored photo goes on save.
+                    photo = nil
+                    draft.photoPath = nil
+                } : nil)
             }
         }
     }
@@ -539,6 +543,19 @@ struct EditPetSheet: View {
         /// A just-added note to bring into view again once the keyboard is up and the visible area has shrunk.
         @State private var revealNote: UUID?
 
+        /// Example notes for the placeholders, a different one for each note in turn.
+        private static let examples: [(title: String, body: String)] = [
+            ("Personality", "Shy with strangers at first, then a total cuddle bug."),
+            ("Favorite things", "Squeaky toys, belly rubs and the sunny spot by the window."),
+            ("Quirks", "Hides from the vacuum. Won't eat if the bowl is moved."),
+            ("Health", "Sensitive stomach, so no table scraps or new treats."),
+        ]
+
+        private static func example(for id: UUID, in notes: [EditableNote]) -> (title: String, body: String) {
+            let index = notes.firstIndex { $0.id == id } ?? 0
+            return examples[index % examples.count]
+        }
+
         var body: some View {
             ScrollViewReader { scroller in
             SheetForm {
@@ -546,9 +563,10 @@ struct EditPetSheet: View {
                 case .about:
                     FormGroup("") {
                         ForEach($notes) { $note in
+                            let example = Self.example(for: note.id, in: notes)
                             VStack(spacing: 8) {
                                 HStack(spacing: 8) {
-                                    TextField("Title", text: $note.title)
+                                    TextField("e.g. \(example.title)", text: $note.title)
                                         .font(.marlow(.callout, .semibold))
                                         .focused($focusedNote, equals: note.id)
                                         .fieldStyle()
@@ -562,7 +580,7 @@ struct EditPetSheet: View {
                                     }
                                     .accessibilityLabel("Remove note")
                                 }
-                                TextField("Details", text: $note.body, axis: .vertical)
+                                TextField("e.g. \(example.body)", text: $note.body, axis: .vertical)
                                     .lineLimit(3...8)
                                     .fieldStyle()
                             }

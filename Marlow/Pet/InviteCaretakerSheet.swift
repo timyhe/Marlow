@@ -141,6 +141,8 @@ struct RoleRow: View {
     let role: Role
     let petName: String
     let isSelected: Bool
+    /// Viewing your own role: it's just Owner (not Co-owner), and "same access as you" doesn't apply.
+    var isMe = false
     var action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -152,8 +154,9 @@ struct RoleRow: View {
                     .foregroundStyle(Color.marlowOrange)
                     .frame(width: 30)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(role.inviteLabel).font(.marlow(.callout, .semibold)).foregroundStyle(.primary)
-                    Text(role.inviteDetail(petName: petName)).font(.marlowSecondary(.subhead)).foregroundStyle(Color.textSecondary)
+                    Text(isMe ? role.label : role.inviteLabel).font(.marlow(.callout, .semibold)).foregroundStyle(.primary)
+                    Text(isMe && role == .owner ? "Can edit \(petName)'s profile, routine and care team."
+                                                : role.inviteDetail(petName: petName)).font(.marlowSecondary(.subhead)).foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
@@ -397,7 +400,7 @@ struct MemberSheet: View {
                          ? Text("\(pet.name) always needs an owner. Make someone else an owner first.") : nil) {
                     ForEach(Role.choices, id: \.self) { role in
                         if role != Role.choices.first { FormDivider() }
-                        RoleRow(role: role, petName: pet.name, isSelected: member.role == role) {
+                        RoleRow(role: role, petName: pet.name, isSelected: member.role == role, isMe: isMe) {
                             guard role != member.role else { return }
                             Task { await store.setRole(role, of: member.id, on: petID) }
                         }
