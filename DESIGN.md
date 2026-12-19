@@ -9,8 +9,8 @@ Run `scripts/design-check.sh` after UI changes. It flags violations that can be 
 - **Fills are flat: no gradients on buttons, tiles, badges or backgrounds.** Gradients are allowed only for glow and fade effects, such as the note-scan laser and the fade behind the welcome-screen text.
   Why: gradients read dated next to flat Liquid Glass.
   <!-- 2026-11-26: "everything that's a gradient should be flat" -->
-  Exception: the header band at the top of an info card (`CardHeader`) fades from the card's white to a warm off-white (`cardHeaderFill`).
-  <!-- 2026-12-16: "add this gradient on that header section" -->
+  Exception: the header band at the top of an info card (`CardHeader`) fades from the card's white to a warm off-white (`cardHeaderFill`). Dark mode runs the other way: lighter at the top, fading into the card.
+  <!-- 2026-12-16: "add this gradient on that header section" · 2026-12-19: dark mode "feel a bit off, can you invert the gradient" -->
 
 - **Cards use `.card()`: `cardFill` with `layeredShadow`. Default padding 16pt. Onboarding cards are flat (`flatCards`, outline only). Never use a gray-fill card or a solid border.**
   Why: the shadow lifts cards off `pageBackground`. Onboarding doesn't need it.

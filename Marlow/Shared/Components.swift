@@ -704,8 +704,9 @@ extension InfoCard where Accessory == EmptyView {
 }
 
 /// The header band at the top of an `InfoCard`: a gray icon and label, on a gradient from the
-/// card's white down to a warm off-white.
+/// card's white down to a warm off-white (in dark mode, from a lighter gray down to the card).
 struct CardHeader: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let icon: String
     /// Space above and below the label, the same in every card.
@@ -732,8 +733,10 @@ struct CardHeader: View {
         .padding(.trailing, 18)
         .padding(.vertical, verticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Dark mode runs the other way: lighter at the top, fading into the card.
         // In a plain rectangle, so the fade runs square into the bottom corners; the card clips the top ones.
-        .background(LinearGradient(colors: [.cardFill, .cardHeaderFill], startPoint: .top, endPoint: .bottom), in: Rectangle())  // design-check: allow (card header fade, asked for 2026-12-16)
+        .background(LinearGradient(colors: colorScheme == .dark ? [.cardHeaderFill, .cardFill] : [.cardFill, .cardHeaderFill],  // design-check: allow (card header fade, asked for 2026-12-16)
+                                   startPoint: .top, endPoint: .bottom), in: Rectangle())
     }
 }
 
