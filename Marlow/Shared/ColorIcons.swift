@@ -105,150 +105,145 @@ extension ColorIcons {
         g.fill(ball, hex(0xD8EE2E))
         g.fill(ball.edge(-2, -2), hex(0xB4CF14))
         g.inside(ball) { g in
-            g.line(P("M4.2 6.2C8.4 9.2 8.4 14.8 4.2 17.8"), .white, 1.4)
-            g.line(P("M19.8 6.2C15.6 9.2 15.6 14.8 19.8 17.8"), .white, 1.4)
+            g.line(P("M4.2 6.2C8.4 9.2 8.4 14.8 4.2 17.8"), .white, 1.7)
+            g.line(P("M19.8 6.2C15.6 9.2 15.6 14.8 19.8 17.8"), .white, 1.7)
         }
-        g.fill(ellipse(9.6, 6.6, 1.6, 0.9, rotate: -30), .white.opacity(0.55))
+        g.fill(ellipse(10, 6.4, 1.6, 0.9, rotate: -30), .white.opacity(0.6))
     }
 
     /// A blue pet bowl heaped with brown kibble, a little bone on its front.
     fileprivate static func bowl(_ g: GraphicsContext) {
-        let food = P("M5.4 12C5.2 8.8 7.6 6.6 9.9 7.3C10.8 5.5 13.4 5.3 14.5 7C16.8 6.5 18.9 8.8 18.6 12Z")
+        let food = P("M4.9 12C4.4 8.3 7 5.7 9.7 6.4C10.7 4.3 13.6 4.1 14.9 6C17.5 5.4 19.7 8.2 19.1 12Z")
         g.fill(food, hex(0xB57A43))
         g.fill(food.edge(-1.2, -1.2), hex(0x96602F))
-        for (x, y) in [(8.4, 9.8), (11.6, 8.4), (15, 9.4), (10.2, 11.2), (13.6, 11.3), (16.6, 11.3)] as [(CGFloat, CGFloat)] {
-            g.fill(rrect(x - 0.9, y - 0.75, 1.8, 1.5, 0.7), hex(0x7E4E25))
-            g.fill(circle(x - 0.3, y - 0.3, 0.35), hex(0xD39A62))
+        for (x, y) in [(7.9, 9.3), (11.7, 7.4), (15.7, 8.7), (10.2, 10.6), (13.8, 10.6), (17.1, 11)] as [(CGFloat, CGFloat)] {
+            g.fill(rrect(x - 1.1, y - 0.9, 2.2, 1.8, 0.85), hex(0x7E4E25))
+            g.fill(circle(x - 0.35, y - 0.3, 0.5), hex(0xD39A62))
         }
 
         let body = P("M3.6 12.4H20.4L21.6 18.4C21.8 19.6 21 20.6 19.8 20.6H4.2C3 20.6 2.2 19.6 2.4 18.4Z")
         g.fill(body, hex(0x3B8EF0))
-        g.inside(body) { g in g.fill(rect(0, 18.2, 24, 4), hex(0x2B72D2)) }
-        g.fill(rrect(2.8, 11.2, 18.4, 2.6, 1.3), hex(0x70B2FF))
-        g.fill(rrect(4, 11.6, 6, 0.8, 0.4), .white.opacity(0.6))
+        g.fill(body.edge(-1.6, -1.6), hex(0x2B72D2))
+        g.fill(rrect(2.6, 11, 18.8, 2.8, 1.4), hex(0x70B2FF))
+        g.fill(rrect(4, 11.5, 6, 1, 0.5), .white.opacity(0.6))
         // The bone decal.
-        let decal = rrect(10.2, 15.6, 3.6, 1.2, 0.6)
-            .union(circle(10.2, 15.6, 0.75)).union(circle(10.2, 16.8, 0.75))
-            .union(circle(13.8, 15.6, 0.75)).union(circle(13.8, 16.8, 0.75))
+        let decal = rrect(9.9, 15.8, 4.2, 1.6, 0.6)
+            .union(circle(9.8, 15.8, 0.95)).union(circle(9.8, 17.4, 0.95))
+            .union(circle(14.2, 15.8, 0.95)).union(circle(14.2, 17.4, 0.95))
         g.fill(decal, .white.opacity(0.9))
     }
 
     /// A water drop with a glint.
     fileprivate static func drop(_ g: GraphicsContext) {
-        let drop = P("M12 2.6C12 2.6 5 10.4 5 14.6C5 18.6 8.2 21.4 12 21.4C15.8 21.4 19 18.6 19 14.6C19 10.4 12 2.6 12 2.6Z")
+        let drop = P("M10.7 3C11.4 2.2 12.6 2.2 13.3 3C15.6 5.7 19.8 10.8 19.8 14.4C19.8 18.7 16.3 21.8 12 21.8C7.7 21.8 4.2 18.7 4.2 14.4C4.2 10.8 8.4 5.7 10.7 3Z")
         g.fill(drop, hex(0x4BB0FF))
-        g.fill(drop.edge(-2.2, -1.6), hex(0x2A8DE6))
-        g.line(P("M8.2 14.2C8.2 16.2 9.4 17.8 11.2 18.2"), .white.opacity(0.85), 1.4)
-        g.fill(circle(8.6, 11.6, 0.75), .white.opacity(0.85))
+        g.fill(drop.edge(-2, -2), hex(0x2A8DE6))
+        g.line(P("M7.6 14.2C7.6 16.3 8.9 18 10.8 18.4"), .white.opacity(0.85), 1.6)
+        g.fill(circle(8.1, 11.2, 0.9), .white.opacity(0.85))
     }
 
     /// A capsule, half red and half white.
     fileprivate static func pill(_ g: GraphicsContext) {
-        let capsule = rrect(3, 8, 18, 8, 4)
+        let capsule = rrect(1.6, 7, 20.8, 10, 5)
         let red = capsule.intersection(rect(0, 0, 12, 24))
         let white = capsule.intersection(rect(12, 0, 12, 24))
-        let shade = capsule.edge(0, -1.8)
+        let shade = capsule.edge(0, -2)
         let r: (Path) -> Path = { $0.rotated(-45) }
         g.fill(r(red), hex(0xEF4E5A))
         g.fill(r(white), hex(0xF6F3EF))
         g.fill(r(shade.intersection(rect(0, 0, 12, 24))), hex(0xC93444))
         g.fill(r(shade.intersection(rect(12, 0, 12, 24))), hex(0xD5CFC6))
-        g.line(r(P("M12 8.2V15.8")), hex(0x000000, 0.12), 0.6)
-        g.line(r(P("M6.4 10.2H9.8")), .white.opacity(0.7), 1.1)
+        g.line(r(P("M12 7.4V16.6")), hex(0x000000, 0.12), 0.8)
+        g.line(r(P("M5.8 9.7H9.4")), .white.opacity(0.7), 1.4)
     }
 
     /// A round green tree on a brown trunk.
     fileprivate static func tree(_ g: GraphicsContext) {
-        g.fill(ellipse(12, 21.4, 5, 0.9), hex(0x2E7D3E, 0.25))
-        let trunk = rrect(10.7, 13, 2.6, 8.4, 1)
+        let trunk = rrect(10.2, 13, 3.6, 8.8, 1.6)
         g.fill(trunk, hex(0x9B6A40))
-        g.inside(trunk) { g in g.fill(rect(12.2, 0, 4, 24), hex(0x7C522F)) }
-        let crown = circle(12, 7.8, 5.2).union(circle(7.2, 11.4, 4.2)).union(circle(16.8, 11.4, 4.2)).union(circle(12, 12.6, 4.4))
+        g.fill(trunk.edge(-1.3, 0), hex(0x7C522F))
+        let crown = circle(12, 7.4, 5.4).union(circle(6.8, 11.4, 4.4)).union(circle(17.2, 11.4, 4.4)).union(circle(12, 12.6, 4.4))
         g.fill(crown, hex(0x4DB860))
-        g.fill(crown.edge(-1.8, -2), hex(0x349647))
-        g.line(P("M9.6 11.8C10.4 12.8 11.4 13.2 12.4 13.2"), hex(0x349647), 0.9)
-        g.line(P("M14 8.4C14.8 9 15.2 9.8 15.3 10.6"), hex(0x349647), 0.9)
-        g.fill(circle(9.6, 6.8, 1.5), hex(0x7DD489))
-        g.fill(circle(6.4, 10.2, 0.9), hex(0x7DD489))
+        g.fill(crown.edge(-1.8, -1.8), hex(0x349647))
+        g.line(P("M9.2 11.6C10 12.8 11.2 13.3 12.6 13.2"), hex(0x349647), 1.1)
+        g.line(P("M14 7.8C15 8.5 15.5 9.4 15.6 10.4"), hex(0x349647), 1.1)
+        g.fill(circle(9.6, 6.2, 1.5), hex(0x7DD489))
+        g.fill(circle(6, 10.2, 1.1), hex(0x7DD489))
     }
 
     /// A gray figure mid-stride.
     fileprivate static func walk(_ g: GraphicsContext) {
         let back = hex(0x707075), front = hex(0x9A9AA0)
-        g.line(P("M12.4 8.8L9.6 10.8L8.4 13.6"), back, 2.6)
-        g.line(P("M11.2 13.6L9.4 17L7 19.8"), back, 3)
-        g.line(P("M12.7 8.2L11.2 13.6"), front, 3.6)
-        g.line(P("M11.2 13.6L14.2 16.4L15.6 20.2"), front, 3)
-        g.line(P("M12.4 8.8L15 11.2L17 11.6"), front, 2.6)
-        g.fill(circle(13.8, 4.2, 2.3), front)
-        g.fill(ellipse(16.4, 20.4, 1.6, 0.9), hex(0x4E4E53))
-        g.fill(ellipse(6.4, 20.2, 1.6, 0.9, rotate: 30), hex(0x4E4E53))
+        g.line(P("M12.2 9.6L8.8 11.4L7.2 14.4"), back, 3)
+        g.line(P("M11 14L9.2 17.4L6.4 20.2"), back, 3.6)
+        g.line(P("M12.4 9.3L11 14"), front, 4.4)
+        g.line(P("M11 14L14.6 16.8L15.8 20.4"), front, 3.6)
+        g.line(P("M12.4 9.5L15.4 12L18 12.4"), front, 3)
+        g.fill(circle(14.2, 4, 2.6), front)
+        g.fill(ellipse(16.8, 21, 2.1, 1.2), hex(0x4E4E53))
+        g.fill(ellipse(5.8, 20.8, 2.1, 1.2, rotate: 30), hex(0x4E4E53))
     }
 
     /// A bone, bone colored.
     fileprivate static func bone(_ g: GraphicsContext) {
-        let bone = rrect(6, 10.3, 12, 3.4, 1)
-            .union(circle(5.6, 9.6, 2.7)).union(circle(5.6, 14.4, 2.7))
-            .union(circle(18.4, 9.6, 2.7)).union(circle(18.4, 14.4, 2.7))
-        let r: (Path) -> Path = { $0.rotated(-35) }
+        let bone = rrect(5.4, 9.7, 13.2, 4.6, 1)
+            .union(circle(5, 9.1, 3)).union(circle(5, 14.9, 3))
+            .union(circle(19, 9.1, 3)).union(circle(19, 14.9, 3))
+        let r: (Path) -> Path = { $0.rotated(-40) }
         g.fill(r(bone), hex(0xF3E5C6))
-        g.fill(r(bone.edge(0, -1.7)), hex(0xD2B98A))
-        g.line(r(P("M8.4 11.3H15.2")), .white.opacity(0.85), 0.9)
-        g.fill(r(circle(5, 8.6, 0.8)), .white.opacity(0.75))
+        g.fill(r(bone.edge(0, -1.9)), hex(0xD2B98A))
+        g.line(r(P("M8.4 11H15.2")), .white.opacity(0.85), 1.1)
+        g.fill(r(circle(4.3, 8.1, 0.95)), .white.opacity(0.75))
     }
 
     /// A tortoiseshell comb.
     fileprivate static func comb(_ g: GraphicsContext) {
         var teeth = Path()
-        for i in 0..<7 { teeth.addPath(rrect(4 + CGFloat(i) * 2.45, 9, 1.4, 10, 0.7)) }
-        let spine = rrect(3, 5.4, 18, 5.4, 2.4)
+        for i in 0..<5 { teeth.addPath(rrect(3.4 + CGFloat(i) * 3.75, 9, 2.2, 10.6, 1.1)) }
+        let spine = rrect(2.4, 4.8, 19.2, 6.2, 2.8)
         let r: (Path) -> Path = { $0.rotated(-12) }
         g.fill(r(teeth), hex(0xB4712F))
         g.fill(r(spine), hex(0xD18C45))
         g.fill(r(spine.edge(0, -1.4)), hex(0xB4712F))
-        for (x, y, rx, ry) in [(6.6, 7.6, 1.3, 0.8), (11.2, 7.2, 0.9, 0.6), (15.4, 8, 1.4, 0.7), (18.4, 7, 0.7, 0.5)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+        for (x, y, rx, ry) in [(6.6, 8, 1.4, 0.9), (11.2, 7.2, 1.1, 0.8), (15.4, 8, 1.4, 0.9), (18.9, 7, 0.9, 0.7)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
             g.fill(r(ellipse(x, y, rx, ry, rotate: 15)), hex(0x8A5022))
         }
-        g.line(r(P("M5.4 6.6H9.6")), hex(0xF0B576), 0.8)
+        g.line(r(P("M5.2 6.2H9.4")), hex(0xF0B576), 1)
     }
 
+    /// A four-pointed sparkle with round points: `t` is half a point's width.
     private static func sparkle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) -> Path {
-        let k = r * 0.16
+        let t = r * 0.12, k = r * 0.2, m = r * 0.38
         var p = Path()
-        p.move(to: CGPoint(x: cx, y: cy - r))
-        p.addCurve(to: CGPoint(x: cx + r, y: cy), control1: CGPoint(x: cx + k, y: cy - k), control2: CGPoint(x: cx + k, y: cy - k))
-        p.addCurve(to: CGPoint(x: cx, y: cy + r), control1: CGPoint(x: cx + k, y: cy + k), control2: CGPoint(x: cx + k, y: cy + k))
-        p.addCurve(to: CGPoint(x: cx - r, y: cy), control1: CGPoint(x: cx - k, y: cy + k), control2: CGPoint(x: cx - k, y: cy + k))
-        p.addCurve(to: CGPoint(x: cx, y: cy - r), control1: CGPoint(x: cx - k, y: cy - k), control2: CGPoint(x: cx - k, y: cy - k))
+        p.move(to: CGPoint(x: -t, y: t - r))
+        // One point and the curve to the next, a quarter turn at a time.
+        for i in 0..<4 {
+            let turn = CGAffineTransform(rotationAngle: CGFloat(i) * .pi / 2)
+            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y).applying(turn) }
+            p.addCurve(to: at(t, t - r), control1: at(-t * 0.6, -r), control2: at(t * 0.6, -r))
+            p.addCurve(to: at(r - t, -t), control1: at(k, -m), control2: at(m, -k))
+        }
         p.closeSubpath()
-        return p
+        return p.applying(CGAffineTransform(translationX: cx, y: cy))
     }
 
     /// Three golden sparkles.
     fileprivate static func sparkles(_ g: GraphicsContext) {
-        let big = sparkle(10, 13.4, 8)
-        g.fill(big, hex(0xFFC530))
-        g.inside(big) { g in g.fill(P("M10 0V24H24V0Z"), hex(0xF5A31C)) }
-        let small = sparkle(17.8, 5.8, 3.6)
-        g.fill(small, hex(0xFFD54F))
-        g.inside(small) { g in g.fill(P("M17.8 0V12H24V0Z"), hex(0xF5B42A)) }
-        g.fill(sparkle(18.4, 17, 2.4), hex(0xFFDE73))
+        for (x, y, r, color, shade) in [(9.6, 13.8, 8.6, hex(0xFFC530), hex(0xF5A31C)),
+                                        (18.2, 5.4, 4.2, hex(0xFFD54F), hex(0xF5B42A)),
+                                        (19.2, 18.8, 3, hex(0xFFDE73), hex(0xF5C04A))] as [(CGFloat, CGFloat, CGFloat, Color, Color)] {
+            let p = sparkle(x, y, r)
+            g.fill(p, color)
+            g.fill(p.edge(-r * 0.13, -r * 0.13), shade)
+        }
     }
 
-    /// A rounded gold star, its right half a shade deeper.
+    /// A rounded gold star with a glint.
     fileprivate static func star(_ g: GraphicsContext) {
-        var star = Path()
-        for i in 0..<10 {
-            let a = Double(i) * .pi / 5 - .pi / 2
-            let r: CGFloat = i.isMultiple(of: 2) ? 9 : 4.2
-            let p = CGPoint(x: 12 + r * cos(a), y: 12.8 + r * sin(a))
-            i == 0 ? star.move(to: p) : star.addLine(to: p)
-        }
-        star.closeSubpath()
-        let rounded = star.strokedPath(StrokeStyle(lineWidth: 1.8, lineJoin: .round)).union(star)
-        g.fill(rounded, hex(0xFFC83D))
-        g.inside(rounded) { g in g.fill(rect(12, 0, 12, 24), hex(0xF5A623)) }
-        g.fill(ellipse(9.4, 10.4, 1.1, 0.7, rotate: -30), .white.opacity(0.6))
+        let star = P("M10.47 4.24C11.09 2.97 12.91 2.97 13.53 4.24L15.23 7.75C15.38 8.05 15.67 8.25 16 8.3L19.86 8.84C21.26 9.04 21.82 10.76 20.8 11.75L17.99 14.45C17.76 14.68 17.65 15.02 17.7 15.35L18.38 19.19C18.63 20.58 17.16 21.65 15.91 20.98L12.47 19.15C12.18 18.99 11.82 18.99 11.53 19.15L8.09 20.98C6.84 21.65 5.37 20.58 5.62 19.19L6.3 15.35C6.35 15.02 6.24 14.68 6.01 14.45L3.2 11.75C2.18 10.76 2.74 9.04 4.14 8.84L8 8.3C8.33 8.25 8.62 8.05 8.77 7.75Z")
+        g.fill(star, hex(0xFFC83D))
+        g.fill(star.edge(-1.6, -1.6), hex(0xF5A623))
+        g.fill(ellipse(9.6, 10.4, 1.5, 0.9, rotate: -40), .white.opacity(0.6))
     }
 
     /// The sitting dog's eyes, at icon scale: tall pills 1.5r × 2.2r (r 0.8), fully rounded, in its warm brown, no glint.
@@ -297,10 +292,10 @@ extension ColorIcons {
 
     /// A red heart with a glint.
     fileprivate static func heart(_ g: GraphicsContext) {
-        let heart = P("M12 20.6C12 20.6 3 15.2 3 9C3 6 5.2 3.8 7.9 3.8C9.6 3.8 11.1 4.7 12 6.1C12.9 4.7 14.4 3.8 16.1 3.8C18.8 3.8 21 6 21 9C21 15.2 12 20.6 12 20.6Z")
+        let heart = P("M10.6 20.4C7.9 18.6 2.6 14.4 2.6 9.2C2.6 6 5 3.7 7.8 3.7C9.5 3.7 11 4.5 12 5.9C13 4.5 14.5 3.7 16.2 3.7C19 3.7 21.4 6 21.4 9.2C21.4 14.4 16.1 18.6 13.4 20.4C12.5 21 11.5 21 10.6 20.4Z")
         g.fill(heart, hex(0xF2445A))
         g.fill(heart.edge(-2, -2), hex(0xCF2C44))
-        g.fill(ellipse(7.4, 8, 1.8, 1.1, rotate: -40), .white.opacity(0.6))
+        g.fill(ellipse(7, 8, 1.8, 1.1, rotate: -40), .white.opacity(0.6))
     }
 
     /// A yellow canary.
@@ -377,95 +372,98 @@ extension ColorIcons {
 
     /// An orange carrot with green leaves.
     fileprivate static func carrot(_ g: GraphicsContext) {
-        let r: (Path) -> Path = { $0.rotated(35) }
+        let r: (Path) -> Path = { $0.rotated(40).offsetBy(dx: -1.4, dy: 1) }
         let leaf = hex(0x4CB860), leafShade = hex(0x369A49)
-        g.fill(r(P("M11.4 6.4C9 5 8 3.4 8.2 2.4C9.4 2.6 11 4 11.4 6.4Z")), leafShade)
-        g.fill(r(P("M12.6 6.4C15 5 16 3.4 15.8 2.4C14.6 2.6 13 4 12.6 6.4Z")), leafShade)
-        g.fill(r(P("M12 6.4C10.8 3.8 11.2 1.8 12 1.2C12.8 1.8 13.2 3.8 12 6.4Z")), leaf)
-        let body = P("M8 7.8C8 5.8 16 5.8 16 7.8C16 11.2 13.4 17 12.6 20.4C12.4 21.3 11.6 21.3 11.4 20.4C10.6 17 8 11.2 8 7.8Z")
+        g.fill(r(ellipse(9.3, 3.9, 1.6, 3.4, rotate: -38)), leafShade)
+        g.fill(r(ellipse(14.7, 3.9, 1.6, 3.4, rotate: 38)), leafShade)
+        g.fill(r(ellipse(12, 3.4, 1.7, 3.6)), leaf)
+        let body = P("M6.2 9.4C6.2 6.9 8.2 5.8 12 5.8C15.8 5.8 17.8 6.9 17.8 9.4C17.8 13.2 14.9 18.8 13.5 21.8C12.9 23.2 11.1 23.2 10.5 21.8C9.1 18.8 6.2 13.2 6.2 9.4Z")
         g.fill(r(body), hex(0xFF8A2A))
-        g.fill(r(body.edge(-1.6, 0)), hex(0xE56E14))
-        g.line(r(P("M9 10H10.8M13.4 12.4H14.8M10.2 14.8H11.4M12.6 17.4H13.2")), hex(0xD96410), 0.9)
-        g.line(r(P("M9.6 8.2C9.8 9.6 10.2 10.6 10.6 11.6")), .white.opacity(0.55), 0.9)
+        g.fill(r(body.edge(-1.8, 0)), hex(0xE56E14))
+        g.line(r(P("M6.9 11H9.6M16.6 13.4H14M9.2 16.2H11.2")), hex(0xD96410), 1.1)
+        g.line(r(P("M8.8 8.2C10 7.7 11.2 7.6 12.4 7.6")), .white.opacity(0.55), 1.1)
     }
 
-    /// A green leaf, one half in shade, with its veins.
+    /// A green leaf with its veins.
     fileprivate static func leaf(_ g: GraphicsContext) {
-        g.line(P("M5.4 18.6L3.2 20.8"), hex(0x6E8F3A), 1.5)
-        let leaf = P("M5.2 18.8C4.6 11 9.4 4.8 19.6 4.4C19.8 13 14 19.4 5.2 18.8Z")
+        g.line(P("M5.4 18.6L3.2 20.8"), hex(0x6E8F3A), 2)
+        let leaf = P("M5 19C3.4 9.8 9 3.4 18.8 3.4C19.9 3.4 20.6 4.1 20.6 5.2C20.6 15 14.2 20.6 5 19Z")
         g.fill(leaf, hex(0x5CBF4E))
-        g.inside(leaf) { g in g.fill(P("M5.2 18.8L19.6 4.4L24 24H0Z"), hex(0x45A23C)) }
+        g.fill(leaf.edge(-1.8, -1.8), hex(0x45A23C))
         let vein = hex(0x9BE08E)
-        g.line(P("M5.6 18.4L17.4 6.6"), vein, 1)
-        g.line(P("M9 15L8.8 11.6M9 15L12.4 15.2M12.2 11.8L12.4 8.6M12.2 11.8L15.4 12M15 9L15.4 6.6M15 9L17.6 9.2"), vein, 0.8)
+        g.line(P("M5.4 18.6L16.6 7.4"), vein, 1.2)
+        g.line(P("M9 15L8.8 11M9 15L13 15.2M12.8 11.2L12.7 7.4M12.8 11.2L16.6 11.3"), vein, 1)
     }
 
     /// A cream house with a red roof, a door and windows.
     fileprivate static func house(_ g: GraphicsContext) {
-        g.fill(rrect(15.4, 4.4, 2.6, 5, 0.6), hex(0xB4453A))
+        g.fill(rrect(15.2, 4, 3, 5.4, 0.9), hex(0xB4453A))
         let walls = rrect(4.8, 10.4, 14.4, 10.4, 1.6)
         g.fill(walls, hex(0xF7E6C8))
-        g.inside(walls) { g in g.fill(rect(16.8, 0, 8, 24), hex(0xE6CFA6)) }
+        g.fill(walls.edge(-1.6, -1.6), hex(0xE6CFA6))
         let roof = P("M2.8 11.4L11 4.1C11.6 3.6 12.4 3.6 13 4.1L21.2 11.4C21.8 12 21.4 12.8 20.6 12.8H3.4C2.6 12.8 2.2 12 2.8 11.4Z")
         g.fill(roof, hex(0xE5564A))
         g.inside(roof) { g in g.fill(rect(0, 11.2, 24, 2), hex(0xC4433A)) }
         g.fill(rrect(10, 14.6, 4, 6.2, 1.2), hex(0xA0683E))
-        g.fill(circle(13.1, 17.8, 0.45), hex(0xF5C64E))
-        for x in [6.4, 15.2] as [CGFloat] {
-            g.fill(rrect(x, 14.4, 2.6, 2.6, 0.6), hex(0x8CCBFF))
-            g.line(P("M\(x + 1.3) 14.6V16.8M\(x + 0.2) 15.7H\(x + 2.4)"), .white, 0.5)
+        g.fill(circle(12.9, 17.9, 0.6), hex(0xF5C64E))
+        for x in [6.1, 14.9] as [CGFloat] {
+            g.fill(rrect(x, 14.2, 3, 3, 0.8), hex(0x8CCBFF))
+            g.line(P("M\(x + 1.5) 14.5V16.9M\(x + 0.3) 15.7H\(x + 2.7)"), .white, 0.7)
         }
     }
 
     /// The cream doorframe and gray step the two doors share.
     private static func doorFrame(_ g: GraphicsContext) {
-        let step = rrect(3.6, 19.7, 16.8, 1.8, 0.9)
+        let step = rrect(3.8, 19.8, 16.4, 1.8, 0.9)
         g.fill(step, hex(0xCFC8BF))
         g.fill(step.edge(0, -0.8), hex(0xB5ADA2))
-        let frame = rrect(5.6, 2.6, 12.8, 17.6, 2.4)
+        let frame = rrect(6, 1.9, 12, 18.4, 1.9)
         g.fill(frame, hex(0xF2EBE0))
-        g.fill(frame.edge(-1, -0.6), hex(0xDDD3C4))
+        g.fill(frame.edge(-0.8, -0.6), hex(0xDDD3C4))
     }
 
-    /// A wooden door swung open toward you on its left hinges, warm light in the doorway behind it.
-    /// Its free edge shows the door's thickness and runs down past the step, as the line icon's does.
+    /// The same door swung open toward you on its left hinges, warm light in the doorway behind it.
+    /// Its free edge is nearer, so it is taller than the hinge side at both ends and drops past the step.
     fileprivate static func doorOpen(_ g: GraphicsContext) {
         doorFrame(g)
-        let doorway = rrect(7.4, 4.4, 9.2, 15.8, 1.2)
+        let doorway = rrect(7.4, 3.4, 9.2, 16.9, 0.9)
         g.fill(doorway, hex(0xFFE09A))
         g.inside(doorway) { g in
             // The door's shadow falls across the light on the hinge side.
-            g.fill(P("M6 4L15.2 6.4V22H6Z"), hex(0xF5C463))
+            g.fill(rect(6, 3, 9.6, 18), hex(0xF5C463))
         }
         // The edge: the door's thickness, a darker strip along the free side.
-        g.fill(P("M13.4 6.2L14.9 6.9C15.2 7.1 15.4 7.4 15.4 7.8V21.6C15.4 22.2 15 22.5 14.4 22.4L13.4 22.2Z"), hex(0x8A4E2C))
-        let leaf = P("M6.5 4.3L12.9 5.9C13.6 6.1 14 6.6 14 7.3V21.4C14 22.1 13.5 22.6 12.8 22.5L7.6 21.5C7 21.4 6.5 20.9 6.5 20.3Z")
+        g.fill(P("M12 3.21C12 3.15 12.05 3.11 12.11 3.11L13.98 3.33C14.33 3.37 14.6 3.67 14.6 4.02L14.6 21.2C14.6 21.54 14.35 21.84 14.01 21.89L12.12 22.18C12.05 22.19 12 22.14 12 22.08Z"), hex(0x8A4E2C))
+        let leaf = P("M7.4 4.5C7.4 4.15 7.65 3.86 7.99 3.81L12.39 3.13C12.82 3.06 13.2 3.39 13.2 3.82L13.2 21.33C13.2 21.81 12.73 22.15 12.28 22L7.88 20.56C7.59 20.46 7.4 20.2 7.4 19.89Z")
         g.fill(leaf, hex(0xC97C45))
-        g.fill(leaf.edge(-1, -1), hex(0xAE6535))
-        g.fill(P("M8.2 7.2L11.9 8.1C12.1 8.2 12.2 8.3 12.2 8.5V11.5C12.2 11.8 12 11.9 11.7 11.9L8.4 11.5C8.2 11.5 8 11.3 8 11.1V7.6C8 7.3 8.1 7.2 8.2 7.2Z"), hex(0xB36A39))
-        g.fill(circle(12.2, 14.4, 0.8), hex(0xF5C64E))
-        g.fill(circle(12, 14.2, 0.3), .white.opacity(0.6))
+        g.fill(leaf.edge(-0.8, -0.8), hex(0xAE6535))
+        g.fill(P("M8.7 6.33C8.7 6.03 8.93 5.77 9.23 5.73L11.23 5.48C11.58 5.44 11.9 5.72 11.9 6.08L11.9 10.54C11.9 10.89 11.6 11.17 11.24 11.14L9.24 10.95C8.94 10.92 8.7 10.66 8.7 10.35Z"), hex(0xB36A39))
+        g.fill(P("M8.7 14C8.7 13.63 9.03 13.35 9.39 13.41L11.39 13.72C11.68 13.77 11.9 14.02 11.9 14.31L11.9 18.78C11.9 19.19 11.51 19.48 11.12 19.36L9.12 18.73C8.87 18.65 8.7 18.42 8.7 18.16Z"), hex(0xB36A39))
+        g.fill(circle(12, 12.6, 0.8), hex(0xF5C64E))
+        g.fill(circle(11.8, 12.4, 0.35), .white.opacity(0.6))
     }
 
     /// A shut wooden door with two panels and a brass knob.
     fileprivate static func doorClosed(_ g: GraphicsContext) {
         doorFrame(g)
-        let door = rrect(7.4, 4.4, 9.2, 15.8, 1.2)
+        let door = rrect(7.4, 3.4, 9.2, 16.9, 0.9)
         g.fill(door, hex(0xC97C45))
-        g.fill(door.edge(-1, -1), hex(0xAE6535))
-        g.fill(rrect(9, 6, 5, 4.8, 0.8), hex(0xB36A39))
-        g.fill(rrect(9, 12.4, 5, 6.2, 0.8), hex(0xB36A39))
-        g.fill(circle(15.1, 11.6, 0.8), hex(0xF5C64E))
-        g.fill(circle(14.9, 11.4, 0.3), .white.opacity(0.6))
+        g.fill(door.edge(-0.8, -0.8), hex(0xAE6535))
+        g.fill(rrect(9.2, 5.2, 5.6, 5.8, 0.9), hex(0xB36A39))
+        g.fill(rrect(9.2, 13.4, 5.6, 5, 0.9), hex(0xB36A39))
+        g.fill(circle(14.9, 12.2, 0.8), hex(0xF5C64E))
+        g.fill(circle(14.7, 12, 0.35), .white.opacity(0.6))
     }
 
-    /// A folded paper dart seen from above, nose to the top right: the near wing, the far wing
-    /// beyond the center fold, and the keel tucked under the fold. Blue paper, so it reads on gray.
+    /// A folded paper dart, nose to the top right: the far wing, the near wing, and between them the keel,
+    /// a dark fold that opens from the nose and drops below. Blue paper, so it reads on gray.
     fileprivate static func paperPlane(_ g: GraphicsContext) {
-        g.fill(P("M21 3L9.8 14.2L12 20.9C12.3 21.6 13.2 21.6 13.5 20.9Z"), hex(0x5E95E8))
-        g.fill(P("M9.8 14.2L10.3 19C10.4 19.6 11.1 19.8 11.5 19.3L14.6 15.4Z"), hex(0x3A6FC4))
-        g.fill(P("M21 3L3 10.3C2.3 10.6 2.3 11.5 3 11.8L9.8 14.2Z"), hex(0xA6CBFA))
-        g.line(P("M21 3L9.8 14.2"), .white.opacity(0.7), 0.6)
+        let plane = P("M21.64 3.97C21.95 3.02 21.01 2.13 20.07 2.49L3.47 8.82C2.49 9.19 2.43 10.55 3.37 11.02L8.35 13.48C8.51 13.55 8.61 13.7 8.63 13.88L9.16 19.16C9.24 19.99 10.32 20.27 10.79 19.58L12.22 17.51C12.35 17.32 12.63 17.34 12.73 17.53L14.26 20.4C14.76 21.33 16.14 21.21 16.46 20.2Z")
+        g.fill(plane, hex(0xA6CBFA))
+        g.inside(plane) { g in
+            g.fill(P("M22.4 1.6L8.6 13.6L8 24L12.5 17.1Z"), hex(0x3A6FC4))
+            g.fill(P("M22.4 1.6L11.2 14.7L15.6 24H24V1.6Z"), hex(0x5E95E8))
+        }
     }
 
     /// A teal litter tray heaped with sandy litter, a periwinkle slotted scoop above it.
@@ -474,7 +472,7 @@ extension ColorIcons {
         g.fill(sand, hex(0xE9D4A4))
         g.fill(sand.edge(-1, -1), hex(0xD4BB85))
         for (x, y) in [(7.2, 12.4), (10.4, 11.8), (13.4, 12.6), (16.6, 12.4), (12, 13.2)] as [(CGFloat, CGFloat)] {
-            g.fill(circle(x, y, 0.45), hex(0xB8975C))
+            g.fill(circle(x, y, 0.6), hex(0xB8975C))
         }
         let tray = P("M2.8 14H21.2L20.4 18.8C20.2 19.8 19.4 20.5 18.4 20.5H5.6C4.6 20.5 3.8 19.8 3.6 18.8Z")
         g.fill(tray, hex(0x2BB0A3))
@@ -482,16 +480,16 @@ extension ColorIcons {
         let lip = rrect(2, 12.8, 20, 2.8, 1.4)
         g.fill(lip, hex(0x4FCBBF))
         g.fill(lip.edge(0, -1), hex(0x33B3A6))
-        g.fill(rrect(3.6, 13.4, 5, 0.7, 0.35), .white.opacity(0.6))
+        g.fill(rrect(3.6, 13.3, 5, 0.9, 0.45), .white.opacity(0.6))
 
         let r: (Path) -> Path = { $0.rotated(-20, about: CGPoint(x: 10, y: 6.6)) }
-        let handle = rrect(12.6, 5.5, 7.4, 2.2, 1.1)
-        let head = rrect(6.5, 4.1, 7, 5, 1.6)
-        let slots = rrect(8.2, 5, 1.2, 3.2, 0.6).union(rrect(10.6, 5, 1.2, 3.2, 0.6))
+        let handle = rrect(12.4, 5.3, 8.2, 2.6, 1.3)
+        let head = rrect(5, 3.5, 8.6, 6.2, 2)
+        let slots = rrect(7, 4.9, 1.5, 3.4, 0.75).union(rrect(10, 4.9, 1.5, 3.4, 0.75))
         let scoop = head.union(handle).subtracting(slots)
         g.fill(r(scoop), hex(0x7C8CF8))
         g.fill(r(scoop.edge(0, -1)), hex(0x5B6CE0))
-        g.fill(r(rrect(14.2, 5.9, 4, 0.6, 0.3)), .white.opacity(0.5))
+        g.fill(r(rrect(14.6, 5.8, 4.2, 0.8, 0.4)), .white.opacity(0.5))
     }
 }
 

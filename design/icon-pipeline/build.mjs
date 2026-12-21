@@ -2,11 +2,17 @@
 import CanvasKitInit from "canvaskit-wasm";
 import svgpath from "svgpath";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
-import { icons, fills, solids, W } from "./icons.mjs";
+import { icons, fills, solids, pets, W } from "./icons.mjs";
 
 const CK = await CanvasKitInit();
-const P = (d) => { const p = CK.Path.MakeFromSVGString(d); if (!p) throw new Error("bad path " + d); return p; };
-const stroke = (d, w) => P(d).makeStroked({ width: w, cap: CK.StrokeCap.Round, join: CK.StrokeJoin.Round })._makeSimplified();
+// Skia turns arcs into quads with a fixed error of about 0.25, which at 24 units made small circles (heads,
+// pupils, lenses) come out as rounded squares. So the geometry is worked on U times larger and scaled back
+// at the end. The pet icons were tuned at U = 1 and stay there.
+let U = 1;
+const raw = (d) => { const p = CK.Path.MakeFromSVGString(d); if (!p) throw new Error("bad path " + d); return p; };
+const P = (d) => raw(U === 1 ? d : svgpath(d).scale(U).toString());
+const stroke = (d, w) => strokePath(P(d), w);
+const strokePath = (p, w) => p.makeStroked({ width: w * U, cap: CK.StrokeCap.Round, join: CK.StrokeJoin.Round })._makeSimplified();
 const fill = (d) => { const p = P(d); p.setFillType(CK.FillType.Winding); return p._makeSimplified(); };
 const EMPTY = () => P("M0 0Z");
 const op = (a, b, o) => a._makeCombined(b, o) ?? (() => { throw new Error("op failed"); })();
@@ -14,7 +20,7 @@ const op = (a, b, o) => a._makeCombined(b, o) ?? (() => { throw new Error("op fa
 const opPath = (o) => {
   if (o.mode === "stroke") return stroke(o.d, o.w ?? W);
   if (o.mode === "fill") return fill(o.d);
-  return stroke(shapeRegion(o).toSVGString(), W);
+  return strokePath(raw(shapeRegion(o).toSVGString()), W);
 };
 const shapeRegion = (o) => {
   let u = EMPTY();
@@ -22,12 +28,12 @@ const shapeRegion = (o) => {
   for (const d of o.sub) u = op(u, fill(d), CK.PathOp.Difference);
   return u;
 };
-const isEmpty = (p) => { const b = p.computeTightBounds(); return b[2] - b[0] < 0.01 || b[3] - b[1] < 0.01; };
+const isEmpty = (p) => { const b = p.computeTightBounds(); return b[2] - b[0] < 0.01 * U || b[3] - b[1] < 0.01 * U; };
 
 // Walks every contour of d, calling fn(pos, tan, contour, dist) at `step` spacing.
 const contours = (d) => { const it = new CK.ContourMeasureIter(P(d), false, 1); const out = []; let c; while ((c = it.next())) out.push(c); return out; };
 const onBody = (d, body) => contours(d).every((c) => {
-  for (let t = 0; t <= c.length(); t += 0.25) { const [x, y] = c.getPosTan(t); if (!body.contains(x, y)) return false; }
+  for (let t = 0; t <= c.length(); t += 0.25 * U) { const [x, y] = c.getPosTan(t); if (!body.contains(x, y)) return false; }
   return true;
 });
 // Extensions past each open end that sits on a body's edge (not in its interior).
@@ -38,8 +44,8 @@ function runOut(o, inner) {
     if (c.isClosed()) continue;
     for (const [t, sgn] of [[0, -1], [c.length(), 1]]) {
       const [x, y, tx, ty] = c.getPosTan(t);
-      if (inner.contains(x + sgn * tx * 1.2, y + sgn * ty * 1.2)) continue;
-      ext = op(ext, stroke(`M${x} ${y}L${x + sgn * tx * RUN} ${y + sgn * ty * RUN}`, o.w ?? W), CK.PathOp.Union);
+      if (inner.contains(x + sgn * tx * 1.2 * U, y + sgn * ty * 1.2 * U)) continue;
+      ext = op(ext, strokePath(raw(`M${x} ${y}L${x + sgn * tx * RUN * U} ${y + sgn * ty * RUN * U}`), o.w ?? W), CK.PathOp.Union);
     }
   }
   return ext;
@@ -78,7 +84,7 @@ export function solid(allOps) {
   acc = op(acc, cuts, CK.PathOp.Difference);
   for (const o of kept) acc = op(acc, opPath(o), o.op === "sub" ? CK.PathOp.Difference : CK.PathOp.Union);
   acc = acc._makeSimplified();
-  return orient(normalize(acc.toSVGString()));
+  return orient(normalize(acc.toSVGString(), 1 / U));
 }
 
 export function outline(ops) {
@@ -91,12 +97,12 @@ export function outline(ops) {
       let u = EMPTY();
       for (const d of o.union) u = op(u, fill(d), CK.PathOp.Union);
       for (const d of o.sub) u = op(u, fill(d), CK.PathOp.Difference);
-      p = stroke(u.toSVGString(), W);
+      p = strokePath(raw(u.toSVGString()), W);
     }
     acc = op(acc, p, o.op === "sub" ? CK.PathOp.Difference : CK.PathOp.Union);
   }
   acc = acc._makeSimplified();
-  return orient(normalize(acc.toSVGString()));
+  return orient(normalize(acc.toSVGString(), 1 / U));
 }
 
 // Re-orient non-overlapping contours so nonzero fill matches even-odd: depth even -> clockwise.
@@ -109,7 +115,7 @@ function orient(d) {
   const pts = (c) => [c.start, ...c.segs.flatMap((g) => { const a = g.slice(1); const r = []; for (let i = 0; i < a.length; i += 2) r.push([a[i], a[i + 1]]); return r; })];
   const toD = (c) => `M${c.start[0]} ${c.start[1]}` + c.segs.map((g) => g.join(" ")).join("") + "Z";
   const area = (c) => { const p = pts(c); let a = 0; for (let i = 0; i < p.length; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length]; a += x1 * y2 - x2 * y1; } return a; };
-  const paths = contours.map((c) => { const p = P(toD(c)); p.setFillType(CK.FillType.EvenOdd); return p; });
+  const paths = contours.map((c) => { const p = raw(toD(c)); p.setFillType(CK.FillType.EvenOdd); return p; });
   const out = contours.map((c, i) => {
     const depth = paths.filter((p, j) => j !== i && p.contains(c.start[0], c.start[1])).length;
     const cw = area(c) > 0; // y down: positive shoelace = clockwise on screen
@@ -191,6 +197,7 @@ if (assetDir) {
 }
 for (const [name, ops] of Object.entries(all)) {
   const base = name.endsWith("-fill") ? name.slice(0, -5) : name;
+  U = pets.has(base.replace(/-line$/, "")) && name !== "paw-line" ? 1 : 16; // the paw's line toes are small rings, squarish at 1
   const d = !SOLID || name.endsWith("-line") ? outline(ops)
     : base in solids ? (solids[base] ? solid(solids[base]) : outline(icons[base]))
     : fills[`${base}-fill`] ? outline(fills[`${base}-fill`])

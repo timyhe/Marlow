@@ -583,13 +583,14 @@ struct MainTabView: View {
     /// The pet's species icon, e.g. "dog".
     private var petSymbol: String { store.pet.species.symbol }
 
-    /// Icon-only tab: the solid twin ("dog-fill"), black when selected and dimmed when not.
+    /// Icon-only tab: the solid twin ("dog-fill") when selected, the dimmed outline ("dog-line") when not.
     /// The glass tab bar forces the fill variant and its own tint onto symbol images, so each
     /// icon is drawn into a plain bitmap first; the tab bar then shows it exactly as drawn.
     private func tabIcon(_ title: String, _ symbol: String, _ tag: Int) -> some View {
         let selected = store.selectedTab == tag
-        let image = Self.bitmap(symbol: symbol + "-fill", size: TabBarMetrics.iconSize(for: symbol),
-                                color: selected ? .label : UIColor.label.withAlphaComponent(0.35))
+        let image = Self.bitmap(symbol: TabBarMetrics.image(for: symbol, selected: selected),
+                                size: TabBarMetrics.iconSize(for: symbol),
+                                color: selected ? .label : UIColor.label.withAlphaComponent(TabBarMetrics.unselectedOpacity))
         return Label { Text(title) } icon: { Image(uiImage: image) }
             .labelStyle(.iconOnly)
     }
@@ -723,6 +724,12 @@ enum TabBarMetrics {
     static func iconSize(for symbol: String) -> CGFloat {
         ["dog", "cat", "paw"].contains(symbol) ? 25 : 21
     }
+    /// Selection shows in the drawing too: solid when selected, outline when not.
+    static func image(for symbol: String, selected: Bool) -> String {
+        symbol + (selected ? "-fill" : "-line")
+    }
+    /// Outlines carry less ink than solids, so they are dimmed less than a solid would be.
+    static let unselectedOpacity: Double = 0.55
 }
 
 struct TabBarItem: Identifiable {
@@ -730,8 +737,6 @@ struct TabBarItem: Identifiable {
     let symbol: String
     let tag: Int
     var id: Int { tag }
-    /// Tab icons are always the solid twin; selection shows in the pill and the tint, not the drawing.
-    var image: String { symbol + "-fill" }
     var iconSize: CGFloat { TabBarMetrics.iconSize(for: symbol) }
 }
 
@@ -767,9 +772,9 @@ struct GlassTabBar<Accessory: View>: View {
         return Button {
             withAnimation(reduceMotion ? nil : .marlowMove) { selection = item.tag }
         } label: {
-            Image(item.image)
+            Image(TabBarMetrics.image(for: item.symbol, selected: selected))
                 .font(.system(size: item.iconSize, weight: .medium))
-                .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.35))
+                .foregroundStyle(selected ? Color.primary : Color.primary.opacity(TabBarMetrics.unselectedOpacity))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
                     if selected {

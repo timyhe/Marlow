@@ -62,80 +62,75 @@ const dogEye = (cx, cy) => {
 const EYE = "#603422";
 const W = (o) => `rgba(255,255,255,${o})`;
 
-/** A four-pointed sparkle centred on (cx, cy): the app's `sparkle(_:_:_:)`. */
+/** A four-pointed sparkle with round points, centred on (cx, cy): the app's `sparkle(_:_:_:)`. */
 const sparkleD = (cx, cy, r) => {
-  const k = r * 0.16;
-  return `M${cx} ${cy - r}C${cx + k} ${cy - k} ${cx + k} ${cy - k} ${cx + r} ${cy}C${cx + k} ${cy + k} ${cx + k} ${cy + k} ${cx} ${cy + r}` +
-    `C${cx - k} ${cy + k} ${cx - k} ${cy + k} ${cx - r} ${cy}C${cx - k} ${cy - k} ${cx - k} ${cy - k} ${cx} ${cy - r}Z`;
+  const t = r * 0.12, k = r * 0.2, m = r * 0.38;
+  const turns = [(x, y) => [x, y], (x, y) => [-y, x], (x, y) => [-x, -y], (x, y) => [y, -x]];
+  const at = (turn, x, y) => { const [a, b] = turn(x, y); return `${+(cx + a).toFixed(2)} ${+(cy + b).toFixed(2)}`; };
+  return `M${at(turns[0], -t, t - r)}` + turns.map((q) =>
+    `C${at(q, -t * 0.6, -r)} ${at(q, t * 0.6, -r)} ${at(q, t, t - r)}C${at(q, k, -m)} ${at(q, m, -k)} ${at(q, r - t, -t)}`).join("") + "Z";
 };
 
 const art = {
   ball(d) {
     const b = circle(12, 12, 9.2);
     return shaded(b, "#D8EE2E", "#B4CF14", 2, 2, d) +
-      inside(b, line("M4.2 6.2C8.4 9.2 8.4 14.8 4.2 17.8", "#fff", 1.4) + line("M19.8 6.2C15.6 9.2 15.6 14.8 19.8 17.8", "#fff", 1.4), d) +
-      fill(ellipse(9.6, 6.6, 1.6, 0.9, -30), W(0.55));
+      inside(b, line("M4.2 6.2C8.4 9.2 8.4 14.8 4.2 17.8", "#fff", 1.7) + line("M19.8 6.2C15.6 9.2 15.6 14.8 19.8 17.8", "#fff", 1.7), d) +
+      fill(ellipse(10, 6.4, 1.6, 0.9, -30), W(0.6));
   },
   bowl(d) {
-    const food = P("M5.4 12C5.2 8.8 7.6 6.6 9.9 7.3C10.8 5.5 13.4 5.3 14.5 7C16.8 6.5 18.9 8.8 18.6 12Z");
+    const food = P("M4.9 12C4.4 8.3 7 5.7 9.7 6.4C10.7 4.3 13.6 4.1 14.9 6C17.5 5.4 19.7 8.2 19.1 12Z");
     let s = shaded(food, "#B57A43", "#96602F", 1.2, 1.2, d);
-    for (const [x, y] of [[8.4, 9.8], [11.6, 8.4], [15, 9.4], [10.2, 11.2], [13.6, 11.3], [16.6, 11.3]]) {
-      s += fill(rrect(x - 0.9, y - 0.75, 1.8, 1.5, 0.7), "#7E4E25") + fill(circle(x - 0.3, y - 0.3, 0.35), "#D39A62");
+    for (const [x, y] of [[7.9, 9.3], [11.7, 7.4], [15.7, 8.7], [10.2, 10.6], [13.8, 10.6], [17.1, 11]]) {
+      s += fill(rrect(x - 1.1, y - 0.9, 2.2, 1.8, 0.85), "#7E4E25") + fill(circle(x - 0.35, y - 0.3, 0.5), "#D39A62");
     }
-    const body = P("M3.6 12.4H20.4L21.6 18.4C21.8 19.6 21 20.6 19.8 20.6H4.2C3 20.6 2.2 19.6 2.4 18.4Z");
-    s += fill(body, "#3B8EF0") + inside(body, fill(rect(0, 18.2, 24, 4), "#2B72D2"), d);
-    s += fill(rrect(2.8, 11.2, 18.4, 2.6, 1.3), "#70B2FF") + fill(rrect(4, 11.6, 6, 0.8, 0.4), W(0.6));
-    s += fill(rrect(10.2, 15.6, 3.6, 1.2, 0.6) + circle(10.2, 15.6, 0.75) + circle(10.2, 16.8, 0.75) +
-      circle(13.8, 15.6, 0.75) + circle(13.8, 16.8, 0.75), W(0.9));
+    s += shaded(P("M3.6 12.4H20.4L21.6 18.4C21.8 19.6 21 20.6 19.8 20.6H4.2C3 20.6 2.2 19.6 2.4 18.4Z"), "#3B8EF0", "#2B72D2", 1.6, 1.6, d);
+    s += fill(rrect(2.6, 11, 18.8, 2.8, 1.4), "#70B2FF") + fill(rrect(4, 11.5, 6, 1, 0.5), W(0.6));
+    s += fill(rrect(9.9, 15.8, 4.2, 1.6, 0.6) + circle(9.8, 15.8, 0.95) + circle(9.8, 17.4, 0.95) +
+      circle(14.2, 15.8, 0.95) + circle(14.2, 17.4, 0.95), W(0.9));
     return s;
   },
   drop(d) {
-    const p = P("M12 2.6C12 2.6 5 10.4 5 14.6C5 18.6 8.2 21.4 12 21.4C15.8 21.4 19 18.6 19 14.6C19 10.4 12 2.6 12 2.6Z");
-    return shaded(p, "#4BB0FF", "#2A8DE6", 2.2, 1.6, d) +
-      line("M8.2 14.2C8.2 16.2 9.4 17.8 11.2 18.2", W(0.85), 1.4) + fill(circle(8.6, 11.6, 0.75), W(0.85));
+    const p = P("M10.7 3C11.4 2.2 12.6 2.2 13.3 3C15.6 5.7 19.8 10.8 19.8 14.4C19.8 18.7 16.3 21.8 12 21.8C7.7 21.8 4.2 18.7 4.2 14.4C4.2 10.8 8.4 5.7 10.7 3Z");
+    return shaded(p, "#4BB0FF", "#2A8DE6", 2, 2, d) +
+      line("M7.6 14.2C7.6 16.3 8.9 18 10.8 18.4", W(0.85), 1.6) + fill(circle(8.1, 11.2, 0.9), W(0.85));
   },
   pill(d) {
-    const cap = rrect(3, 8, 18, 8, 4);
-    const halves = (l, r) => fill(rect(3, 4, 9, 14), l) + fill(rect(12, 4, 9, 14), r); // just past the capsule, which clips them
-    const shifted = inside(`<rect x="3" y="6.2" width="18" height="8" rx="4"/>`, halves("#EF4E5A", "#F6F3EF"), d);
+    const cap = rrect(1.6, 7, 20.8, 10, 5);
+    const halves = (l, r) => fill(rect(1.6, 3, 10.4, 16), l) + fill(rect(12, 3, 10.4, 16), r); // just past the capsule, which clips them
+    const shifted = inside(rrect(1.6, 5, 20.8, 10, 5), halves("#EF4E5A", "#F6F3EF"), d);
     return rot(-45, inside(cap, halves("#C93444", "#D5CFC6") + shifted, d) +
-      line("M12 8.2V15.8", "rgba(0,0,0,0.12)", 0.6) + line("M6.4 10.2H9.8", W(0.7), 1.1));
+      line("M12 7.4V16.6", "rgba(0,0,0,0.12)", 0.8) + line("M5.8 9.7H9.4", W(0.7), 1.4));
   },
   tree(d) {
-    const trunk = rrect(10.7, 13, 2.6, 8.4, 1);
-    const crown = circle(12, 7.8, 5.2) + circle(7.2, 11.4, 4.2) + circle(16.8, 11.4, 4.2) + circle(12, 12.6, 4.4);
-    return fill(ellipse(12, 21.4, 5, 0.9), "rgba(46,125,62,0.25)") + fill(trunk, "#9B6A40") + inside(trunk, fill(rect(12.2, 0, 4, 24), "#7C522F"), d) +
-      shaded(crown, "#4DB860", "#349647", 1.8, 2, d) +
-      line("M9.6 11.8C10.4 12.8 11.4 13.2 12.4 13.2", "#349647", 0.9) + line("M14 8.4C14.8 9 15.2 9.8 15.3 10.6", "#349647", 0.9) +
-      fill(circle(9.6, 6.8, 1.5), "#7DD489") + fill(circle(6.4, 10.2, 0.9), "#7DD489");
+    const crown = circle(12, 7.4, 5.4) + circle(6.8, 11.4, 4.4) + circle(17.2, 11.4, 4.4) + circle(12, 12.6, 4.4);
+    return shaded(rrect(10.2, 13, 3.6, 8.8, 1.6), "#9B6A40", "#7C522F", 1.3, 0, d) +
+      shaded(crown, "#4DB860", "#349647", 1.8, 1.8, d) +
+      line("M9.2 11.6C10 12.8 11.2 13.3 12.6 13.2", "#349647", 1.1) + line("M14 7.8C15 8.5 15.5 9.4 15.6 10.4", "#349647", 1.1) +
+      fill(circle(9.6, 6.2, 1.5), "#7DD489") + fill(circle(6, 10.2, 1.1), "#7DD489");
   },
-  walk() {
+  walk(d) {
     const back = "#707075", front = "#9A9AA0";
-    return line("M12.4 8.8L9.6 10.8L8.4 13.6", back, 2.6) + line("M11.2 13.6L9.4 17L7 19.8", back, 3) +
-      line("M12.7 8.2L11.2 13.6", front, 3.6) + line("M11.2 13.6L14.2 16.4L15.6 20.2", front, 3) +
-      line("M12.4 8.8L15 11.2L17 11.6", front, 2.6) + fill(circle(13.8, 4.2, 2.3), front) +
-      fill(ellipse(16.4, 20.4, 1.6, 0.9), "#4E4E53") + fill(ellipse(6.4, 20.2, 1.6, 0.9, 30), "#4E4E53");
+    return line("M12.2 9.6L8.8 11.4L7.2 14.4", back, 3) + line("M11 14L9.2 17.4L6.4 20.2", back, 3.6) +
+      line("M12.4 9.3L11 14", front, 4.4) + line("M11 14L14.6 16.8L15.8 20.4", front, 3.6) +
+      line("M12.4 9.5L15.4 12L18 12.4", front, 3) + fill(circle(14.2, 4, 2.6), front) +
+      fill(ellipse(16.8, 21, 2.1, 1.2), "#4E4E53") + fill(ellipse(5.8, 20.8, 2.1, 1.2, 30), "#4E4E53");
   },
   bone(d) {
-    const b = rrect(6, 10.3, 12, 3.4, 1) + circle(5.6, 9.6, 2.7) + circle(5.6, 14.4, 2.7) + circle(18.4, 9.6, 2.7) + circle(18.4, 14.4, 2.7);
-    return rot(-35, shaded(b, "#F3E5C6", "#D2B98A", 0, 1.7, d) + line("M8.4 11.3H15.2", W(0.85), 0.9) + fill(circle(5, 8.6, 0.8), W(0.75)));
+    const b = rrect(5.4, 9.7, 13.2, 4.6, 1) + circle(5, 9.1, 3) + circle(5, 14.9, 3) + circle(19, 9.1, 3) + circle(19, 14.9, 3);
+    return rot(-40, shaded(b, "#F3E5C6", "#D2B98A", 0, 1.9, d) + line("M8.4 11H15.2", W(0.85), 1.1) + fill(circle(4.3, 8.1, 0.95), W(0.75)));
   },
   comb(d) {
     let teeth = "";
-    for (let i = 0; i < 7; i++) teeth += rrect(4 + i * 2.45, 9, 1.4, 10, 0.7);
-    const spine = rrect(3, 5.4, 18, 5.4, 2.4);
+    for (let i = 0; i < 5; i++) teeth += rrect(3.4 + i * 3.75, 9, 2.2, 10.6, 1.1);
+    const spine = rrect(2.4, 4.8, 19.2, 6.2, 2.8);
     let s = fill(teeth, "#B4712F") + shaded(spine, "#D18C45", "#B4712F", 0, 1.4, d);
-    for (const [x, y, rx, ry] of [[6.6, 7.6, 1.3, 0.8], [11.2, 7.2, 0.9, 0.6], [15.4, 8, 1.4, 0.7], [18.4, 7, 0.7, 0.5]]) s += fill(ellipse(x, y, rx, ry, 15), "#8A5022");
-    return rot(-12, s + line("M5.4 6.6H9.6", "#F0B576", 0.8));
+    for (const [x, y, rx, ry] of [[6.6, 8, 1.4, 0.9], [11.2, 7.2, 1.1, 0.8], [15.4, 8, 1.4, 0.9], [18.9, 7, 0.9, 0.7]]) s += fill(ellipse(x, y, rx, ry, 15), "#8A5022");
+    return rot(-12, s + line("M5.2 6.2H9.4", "#F0B576", 1));
   },
   star(d) {
-    const pts = [];
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 4.2 : 9;
-      pts.push(`${(12 + r * Math.cos(a)).toFixed(2)},${(12.8 + r * Math.sin(a)).toFixed(2)}`);
-    }
-    const star = (c) => `<polygon points="${pts.join(" ")}" fill="${c}" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"/>`;
-    return star("#FFC83D") + inside(rect(12, 0, 12, 24), star("#F5A623"), d) + fill(ellipse(9.4, 10.4, 1.1, 0.7, -30), W(0.6));
+    const star = P("M10.47 4.24C11.09 2.97 12.91 2.97 13.53 4.24L15.23 7.75C15.38 8.05 15.67 8.25 16 8.3L19.86 8.84C21.26 9.04 21.82 10.76 20.8 11.75L17.99 14.45C17.76 14.68 17.65 15.02 17.7 15.35L18.38 19.19C18.63 20.58 17.16 21.65 15.91 20.98L12.47 19.15C12.18 18.99 11.82 18.99 11.53 19.15L8.09 20.98C6.84 21.65 5.37 20.58 5.62 19.19L6.3 15.35C6.35 15.02 6.24 14.68 6.01 14.45L3.2 11.75C2.18 10.76 2.74 9.04 4.14 8.84L8 8.3C8.33 8.25 8.62 8.05 8.77 7.75Z");
+    return shaded(star, "#FFC83D", "#F5A623", 1.6, 1.6, d) + fill(ellipse(9.6, 10.4, 1.5, 0.9, -40), W(0.6));
   },
   cat(d) {
     // Ears and head are shaded separately: clipped as one shape, the browser cuts their overlap out as a pale band.
@@ -158,8 +153,8 @@ const art = {
       line("M8.8 8.4C10.2 10.6 10.2 13.4 8.8 15.6", "#E8661C", 0.9) + fill(circle(6.4, 10.8, 1.5), "#fff") + fill(circle(6.1, 10.8, 0.8), "#2A1F1A");
   },
   heart(d) {
-    const h = P("M12 20.6C12 20.6 3 15.2 3 9C3 6 5.2 3.8 7.9 3.8C9.6 3.8 11.1 4.7 12 6.1C12.9 4.7 14.4 3.8 16.1 3.8C18.8 3.8 21 6 21 9C21 15.2 12 20.6 12 20.6Z");
-    return shaded(h, "#F2445A", "#CF2C44", 2, 2, d) + fill(ellipse(7.4, 8, 1.8, 1.1, -40), W(0.6));
+    const h = P("M10.6 20.4C7.9 18.6 2.6 14.4 2.6 9.2C2.6 6 5 3.7 7.8 3.7C9.5 3.7 11 4.5 12 5.9C13 4.5 14.5 3.7 16.2 3.7C19 3.7 21.4 6 21.4 9.2C21.4 14.4 16.1 18.6 13.4 20.4C12.5 21 11.5 21 10.6 20.4Z");
+    return shaded(h, "#F2445A", "#CF2C44", 2, 2, d) + fill(ellipse(7, 8, 1.8, 1.1, -40), W(0.6));
   },
   bird(d) {
     const body = P("M4.8 12.2C4.8 8 7.8 5 11.4 5C15 5 17.4 7.8 17.4 11.6C17.4 16.2 14.4 19.4 10.6 19.4C7.2 19.4 4.8 16.4 4.8 12.2Z");
@@ -204,43 +199,39 @@ const art = {
       fill(ellipse(9.4, 8.8, 1.2, 0.6, -30), W(0.4)) + fill(rrect(4.2, 14.6, 16.4, 1.8, 0.9), "#A9893C");
   },
   carrot(d) {
-    const body = P("M8 7.8C8 5.8 16 5.8 16 7.8C16 11.2 13.4 17 12.6 20.4C12.4 21.3 11.6 21.3 11.4 20.4C10.6 17 8 11.2 8 7.8Z");
-    return rot(35, fill(P("M11.4 6.4C9 5 8 3.4 8.2 2.4C9.4 2.6 11 4 11.4 6.4Z") + P("M12.6 6.4C15 5 16 3.4 15.8 2.4C14.6 2.6 13 4 12.6 6.4Z"), "#369A49") +
-      fill(P("M12 6.4C10.8 3.8 11.2 1.8 12 1.2C12.8 1.8 13.2 3.8 12 6.4Z"), "#4CB860") +
-      shaded(body, "#FF8A2A", "#E56E14", 1.6, 0, d) +
-      line("M9 10H10.8M13.4 12.4H14.8M10.2 14.8H11.4M12.6 17.4H13.2", "#D96410", 0.9) +
-      line("M9.6 8.2C9.8 9.6 10.2 10.6 10.6 11.6", W(0.55), 0.9));
+    const body = P("M6.2 9.4C6.2 6.9 8.2 5.8 12 5.8C15.8 5.8 17.8 6.9 17.8 9.4C17.8 13.2 14.9 18.8 13.5 21.8C12.9 23.2 11.1 23.2 10.5 21.8C9.1 18.8 6.2 13.2 6.2 9.4Z");
+    return `<g transform="translate(-1.4 1)">` + rot(40, fill(ellipse(9.3, 3.9, 1.6, 3.4, -38) + ellipse(14.7, 3.9, 1.6, 3.4, 38), "#369A49") + fill(ellipse(12, 3.4, 1.7, 3.6), "#4CB860") +
+      shaded(body, "#FF8A2A", "#E56E14", 1.8, 0, d) +
+      line("M6.9 11H9.6M16.6 13.4H14M9.2 16.2H11.2", "#D96410", 1.1) + line("M8.8 8.2C10 7.7 11.2 7.6 12.4 7.6", W(0.55), 1.1)) + "</g>";
   },
   leaf(d) {
-    const leaf = P("M5.2 18.8C4.6 11 9.4 4.8 19.6 4.4C19.8 13 14 19.4 5.2 18.8Z"), v = "#9BE08E";
-    return line("M5.4 18.6L3.2 20.8", "#6E8F3A", 1.5) + fill(leaf, "#5CBF4E") +
-      inside(leaf, fill(P("M5.2 18.8L19.6 4.4L24 24H0Z"), "#45A23C"), d) +
-      line("M5.6 18.4L17.4 6.6", v, 1) + line("M9 15L8.8 11.6M9 15L12.4 15.2M12.2 11.8L12.4 8.6M12.2 11.8L15.4 12M15 9L15.4 6.6M15 9L17.6 9.2", v, 0.8);
+    const leaf = P("M5 19C3.4 9.8 9 3.4 18.8 3.4C19.9 3.4 20.6 4.1 20.6 5.2C20.6 15 14.2 20.6 5 19Z"), v = "#9BE08E";
+    return line("M5.4 18.6L3.2 20.8", "#6E8F3A", 2) + shaded(leaf, "#5CBF4E", "#45A23C", 1.8, 1.8, d) +
+      line("M5.4 18.6L16.6 7.4", v, 1.2) + line("M9 15L8.8 11M9 15L13 15.2M12.8 11.2L12.7 7.4M12.8 11.2L16.6 11.3", v, 1);
   },
   house(d) {
     const walls = rrect(4.8, 10.4, 14.4, 10.4, 1.6);
     const roof = P("M2.8 11.4L11 4.1C11.6 3.6 12.4 3.6 13 4.1L21.2 11.4C21.8 12 21.4 12.8 20.6 12.8H3.4C2.6 12.8 2.2 12 2.8 11.4Z");
-    let s = fill(rrect(15.4, 4.4, 2.6, 5, 0.6), "#B4453A") + fill(walls, "#F7E6C8") + inside(walls, fill(rect(16.8, 0, 8, 24), "#E6CFA6"), d) +
+    let s = fill(rrect(15.2, 4, 3, 5.4, 0.9), "#B4453A") + shaded(walls, "#F7E6C8", "#E6CFA6", 1.6, 1.6, d) +
       fill(roof, "#E5564A") + inside(roof, fill(rect(0, 11.2, 24, 2), "#C4433A"), d) +
-      fill(rrect(10, 14.6, 4, 6.2, 1.2), "#A0683E") + fill(circle(13.1, 17.8, 0.45), "#F5C64E");
-    for (const x of [6.4, 15.2]) s += fill(rrect(x, 14.4, 2.6, 2.6, 0.6), "#8CCBFF") + line(`M${x + 1.3} 14.6V16.8M${x + 0.2} 15.7H${x + 2.4}`, "#fff", 0.5);
+      fill(rrect(10, 14.6, 4, 6.2, 1.2), "#A0683E") + fill(circle(12.9, 17.9, 0.6), "#F5C64E");
+    for (const x of [6.1, 14.9]) s += fill(rrect(x, 14.2, 3, 3, 0.8), "#8CCBFF") + line(`M${x + 1.5} 14.5V16.9M${x + 0.3} 15.7H${x + 2.7}`, "#fff", 0.7);
     return s;
   },
-  "paper-plane"() {
-    return fill(P("M21 3L9.8 14.2L12 20.9C12.3 21.6 13.2 21.6 13.5 20.9Z"), "#5E95E8") +
-      fill(P("M9.8 14.2L10.3 19C10.4 19.6 11.1 19.8 11.5 19.3L14.6 15.4Z"), "#3A6FC4") +
-      fill(P("M21 3L3 10.3C2.3 10.6 2.3 11.5 3 11.8L9.8 14.2Z"), "#A6CBFA") + line("M21 3L9.8 14.2", W(0.7), 0.6);
+  "paper-plane"(d) {
+    const plane = P("M21.64 3.97C21.95 3.02 21.01 2.13 20.07 2.49L3.47 8.82C2.49 9.19 2.43 10.55 3.37 11.02L8.35 13.48C8.51 13.55 8.61 13.7 8.63 13.88L9.16 19.16C9.24 19.99 10.32 20.27 10.79 19.58L12.22 17.51C12.35 17.32 12.63 17.34 12.73 17.53L14.26 20.4C14.76 21.33 16.14 21.21 16.46 20.2Z");
+    return fill(plane, "#A6CBFA") + inside(plane, fill(P("M22.4 1.6L8.6 13.6L8 24L12.5 17.1Z"), "#3A6FC4") + fill(P("M22.4 1.6L11.2 14.7L15.6 24H24V1.6Z"), "#5E95E8"), d);
   },
   litter(d) {
     const sand = P("M4.4 13.6C5 11.8 7.4 11 9.6 11.4C11.2 10.6 14 10.6 15.6 11.6C17.4 11.2 19.2 12 19.8 13.6Z");
     let s = shaded(sand, "#E9D4A4", "#D4BB85", 1, 1, d);
-    for (const [x, y] of [[7.2, 12.4], [10.4, 11.8], [13.4, 12.6], [16.6, 12.4], [12, 13.2]]) s += fill(circle(x, y, 0.45), "#B8975C");
+    for (const [x, y] of [[7.2, 12.4], [10.4, 11.8], [13.4, 12.6], [16.6, 12.4], [12, 13.2]]) s += fill(circle(x, y, 0.6), "#B8975C");
     s += shaded(P("M2.8 14H21.2L20.4 18.8C20.2 19.8 19.4 20.5 18.4 20.5H5.6C4.6 20.5 3.8 19.8 3.6 18.8Z"), "#2BB0A3", "#1E9488", 1.6, 1.2, d);
-    s += shaded(rrect(2, 12.8, 20, 2.8, 1.4), "#4FCBBF", "#33B3A6", 0, 1, d) + fill(rrect(3.6, 13.4, 5, 0.7, 0.35), W(0.6));
+    s += shaded(rrect(2, 12.8, 20, 2.8, 1.4), "#4FCBBF", "#33B3A6", 0, 1, d) + fill(rrect(3.6, 13.3, 5, 0.9, 0.45), W(0.6));
     const m = nextId("m");
-    d.push(`<mask id="${m}"><g fill="#fff">${rrect(12.6, 5.5, 7.4, 2.2, 1.1)}${rrect(6.5, 4.1, 7, 5, 1.6)}</g><g fill="#000">${rrect(8.2, 5, 1.2, 3.2, 0.6)}${rrect(10.6, 5, 1.2, 3.2, 0.6)}</g></mask>`);
-    s += rot(-20, `<g mask="url(#${m})"><rect width="24" height="24" fill="#5B6CE0"/><g transform="translate(0 -1)">${fill(rrect(12.6, 5.5, 7.4, 2.2, 1.1) + rrect(6.5, 4.1, 7, 5, 1.6), "#7C8CF8")}</g></g>` +
-      fill(rrect(14.2, 5.9, 4, 0.6, 0.3), W(0.5)), 10, 6.6);
+    d.push(`<mask id="${m}"><g fill="#fff">${rrect(12.4, 5.3, 8.2, 2.6, 1.3)}${rrect(5, 3.5, 8.6, 6.2, 2)}</g><g fill="#000">${rrect(7, 4.9, 1.5, 3.4, 0.75)}${rrect(10, 4.9, 1.5, 3.4, 0.75)}</g></mask>`);
+    s += rot(-20, `<g mask="url(#${m})"><rect width="24" height="24" fill="#5B6CE0"/><g transform="translate(0 -1)">${fill(rrect(12.4, 5.3, 8.2, 2.6, 1.3) + rrect(5, 3.5, 8.6, 6.2, 2), "#7C8CF8")}</g></g>` +
+      fill(rrect(14.6, 5.8, 4.2, 0.8, 0.4), W(0.5)), 10, 6.6);
     return s;
   },
   // Drawn for the website's feature-card stickers; not in the app yet.
@@ -297,20 +288,19 @@ const art = {
       shaded(dome, "#F2445A", "#CF2C44", 1.8, 0, d) + fill(rrect(8.8, 9.6, 1.6, 5.6, 0.8), W(0.6)) +
       shaded(rrect(4.6, 16.4, 14.8, 4, 1.4), "#5E5E66", "#46464D", 0, 1.2, d) + fill(rrect(6, 17.2, 4, 0.7, 0.35), W(0.3));
   },
-  // One purple sparkle (the site's --purple), its right half a shade deeper, like the app's sparkles.
+  // One purple sparkle (the site's --purple), shaded on the lower right like the app's sparkles.
   sparkle(d) {
     const s = P(sparkleD(12, 12, 10));
-    return fill(s, "#8F66F2") + inside(s, fill(rect(12, 0, 12, 24), "#7A4FE0"), d);
+    return shaded(s, "#8F66F2", "#7A4FE0", 1.3, 1.3, d);
   },
   "door-open"(d) {
-    const step = rrect(3.6, 19.7, 16.8, 1.8, 0.9), frame = rrect(5.6, 2.6, 12.8, 17.6, 2.4), doorway = rrect(7.4, 4.4, 9.2, 15.8, 1.2);
-    const leaf = P("M6.5 4.3L12.9 5.9C13.6 6.1 14 6.6 14 7.3V21.4C14 22.1 13.5 22.6 12.8 22.5L7.6 21.5C7 21.4 6.5 20.9 6.5 20.3Z");
-    return shaded(step, "#CFC8BF", "#B5ADA2", 0, 0.8, d) + shaded(frame, "#F2EBE0", "#DDD3C4", 1, 0.6, d) +
-      fill(doorway, "#FFE09A") + inside(doorway, fill(P("M6 4L15.2 6.4V22H6Z"), "#F5C463"), d) +
-      fill(P("M13.4 6.2L14.9 6.9C15.2 7.1 15.4 7.4 15.4 7.8V21.6C15.4 22.2 15 22.5 14.4 22.4L13.4 22.2Z"), "#8A4E2C") +
-      shaded(leaf, "#C97C45", "#AE6535", 1, 1, d) +
-      fill(P("M8.2 7.2L11.9 8.1C12.1 8.2 12.2 8.3 12.2 8.5V11.5C12.2 11.8 12 11.9 11.7 11.9L8.4 11.5C8.2 11.5 8 11.3 8 11.1V7.6C8 7.3 8.1 7.2 8.2 7.2Z"), "#B36A39") +
-      fill(circle(12.2, 14.4, 0.8), "#F5C64E") + fill(circle(12, 14.2, 0.3), W(0.6));
+    const step = rrect(3.8, 19.8, 16.4, 1.8, 0.9), frame = rrect(6, 1.9, 12, 18.4, 1.9), doorway = rrect(7.4, 3.4, 9.2, 16.9, 0.9);
+    const leaf = P("M7.4 4.5C7.4 4.15 7.65 3.86 7.99 3.81L12.39 3.13C12.82 3.06 13.2 3.39 13.2 3.82L13.2 21.33C13.2 21.81 12.73 22.15 12.28 22L7.88 20.56C7.59 20.46 7.4 20.2 7.4 19.89Z");
+    return shaded(step, "#CFC8BF", "#B5ADA2", 0, 0.8, d) + shaded(frame, "#F2EBE0", "#DDD3C4", 0.8, 0.6, d) +
+      fill(doorway, "#FFE09A") + inside(doorway, fill(rect(6, 3, 9.6, 18), "#F5C463"), d) +
+      fill(P("M12 3.21C12 3.15 12.05 3.11 12.11 3.11L13.98 3.33C14.33 3.37 14.6 3.67 14.6 4.02L14.6 21.2C14.6 21.54 14.35 21.84 14.01 21.89L12.12 22.18C12.05 22.19 12 22.14 12 22.08Z"), "#8A4E2C") + shaded(leaf, "#C97C45", "#AE6535", 0.8, 0.8, d) +
+      fill(P("M8.7 6.33C8.7 6.03 8.93 5.77 9.23 5.73L11.23 5.48C11.58 5.44 11.9 5.72 11.9 6.08L11.9 10.54C11.9 10.89 11.6 11.17 11.24 11.14L9.24 10.95C8.94 10.92 8.7 10.66 8.7 10.35Z") + P("M8.7 14C8.7 13.63 9.03 13.35 9.39 13.41L11.39 13.72C11.68 13.77 11.9 14.02 11.9 14.31L11.9 18.78C11.9 19.19 11.51 19.48 11.12 19.36L9.12 18.73C8.87 18.65 8.7 18.42 8.7 18.16Z"), "#B36A39") +
+      fill(circle(12, 12.6, 0.8), "#F5C64E") + fill(circle(11.8, 12.4, 0.35), W(0.6));
   },
   // For the closing section's stickers: getting in, photo updates, messages, a task done.
   key(d) {
