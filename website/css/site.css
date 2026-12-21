@@ -130,10 +130,42 @@ img, svg { display: block; }
 .btn-secondary:hover { background: color-mix(in srgb, var(--field), var(--ink) 5%); }
 .btn-sm { --h: 40px; padding: 0 18px; font-size: 15px; }
 /* Half the vertical padding of a regular button (about 7.5px a side) around a larger Apple mark. */
-.btn-soon, .btn-soon:hover { --h: 42px; cursor: default; background: var(--orange); }
-.btn-soon:active { transform: none; }
+.btn-soon { --h: 42px; }
 /* The Apple mark, drawn on the button's 24-unit icon grid, nudged up to sit on the text's cap height. */
 .btn .apple { width: 1.6em; height: 1.6em; flex: none; fill: currentColor; margin: -0.2em -2px 0 -4px; }
+
+/* "Coming soon" opens into a QR panel (js/site.js). The panel lives on <body>, over the button, so no section clips it;
+   it starts at the button's exact size and color, and the button is hidden while it stands in for it. */
+.soon-hidden { visibility: hidden; }
+.soon-panel {
+  --grow: 420ms linear(0, 0.2 6%, 0.62 18%, 0.92 30%, 1.02 42%, 1.025 50%, 1.01 64%, 1);
+  position: absolute;
+  z-index: 60;
+  overflow: hidden;
+  border-radius: 21px;
+  background: var(--orange);
+  box-shadow: 0 0 0 0.5px transparent;
+  outline: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: left var(--move), top var(--move), width var(--move), height var(--move), border-radius var(--move), background-color var(--move), box-shadow var(--move);
+}
+.soon-panel.open {
+  border-radius: 32px;
+  background: var(--page);
+  box-shadow: var(--shadow-lift);
+  transition: left var(--grow), top var(--grow), width var(--grow), height var(--grow), border-radius var(--move), background-color var(--move), box-shadow var(--move);
+}
+/* The button's own label, held where it was while it leaves. */
+.soon-label { position: absolute; top: 0; left: 50%; translate: -50% 0; background: none !important; pointer-events: none; transition: opacity 160ms ease-out 90ms, scale var(--move); }
+.soon-panel.open .soon-label { opacity: 0; scale: 1.1; transition: opacity 120ms ease-out, scale var(--move); }
+.soon-body { position: absolute; top: 0; left: 50%; width: 264px; padding: 0 12px 12px; translate: -50% 0; opacity: 0; scale: 0.8; transform-origin: 50% 0; transition: opacity 120ms ease-out, scale var(--move); }
+.soon-panel.open .soon-body { opacity: 1; scale: 1; transition: opacity 220ms ease-out 60ms, scale var(--grow); }
+.soon-title { padding: 15px 0 13px; text-align: center; font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.soon-code { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 20px; background: var(--card); box-shadow: 0 0 0 0.5px var(--ring); }
+/* Faded: there's nothing to scan until the app is on the App Store. */
+.soon-code svg { width: 184px; height: 184px; fill: var(--ink); opacity: 0.16; }
+.soon-code img { position: absolute; width: 44px; height: 44px; border-radius: 10px; box-shadow: 0 0 0 0.5px var(--hairline); }
 
 .press { transition: transform var(--press); -webkit-tap-highlight-color: transparent; }
 

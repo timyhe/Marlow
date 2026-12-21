@@ -29,8 +29,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap">
-  <link rel="stylesheet" href="css/site.css?v=63">
-  <script type="module" src="js/site.js?v=15"></script>
+  <link rel="stylesheet" href="css/site.css?v=64">
+  <script type="module" src="js/site.js?v=16"></script>
   <link rel="stylesheet" href="js/demos/demos.css?v=102">
   <script type="module" src="js/demos/demos.js?v=102"></script>
 </head>
@@ -45,7 +45,7 @@
       <a href="#how">Getting started</a>
       <a href="#faq">FAQs</a>
     </nav>
-    <a class="btn btn-primary btn-sm" href="#get">Coming soon</a>
+    <button type="button" class="btn btn-primary btn-sm" data-soon aria-haspopup="dialog" aria-expanded="false">Coming soon</button>
   </div>
 </header>
 
@@ -57,8 +57,8 @@
       <div class="wrap">
         <h1><span class="nowrap"><span class="pet-sticker" id="pet-sticker" aria-hidden="true"></span><span class="pet-name" id="pet-name">Max</span>’s routine,</span><br>shared with all <span class="nowrap">who help.</span></h1>
         <p class="lede">Meals, walks, pills and check-ins in one place, live for family, sitters and the neighbor with the spare key.</p>
-        <div class="cta-row" id="get">
-          <span class="btn btn-primary btn-soon"><svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.6C10.9 7.6 9.9 6.9 8.7 6.9C6.6 6.9 4.6 8.6 4.6 11.9C4.6 15.4 6.9 20.3 9 20.3C9.9 20.3 10.6 19.7 12 19.7C13.4 19.7 14 20.3 15 20.3C16.4 20.3 17.8 18.2 18.6 16.4C16.9 15.7 15.9 14.2 15.9 12.5C15.9 11 16.7 9.9 17.9 9.2C17 7.8 15.6 7 14.6 6.9C13.6 6.8 12.9 7.6 12 7.6ZM12.1 6.6C12 5 13.3 3.4 15 3.3C15.1 5 13.7 6.6 12.1 6.6Z"/></svg>Coming soon</span>
+        <div class="cta-row">
+          <button type="button" class="btn btn-primary btn-soon" data-soon aria-haspopup="dialog" aria-expanded="false"><svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.6C10.9 7.6 9.9 6.9 8.7 6.9C6.6 6.9 4.6 8.6 4.6 11.9C4.6 15.4 6.9 20.3 9 20.3C9.9 20.3 10.6 19.7 12 19.7C13.4 19.7 14 20.3 15 20.3C16.4 20.3 17.8 18.2 18.6 16.4C16.9 15.7 15.9 14.2 15.9 12.5C15.9 11 16.7 9.9 17.9 9.2C17 7.8 15.6 7 14.6 6.9C13.6 6.8 12.9 7.6 12 7.6ZM12.1 6.6C12 5 13.3 3.4 15 3.3C15.1 5 13.7 6.6 12.1 6.6Z"/></svg>Coming soon</button>
         </div>
         <p class="fine">Will be free on the App Store</p>
       </div>
@@ -215,7 +215,7 @@
       <div class="mini-dog" id="final-dog" title="Pet me"></div>
       <h2>Bring everyone onto<br>your pet’s routine.</h2>
       <div class="cta-row">
-        <span class="btn btn-primary btn-soon"><svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.6C10.9 7.6 9.9 6.9 8.7 6.9C6.6 6.9 4.6 8.6 4.6 11.9C4.6 15.4 6.9 20.3 9 20.3C9.9 20.3 10.6 19.7 12 19.7C13.4 19.7 14 20.3 15 20.3C16.4 20.3 17.8 18.2 18.6 16.4C16.9 15.7 15.9 14.2 15.9 12.5C15.9 11 16.7 9.9 17.9 9.2C17 7.8 15.6 7 14.6 6.9C13.6 6.8 12.9 7.6 12 7.6ZM12.1 6.6C12 5 13.3 3.4 15 3.3C15.1 5 13.7 6.6 12.1 6.6Z"/></svg>Coming soon</span>
+        <button type="button" class="btn btn-primary btn-soon" data-soon aria-haspopup="dialog" aria-expanded="false"><svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.6C10.9 7.6 9.9 6.9 8.7 6.9C6.6 6.9 4.6 8.6 4.6 11.9C4.6 15.4 6.9 20.3 9 20.3C9.9 20.3 10.6 19.7 12 19.7C13.4 19.7 14 20.3 15 20.3C16.4 20.3 17.8 18.2 18.6 16.4C16.9 15.7 15.9 14.2 15.9 12.5C15.9 11 16.7 9.9 17.9 9.2C17 7.8 15.6 7 14.6 6.9C13.6 6.8 12.9 7.6 12 7.6ZM12.1 6.6C12 5 13.3 3.4 15 3.3C15.1 5 13.7 6.6 12.1 6.6Z"/></svg>Coming soon</button>
       </div>
     </div>
   </section>

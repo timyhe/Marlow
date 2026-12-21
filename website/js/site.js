@@ -56,6 +56,87 @@ setInterval(() => {
   showName(true);
 }, 2600);
 
+// MARK: Coming soon: the button grows into a panel with a QR code, and shrinks back on any click, Escape or focus leaving.
+
+// Placeholder art, not a real code: the dots are a fixed random pattern, so nothing scans.
+// Once the App Store link exists, swap this for a real QR code and drop the fade on .soon-code svg.
+function placeholderQR() {
+  const n = 33, mid = (n - 1) / 2;
+  let seed = 7, dots = "";
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const on = random() < 0.5;
+    const corner = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+    const center = Math.abs(x - mid) < 5.5 && Math.abs(y - mid) < 5.5; // room for the app icon
+    if (on && !corner && !center) dots += `M${x + 0.06} ${y + 0.5}a.44 .44 0 1 0 .88 0a.44 .44 0 1 0 -.88 0`;
+  }
+  const eye = (x, y) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="6" height="6" rx="1.7" style="fill: none; stroke: var(--ink)"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx="0.8"/>`;
+  return `<svg viewBox="0 0 ${n} ${n}" aria-hidden="true"><path d="${dots}"/>${eye(0, 0)}${eye(n - 7, 0)}${eye(0, n - 7)}</svg>`;
+}
+
+let closeSoon = null;
+function openSoon(button) {
+  closeSoon?.();
+  const fixed = !!button.closest(".nav"), gutter = 12;
+  const panel = document.createElement("div");
+  panel.className = "soon-panel";
+  panel.tabIndex = -1;
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "Coming soon to the App Store");
+  if (fixed) panel.style.position = "fixed";
+  panel.innerHTML = `<span class="${button.className} soon-label" aria-hidden="true">${button.innerHTML}</span>
+    <div class="soon-body"><p class="soon-title">Coming soon to the App Store</p>
+    <div class="soon-code">${placeholderQR()}<img src="assets/apple-touch-icon.png" alt=""></div></div>`;
+  document.body.append(panel);
+  const body = $(".soon-body", panel);
+
+  // Measured from the center with offset sizes, so the button's press shrink doesn't count.
+  // The nav's panel keeps the button's right edge; the others grow from the button's center.
+  const place = (open) => {
+    const r = button.getBoundingClientRect(), bw = button.offsetWidth, bh = button.offsetHeight;
+    const w = open ? body.offsetWidth : bw, h = open ? body.offsetHeight : bh;
+    const cx = r.left + r.width / 2;
+    let top = r.top + r.height / 2 - bh / 2;
+    // The last button is near the page's end on phones: open higher rather than run past it.
+    if (open && !fixed) top = Math.min(top, document.body.getBoundingClientRect().bottom - gutter - h);
+    const left = fixed ? cx + bw / 2 - w : cx - w / 2;
+    Object.assign(panel.style, { left: `${left + (fixed ? 0 : scrollX)}px`, top: `${top + (fixed ? 0 : scrollY)}px`, width: `${w}px`, height: `${h}px` });
+    return top + h;
+  };
+  place(false);
+  panel.getBoundingClientRect(); // commits the button-sized start, so the change below animates
+  button.classList.add("soon-hidden");
+  button.setAttribute("aria-expanded", "true");
+  panel.classList.add("open");
+  const below = place(true) + gutter - innerHeight;
+  if (!fixed && below > 0) scrollBy({ top: below, behavior: reduceMotion.matches ? "auto" : "smooth" });
+  panel.focus({ preventScroll: true });
+
+  const listeners = new AbortController(), { signal } = listeners;
+  const close = (refocus = false) => {
+    if (closeSoon !== close) return;
+    closeSoon = null;
+    listeners.abort();
+    panel.classList.remove("open");
+    panel.style.pointerEvents = "none";
+    place(false);
+    setTimeout(() => {
+      panel.remove();
+      button.classList.remove("soon-hidden");
+      button.setAttribute("aria-expanded", "false");
+      if (refocus) button.focus({ preventScroll: true });
+    }, reduceMotion.matches ? 0 : 250);
+  };
+  closeSoon = close;
+  document.addEventListener("click", (e) => close(panel.contains(e.target)), { signal, capture: true });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(true); }, { signal });
+  panel.addEventListener("focusout", (e) => { if (e.relatedTarget) close(); }, { signal });
+  // Only a width change moves the button; phones also fire resize when the browser bars slide away.
+  const width = innerWidth;
+  addEventListener("resize", () => { if (innerWidth !== width) close(); }, { signal });
+}
+$$("[data-soon]").forEach((b) => b.addEventListener("click", () => openSoon(b)));
+
 // MARK: Pet marquee
 
 const pets = [["dog", "Dogs"], ["cat", "Cats"], ["rabbit", "Rabbits"], ["bird", "Birds"], ["fish", "Fish"], ["tortoise", "Tortoises"],
