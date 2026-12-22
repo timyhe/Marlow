@@ -390,7 +390,7 @@ article.card:has(> .card-sticker) > h3 { padding-right: 64px; }
 .app-sheet-bar { position: relative; display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 2px 14px 0; }
 .app-sheet-bar b { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 600; }
 .app-x { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
-/* The app's 17pt toolbar symbol draws its 24-unit canvas at 22pt; cross-bold is the cross at the chevrons' 2.25. */
+/* The app's 17pt toolbar symbol draws its 24-unit canvas at 22pt. */
 .app-x .i { width: 22px; height: 22px; }
 .app-edit { height: 44px; padding: 0 16px; border-radius: 22px; display: grid; place-items: center; font-size: 17px; font-weight: 500; }
 .app-sheet-body { display: grid; gap: 18px; padding: 10px 20px 20px; }

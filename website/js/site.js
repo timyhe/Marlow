@@ -211,7 +211,7 @@ $$("[data-sticker]").forEach((el) => {
     <div class="app-dim"></div>
     <div class="app-sheet">
       <div class="app-grab"></div>
-      <div class="app-sheet-bar"><span class="app-glass app-x">${icon("cross-bold")}</span><b>Breakfast</b><span class="app-glass app-edit">Edit</span></div>
+      <div class="app-sheet-bar"><span class="app-glass app-x">${icon("cross")}</span><b>Breakfast</b><span class="app-glass app-edit">Edit</span></div>
       <div class="app-sheet-body">
         <div class="app-sheet-head"><span class="app-tile"><span data-color-icon="bowl"></span></span><div><b>8:15 AM</b><small>Today</small></div></div>
         <div class="app-kv-card">

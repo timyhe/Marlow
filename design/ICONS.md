@@ -13,7 +13,7 @@ Three principles come first, for every icon but the pets (dog, cat, paw, fish, b
 3. **One friendly character.** Bodies are masses with corner radius about 4 (outer 4.5–5). Every point is rounded (`poly()` takes a radius per corner), also where a cut meets an edge. In the solid set, whatever sticks out of a body (shackle, handle, rays, clapper) is 2.25, and no part stays hollow.
 
 - Round containers (circle, check-circle, clock, info, smiley, person, ball) use a ring of r 9.25 centered at 12,12.
-- Outline stroke 1.75, round caps and joins everywhere. Bare line glyphs (arrows, chevrons, cross, check, plus, minus, link, quote, replay, search) are `MARK_W` 2.25 in both sets.
+- Outline stroke 1.75, round caps and joins everywhere. Bare line glyphs (arrows, chevrons, check, plus, minus, link, quote, replay, search) are `MARK_W` 2.25 in both sets. The bare `cross` is 2.0: at 2.25 the close X read heavy. <!-- 2026-12-22: "too small and thin" at 1.75, then "a bit thinner" at 2.25 -->
 - One tone. Small solid parts (eyes, info dot, door knob, wifi dot) are filled circles of r 1.25–1.6; smiley eyes are pills, like the pets'.
 - Minimum clear gap between strokes: 1.5 (hand: 1.4).
 - Modifier badge: centered at 17,17 with outer radius 4 (a clock ring or a plus with arms of 3). The base icon is cut back by a circle of r 4 + 0.875 + 1.5.

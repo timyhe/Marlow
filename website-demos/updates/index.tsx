@@ -65,7 +65,7 @@ export default function UpdatesDemo({ width = 340, height = 360 }: { width?: num
         <div className="up-sheet">
           <div className="up-bar">
             <b>Updates</b>
-            <span className="up-close"><Glyph name="cross-bold" /></span>
+            <span className="up-close"><Glyph name="cross" /></span>
           </div>
           <div className="up-list">
             {/* Jo's row lands at the top on its own; the rows below glide down by its height. */}

@@ -162,7 +162,7 @@ export const pets = new Set(["dog", "cat", "paw", "fish", "bird", "rabbit", "tor
 // ---- the set ----------------------------------------------------------------
 export const icons = {
   // actions
-  cross: [sw("M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5", MARK_W)],
+  cross: [sw("M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5", 2)], // 2.0, a touch lighter than MARK_W: at 2.25 the close X read heavy
   "cross-circle": [s(RING), sw("M8.8 8.8L15.2 15.2M15.2 8.8L8.8 15.2", MARK_W)],
   check: [sw("M5 12.5L9.6 17L19 7.5", CHEVRON_W)], // as heavy as the chevrons, so the checkbox check reads as firmly
   "check-circle": [f(circle(12, 12, 9.25 + W / 2)), xs("M7.8 12.4L10.7 15.2L16.2 9.4", MARK_W)],
