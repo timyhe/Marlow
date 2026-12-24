@@ -272,7 +272,7 @@ struct TextInviteButton: View {
             if MFMessageComposeViewController.canSendText() {
                 Button { composing = true } label: { label }
                     .sheet(isPresented: $composing) {
-                        MessageComposer(recipient: phone.e164, body: message).ignoresSafeArea()
+                        MessageComposer(recipient: phone.e164, body: message, isPresented: $composing).ignoresSafeArea()
                     }
             } else {
                 ShareLink(item: message) { label }
@@ -307,7 +307,9 @@ private struct TextInviteButtonStyle: ViewModifier {
 private struct MessageComposer: UIViewControllerRepresentable {
     let recipient: String
     let body: String
-    @Environment(\.dismiss) private var dismiss
+    /// Closed through the button's own state: Messages can't close itself, and the environment's
+    /// dismiss didn't reach it on a real phone, which left the box stuck on screen.
+    @Binding var isPresented: Bool
 
     func makeUIViewController(context: Context) -> MFMessageComposeViewController {
         let controller = MFMessageComposeViewController()
@@ -319,15 +321,15 @@ private struct MessageComposer: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: MFMessageComposeViewController, context: Context) {}
 
-    func makeCoordinator() -> Coordinator { Coordinator(dismiss: dismiss) }
+    func makeCoordinator() -> Coordinator { Coordinator(isPresented: $isPresented) }
 
     final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate {
-        let dismiss: DismissAction
-        init(dismiss: DismissAction) { self.dismiss = dismiss }
+        @Binding var isPresented: Bool
+        init(isPresented: Binding<Bool>) { _isPresented = isPresented }
 
         func messageComposeViewController(_ controller: MFMessageComposeViewController,
                                           didFinishWith result: MessageComposeResult) {
-            dismiss()
+            isPresented = false
         }
     }
 }
