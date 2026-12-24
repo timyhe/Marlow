@@ -177,9 +177,14 @@ struct RoleRow: View {
     }
 }
 
-/// The text that lets someone know they've been invited.
+/// Where invitees get Marlow. The website for now, since its link unfurls into a preview card in
+/// Messages; swap in the App Store link once there is one.
+let marlowDownloadURL = "https://timyhe.github.io/Marlow/"
+
+/// The text that lets someone know they've been invited. The link goes last, on its own line,
+/// so Messages shows it as a preview card under the text.
 func inviteMessage(name: String, petName: String) -> String {
-    "Hi \(name)! I added you to \(petName)'s care team on Marlow. Get the app and sign in with this number to see the routine."
+    "Hi \(name)! I added you to \(petName)'s care team on Marlow. Get the app and sign in with this number to see the routine.\n\n\(marlowDownloadURL)"
 }
 
 struct InviteReadyView: View {
