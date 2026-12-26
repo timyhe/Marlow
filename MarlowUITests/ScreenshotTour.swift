@@ -99,6 +99,19 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["Cancel"].tapWhenReady()
     }
 
+    func test15_InviteSitterSettings() {
+        launch()
+        signInIfNeeded()
+        // The pet's tab is named after the pet, so go by position.
+        app.tabBars.buttons.element(boundBy: 1).tapWhenReady()
+        app.buttons["Share invite"].tapWhenReady()
+        // A new invite starts as a sitter; scroll to "Updates you'd like".
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        snap("15-invite-sitter-settings")
+        app.buttons["Cancel"].tapWhenReady()
+    }
+
     // MARK: - Helpers
 
     /// Saves what's on screen as `screenshots/<name>.png` and attaches it to the report.
