@@ -102,8 +102,10 @@ final class ScreenshotTour: XCTestCase {
     func test15_InviteSitterSettings() {
         launch()
         signInIfNeeded()
-        // The pet's tab is named after the pet, so go by position.
-        app.tabBars.buttons.element(boundBy: 1).tapWhenReady()
+        // The pet's tab is named after the pet, and iOS 26's tab bar isn't queryable as `tabBars`, so tap
+        // it by position: the middle of the three tabs, left of the orange add button.
+        XCTAssertTrue(app.buttons["Me"].waitForExistence(timeout: 10))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.94)).tap()
         app.buttons["Share invite"].tapWhenReady()
         // A new invite starts as a sitter; scroll to "Updates you'd like".
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 10))
