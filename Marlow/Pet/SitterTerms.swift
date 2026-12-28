@@ -42,8 +42,17 @@ struct SitterSettingsCards: View {
                 ForEach(PhotoFrequency.choices, id: \.self) { Text($0.label).tag($0) }
             }
             FormDivider()
-            Toggle("Check in & out of visits", isOn: $terms.checkInOut)
-                .tint(Color.toggleTint).formRow()
+            // Says what the owner gets and what it asks of the sitter, using the same words as their
+            // Check in / Check out button.
+            Toggle(isOn: $terms.checkInOut) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tell me when they arrive & leave")
+                    Text("They'll tap Check in when they arrive and Check out when they leave")
+                        .font(.marlowSecondary(.subhead))
+                        .foregroundStyle(Color.textSecondary)
+                }
+            }
+            .tint(Color.toggleTint).formRow()
         }
         FormGroup("Permissions") {
             CardRows {

@@ -99,6 +99,21 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["Cancel"].tapWhenReady()
     }
 
+    func test15_InviteSitterSettings() {
+        launch()
+        signInIfNeeded()
+        // The pet's tab is named after the pet, and iOS 26's tab bar isn't queryable as `tabBars`, so tap
+        // it by position: the middle of the three tabs, left of the orange add button.
+        XCTAssertTrue(app.buttons["Me"].waitForExistence(timeout: 10))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.94)).tap()
+        app.buttons["Share invite"].tapWhenReady()
+        // A new invite starts as a sitter; scroll to "Updates you'd like".
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        snap("15-invite-sitter-settings")
+        app.buttons["Cancel"].tapWhenReady()
+    }
+
     // MARK: - Helpers
 
     /// Saves what's on screen as `screenshots/<name>.png` and attaches it to the report.
